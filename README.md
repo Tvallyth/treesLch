@@ -28,11 +28,12 @@ that stays out of the way.
 | --- | --- |
 | 🎨 **Monochrome theme** | Light and dark modes, dark by default. No colours fighting with your wallpaper. |
 | 🧑 **Account Manager** | Microsoft (OAuth device flow) and offline / custom accounts, with instant avatar refresh. |
-| 🎭 **Skin Manager** | Import skins, preview them as a real 2D player model (hat, jacket, sleeves and all) and apply them to an account in one tap. |
+| 🎭 **Skin Manager** | Import skins, preview them as a real 2D player model (hat, jacket, sleeves and all) and apply them to an account in one tap. The skin is shown **in game** too, even on offline accounts. |
 | 🧹 **Cleaner** | Removes failed and temporary downloads, the shader cache, old logs, image caches and orphaned game files. |
 | 🩺 **Crash Analyzer** | Runs by itself after the game exits and explains the most likely cause of a crash in plain English. |
 | 🐛 **Freeze detector** | A watchdog writes the stack trace of a blocked interface thread into the log, so a hang can actually be diagnosed. |
 | ⚙️ **Performance first** | Adaptive RAM allocation, background decoding, animation that stops when the screen is not visible, and no needless network chatter. |
+| 🧊 **Liquid glass** | Frosted cards, layered strokes and a real background blur (with a graceful fallback on older devices). |
 | 🌍 **English only** | One language, done properly. |
 
 Renders Minecraft **1.7.10 – 1.21+** using the bundled **JRE 8 / 17 / 21 / 25** runtimes.
@@ -54,8 +55,27 @@ All three skin layouts are supported and the right one is detected from the text
 HD skins (128×128, 256×256, …) are scaled down on the fly, so they cost almost no memory.
 
 Applying a skin updates the avatar of the account everywhere in the launcher and keeps the skin
-from being overwritten when the account refreshes its skin. The skin is also written into the
-game folder, which is what the game and the offline mode servers use.
+from being overwritten when the account refreshes its skin.
+
+#### The skin in game (3D)
+
+A Minecraft client only draws the skin it downloads from a session server, and an offline account
+has none — which is why a custom skin used to disappear as soon as the game started.
+
+Tree Launcher solves this without touching the game:
+
+1. before launching, a small Yggdrasil compatible server is started on `127.0.0.1`;
+2. the bundled `authlib-injector` agent points the game at that server;
+3. the game asks for the profile of the player, gets the signed texture property back and loads
+   the PNG from the local server — exactly the same code path Mojang's servers use.
+
+It is fail-safe: the server answers a self test request before the agent is added, and if
+anything is wrong the game simply launches without it. Long press a skin to switch between the
+**classic** (wide arms) and **slim** (thin arms) model; the model is served with the texture, so
+the arms look right in game too.
+
+> The custom skin of an account that is signed in through a third-party Yggdrasil server is
+> managed by that server, so the local skin server steps aside for those accounts.
 
 ## 📥 Download
 

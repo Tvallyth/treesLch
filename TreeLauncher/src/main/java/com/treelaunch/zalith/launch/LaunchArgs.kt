@@ -5,6 +5,7 @@ import com.treelaunch.zalith.InfoDistributor
 import com.treelaunch.zalith.feature.accounts.AccountUtils
 import com.treelaunch.zalith.feature.customprofilepath.ProfilePathHome
 import com.treelaunch.zalith.feature.customprofilepath.ProfilePathHome.Companion.getLibrariesHome
+import com.treelaunch.zalith.feature.skin.LocalSkinServer
 import com.treelaunch.zalith.feature.version.Version
 import com.treelaunch.zalith.utils.ZHTools
 import com.treelaunch.zalith.utils.path.LibPath
@@ -56,6 +57,12 @@ class LaunchArgs(
                 argsList.add("-Dnide8auth.client=true")
             } else {
                 argsList.add("-javaagent:${LibPath.AUTHLIB_INJECTOR.absolutePath}=${account.otherBaseUrl}")
+            }
+        } else if (account.customSkin && AccountUtils.isNoLoginRequired(account) && LocalSkinServer.isRunning()) {
+            // The local skin server hands the custom skin of this offline account to the game.
+            val url = LocalSkinServer.baseUrl
+            if (url != null && LibPath.AUTHLIB_INJECTOR.exists()) {
+                argsList.add("-javaagent:${LibPath.AUTHLIB_INJECTOR.absolutePath}=$url")
             }
         }
 

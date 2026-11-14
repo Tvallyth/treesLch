@@ -4,9 +4,9 @@
 
     <color name="background_app">#F4F4F4</color>
     <color name="background_app_error">#EAD9D9</color>
-    <color name="background_overlay">#D0D0D0</color>
+    <color name="background_overlay">#BFBFBF</color>
     <color name="background_status_bar">#EDEDED</color>
-    <color name="background_menu_top">#1B1B1B</color>
+    <color name="background_menu_top">#CC1B1B1B</color>
     <color name="background_menu_top_error">#7A1F1F</color>
     <color name="background_menu_element">#4A4A4A</color>
     <color name="background_ripple_effect">#A6A6A6</color>
@@ -17,7 +17,7 @@
 
     <color name="menu_bar">#EDEDED</color>
     <color name="menu_bar_text">#F5F5F5</color>
-    <color name="menu_overlay">#BEFFFFFF</color>
+    <color name="menu_overlay">#A6FFFFFF</color>
     <color name="menu_progress">#5A5A5A</color>
 
     <color name="background_item">#CCFFFFFF</color>
@@ -41,9 +41,13 @@
     <color name="primary_text">#0E0E0E</color>
 
     <!-- Liquid glass surfaces -->
-    <color name="glass_surface_top">#F0FFFFFF</color>
-    <color name="glass_surface_bottom">#D6FFFFFF</color>
+    <color name="glass_surface_top">#F2FFFFFF</color>
+    <color name="glass_surface_bottom">#C4FFFFFF</color>
+    <color name="glass_surface_selected_top">#FFFFFFFF</color>
+    <color name="glass_surface_selected_bottom">#D9FFFFFF</color>
+    <color name="glass_surface_disabled">#59FFFFFF</color>
     <color name="glass_stroke">#1F000000</color>
+    <color name="glass_stroke_selected">#4D000000</color>
     <color name="glass_pill">#33FFFFFF</color>
     <color name="glass_scrim">#1A000000</color>
     <color name="glass_selected_stroke">#99000000</color>

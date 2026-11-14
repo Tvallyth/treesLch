@@ -8,11 +8,11 @@ import androidx.appcompat.app.AppCompatActivity
 import com.kdt.mcgui.ProgressLayout
 import com.treelaunch.zalith.R
 import com.treelaunch.zalith.event.single.AccountUpdateEvent
-import com.treelaunch.zalith.feature.accounts.AccountType
 import com.treelaunch.zalith.feature.accounts.AccountUtils
 import com.treelaunch.zalith.feature.accounts.AccountsManager
 import com.treelaunch.zalith.feature.crash.CrashAnalyzer
 import com.treelaunch.zalith.feature.log.Logging
+import com.treelaunch.zalith.feature.skin.LocalSkinServer
 import com.treelaunch.zalith.feature.version.Version
 import com.treelaunch.zalith.renderer.Renderers
 import com.treelaunch.zalith.setting.AllSettings
@@ -130,10 +130,7 @@ class LaunchGame {
 
             var account = AccountsManager.currentAccount!!
             if (minecraftVersion.offlineAccountLogin) {
-                account = MinecraftAccount().apply {
-                    this.username = account.username
-                    this.accountType = AccountType.LOCAL.type
-                }
+                account = account.asOfflineCopy()
             }
 
             val customArgs = minecraftVersion.getJavaArgs().takeIf { it.isNotBlank() } ?: ""
@@ -161,10 +158,13 @@ class LaunchGame {
 
             JREUtils.redirectAndPrintJRELog()
 
-            launch(activity, account, minecraftVersion, javaRuntime, customArgs)
-
-            //Note that we actually stall in the above function, even if the game crashes. But let's be safe.
-            GameService.setActive(false)
+            try {
+                launch(activity, account, minecraftVersion, javaRuntime, customArgs)
+            } finally {
+                //Note that we actually stall in the above function, even if the game crashes.
+                GameService.setActive(false)
+                runCatching { LocalSkinServer.stop() }
+            }
 
             // Tree Launcher: run the crash analyzer after the game exits
             runCatching { CrashAnalyzer.analyzeAndShow(activity) }
@@ -240,6 +240,7 @@ class LaunchGame {
             val launchClassPath = Tools.generateLaunchClassPath(versionInfo, minecraftVersion)
 
             copyCustomSkinToGameDir(account, gameDirPath)
+            startLocalSkinServer(account)
 
             val launchArgs = LaunchArgs(
                 account,
@@ -254,6 +255,30 @@ class LaunchGame {
             FFmpegPlugin.discover(activity)
 
             JREUtils.launchWithUtils(activity, runtime, minecraftVersion, launchArgs, customArgs)
+        }
+
+        /**
+         * Starts the small local Yggdrasil server that serves the custom skin of an offline
+         * account to the game.
+         *
+         * The server is only used when the account is a local one and has a custom skin, and it
+         * never makes a launch fail: if anything goes wrong the game simply starts without it.
+         */
+        private fun startLocalSkinServer(account: MinecraftAccount) {
+            runCatching {
+                if (!account.customSkin || !AccountUtils.isNoLoginRequired(account)) {
+                    LocalSkinServer.stop()
+                    return
+                }
+                if (LocalSkinServer.start(account)) {
+                    Logger.appendToLog("Info: Local skin server started at ${LocalSkinServer.baseUrl}")
+                } else {
+                    Logger.appendToLog("Info: The local skin server is unavailable, the custom skin will not show in game")
+                }
+            }.onFailure {
+                LocalSkinServer.stop()
+                Logging.e("LaunchGame", "Failed to start the local skin server", it)
+            }
         }
 
         /**

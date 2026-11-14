@@ -44,6 +44,9 @@ public class PojavApplication extends Application {
 		// Watch the user interface thread so that a frozen launcher can be diagnosed.
 		LaunchWatchdog.start();
 
+		// Prepare the key used by the local skin server ahead of time.
+		com.treelaunch.zalith.feature.skin.LocalSkinServer.INSTANCE.warmUp();
+
 		Thread.setDefaultUncaughtExceptionHandler((thread, th) -> {
 			boolean storagePermAllowed = (Build.VERSION.SDK_INT >= 29 || ActivityCompat.checkSelfPermission(PojavApplication.this, android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) && Tools.checkStorageRoot();
 			File crashFile = new File(storagePermAllowed ? PathManager.DIR_LAUNCHER_LOG : PathManager.DIR_DATA, "latestcrash.txt");

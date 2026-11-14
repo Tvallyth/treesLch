@@ -173,6 +173,14 @@ class SkinManagerFragment : FragmentWithAnim(R.layout.fragment_skin_manager) {
         if (bitmap != null) {
             builder.append("${bitmap.width}×${bitmap.height}")
         }
+        if (builder.isNotEmpty()) builder.append("  •  ")
+        builder.append(
+            if (SkinLibrary.modelOf(entry) == SkinTexture.MODEL_SLIM) {
+                getString(R.string.skin_manager_model_slim)
+            } else {
+                getString(R.string.skin_manager_model_classic)
+            }
+        )
         val account = AccountsManager.currentAccount
         val appliedTo = entry.accounts().size
         if (appliedTo > 0) {
@@ -216,7 +224,7 @@ class SkinManagerFragment : FragmentWithAnim(R.layout.fragment_skin_manager) {
                 ?.substringBeforeLast('.')
                 ?.takeIf { it.isNotBlank() }
                 ?: file.nameWithoutExtension
-            val entry = SkinLibrary.importSkin(file, displayName)
+            val entry = SkinLibrary.importSkin(file, displayName, SkinTexture.MODEL_CLASSIC)
             file.delete()
             if (entry == null) {
                 toast(R.string.skin_manager_import_failed)
@@ -317,6 +325,7 @@ class SkinManagerFragment : FragmentWithAnim(R.layout.fragment_skin_manager) {
     private fun showSkinActions(entry: SkinLibrary.Entry) {
         val options = arrayOf(
             getString(R.string.skin_manager_rename),
+            getString(R.string.skin_manager_model),
             getString(R.string.skin_manager_delete)
         )
         AlertDialog.Builder(requireContext())
@@ -324,8 +333,32 @@ class SkinManagerFragment : FragmentWithAnim(R.layout.fragment_skin_manager) {
             .setItems(options) { _, which ->
                 when (which) {
                     0 -> showRenameDialog(entry)
-                    1 -> confirmDelete(entry)
+                    1 -> showModelDialog(entry)
+                    2 -> confirmDelete(entry)
                 }
+            }
+            .show()
+    }
+
+    private fun showModelDialog(entry: SkinLibrary.Entry) {
+        val models = arrayOf(
+            getString(R.string.skin_manager_model_classic),
+            getString(R.string.skin_manager_model_slim)
+        )
+        val current = if (SkinLibrary.modelOf(entry) == SkinTexture.MODEL_SLIM) 1 else 0
+        AlertDialog.Builder(requireContext())
+            .setTitle(R.string.skin_manager_model)
+            .setSingleChoiceItems(models, current) { dialog, which ->
+                val model = if (which == 1) SkinTexture.MODEL_SLIM else SkinTexture.MODEL_CLASSIC
+                SkinLibrary.setModel(entry, model)
+                dialog.dismiss()
+                if (selectedEntry?.id == entry.id) updateInfo()
+                toast(
+                    getString(
+                        R.string.skin_manager_model_changed,
+                        if (model == SkinTexture.MODEL_SLIM) models[1] else models[0]
+                    )
+                )
             }
             .show()
     }
@@ -377,6 +410,11 @@ class SkinManagerFragment : FragmentWithAnim(R.layout.fragment_skin_manager) {
     private fun toast(resId: Int) {
         if (!isAdded) return
         Toast.makeText(requireContext(), resId, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun toast(message: String) {
+        if (!isAdded) return
+        Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
     }
 
     override fun onDestroyView() {

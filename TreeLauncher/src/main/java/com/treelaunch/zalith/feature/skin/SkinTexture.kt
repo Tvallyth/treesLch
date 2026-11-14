@@ -33,6 +33,12 @@ class SkinTexture(val bitmap: Bitmap) {
         private const val BASE_TEXTURE_HEIGHT = 64
         private const val COMPACT_TEXTURE_HEIGHT = 32
 
+        /** The classic model, arms are four pixels wide. */
+        const val MODEL_CLASSIC = "classic"
+
+        /** The slim model, arms are three pixels wide. */
+        const val MODEL_SLIM = "slim"
+
         /**
          * Checks that the given bitmap can be used as a Minecraft skin.
          *

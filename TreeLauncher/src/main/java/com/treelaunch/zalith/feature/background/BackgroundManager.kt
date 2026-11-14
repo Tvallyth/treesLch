@@ -1,6 +1,10 @@
 package com.treelaunch.zalith.feature.background
 
+import android.app.ActivityManager
 import android.content.Context
+import android.graphics.RenderEffect
+import android.graphics.Shader
+import android.os.Build
 import android.widget.ImageView
 import androidx.core.content.ContextCompat
 import com.bumptech.glide.Glide
@@ -19,6 +23,9 @@ import java.util.Properties
 object BackgroundManager {
     private val FILE_BACKGROUND_PROPERTIES: File = File(PathManager.DIR_DATA, "background.properties")
     const val NULL: String = "null"
+
+    /** How strong the wallpaper is blurred, in pixels. */
+    private const val FROST_RADIUS = 34f
 
     private val defaultProperties: Properties
         get() {
@@ -72,6 +79,32 @@ object BackgroundManager {
             .override(backgroundView.width, backgroundView.height)
             .centerCrop()
             .into(CallbackDrawableImageViewTarget(backgroundView, callback))
+
+        applyFrostedGlass(backgroundView)
+    }
+
+    /**
+     * Blurs the wallpaper so that the glass surfaces of the launcher float on top of a frosted
+     * background instead of a sharp picture.
+     *
+     * The blur effect is only available from Android 12 on, on older versions the wallpaper
+     * stays sharp but the glass surfaces still work.
+     */
+    @JvmStatic
+    fun applyFrostedGlass(backgroundView: ImageView) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        // A full screen blur is expensive, so devices that are short on memory keep a sharp
+        // wallpaper and only get the translucent glass surfaces.
+        val lowRam = (backgroundView.context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)
+            ?.isLowRamDevice == true
+        if (lowRam) return
+        runCatching {
+            backgroundView.setRenderEffect(
+                RenderEffect.createBlurEffect(FROST_RADIUS, FROST_RADIUS, Shader.TileMode.CLAMP)
+            )
+        }.onFailure { e ->
+            Logging.e("BackgroundManager", "Failed to blur the background", e)
+        }
     }
 
     @JvmStatic
@@ -79,6 +112,9 @@ object BackgroundManager {
         backgroundView: ImageView
     ) {
         backgroundView.background = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching { backgroundView.setRenderEffect(null) }
+        }
         backgroundView.setImageDrawable(null)
     }
 

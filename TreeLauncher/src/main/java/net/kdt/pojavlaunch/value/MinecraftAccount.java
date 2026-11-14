@@ -4,6 +4,7 @@ import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
 
 import com.google.gson.JsonSyntaxException;
+import com.treelaunch.zalith.feature.accounts.AccountType;
 import com.treelaunch.zalith.feature.accounts.AccountsManager;
 import com.treelaunch.zalith.feature.log.Logging;
 import com.treelaunch.zalith.utils.path.PathManager;
@@ -38,7 +39,34 @@ public class MinecraftAccount {
      * downloaded from the account provider.
      */
     public boolean customSkin = false;
-    private final String uniqueUUID = UUID.randomUUID().toString().toLowerCase(Locale.ROOT);
+    private final String uniqueUUID;
+
+    public MinecraftAccount() {
+        this.uniqueUUID = UUID.randomUUID().toString().toLowerCase(Locale.ROOT);
+    }
+
+    private MinecraftAccount(String uniqueUUID) {
+        this.uniqueUUID = uniqueUUID;
+    }
+
+    /**
+     * Builds an offline copy of this account.
+     *
+     * The copy keeps the identity (username, profile UUID, custom skin) but drops the session
+     * token, which is what an offline launch needs. Keeping the unique UUID is what allows the
+     * launcher to find the skin that was applied to the original account.
+     */
+    public MinecraftAccount asOfflineCopy() {
+        MinecraftAccount copy = new MinecraftAccount(this.uniqueUUID);
+        copy.username = this.username;
+        copy.profileId = this.profileId;
+        copy.customSkin = this.customSkin;
+        copy.accountType = AccountType.LOCAL.getType();
+        copy.accessToken = "0";
+        copy.clientToken = "0";
+        copy.msaRefreshToken = "0";
+        return copy;
+    }
 
     public void updateMicrosoftSkin() {
         updateSkin("https://sessionserver.mojang.com");

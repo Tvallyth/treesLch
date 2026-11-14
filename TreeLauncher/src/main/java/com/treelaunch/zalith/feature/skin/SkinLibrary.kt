@@ -32,7 +32,9 @@ object SkinLibrary {
         var name: String? = "",
         val fileName: String? = "",
         var addedAt: Long = 0L,
-        var appliedAccounts: MutableList<String>? = null
+        var appliedAccounts: MutableList<String>? = null,
+        /** The model used in game, either [SkinTexture.MODEL_CLASSIC] or [SkinTexture.MODEL_SLIM]. */
+        var model: String? = null
     ) {
         /** The accounts this skin is applied to, never null. */
         fun accounts(): MutableList<String> {
@@ -66,9 +68,10 @@ object SkinLibrary {
      *
      * @param source the PNG file to import
      * @param displayName the name shown in the launcher
+     * @param model the model of the skin, or null to guess it from the texture
      * @return the created entry, or null when the file could not be imported
      */
-    fun importSkin(source: File, displayName: String): Entry? {
+    fun importSkin(source: File, displayName: String, model: String? = null): Entry? {
         return try {
             if (!source.exists() || !source.isFile) return null
             libraryDir.mkdirs()
@@ -82,7 +85,8 @@ object SkinLibrary {
                 id = id,
                 name = displayName.ifBlank { source.nameWithoutExtension },
                 fileName = fileName,
-                addedAt = System.currentTimeMillis()
+                addedAt = System.currentTimeMillis(),
+                model = model ?: SkinTexture.MODEL_CLASSIC
             )
             synchronized(lock) {
                 val current = entries()
@@ -96,6 +100,19 @@ object SkinLibrary {
             null
         }
     }
+
+    /** Changes the model used for a skin in game. */
+    fun setModel(entry: Entry, model: String) {
+        synchronized(lock) {
+            entry.model = model
+            writeIndex(entries())
+        }
+    }
+
+    /** The model of an entry, never null. */
+    fun modelOf(entry: Entry): String =
+        entry.model?.takeIf { it == SkinTexture.MODEL_SLIM } ?: SkinTexture.MODEL_CLASSIC
+
 
     /** Renames a skin. */
     fun rename(entry: Entry, newName: String) {
