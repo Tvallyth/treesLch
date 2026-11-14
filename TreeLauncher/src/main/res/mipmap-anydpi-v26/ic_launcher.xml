@@ -1,6 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Adaptive icon (Android 8 and newer).
+
+  The foreground is a PNG, not a vector: it is the artwork the owner drew, kept
+  exactly as it is instead of being retraced into an approximation. The bitmap
+  already sits inside the 66dp safe zone of the 108dp canvas.
+
+  The monochrome layer is the alpha channel of that same bitmap, so the themed
+  icon on Android 13+ is a solid silhouette of the very same mark.
+-->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@drawable/ic_launcher_background" />
-    <foreground android:drawable="@drawable/ic_launcher_foreground" />
-    <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+    <monochrome android:drawable="@mipmap/ic_launcher_monochrome" />
 </adaptive-icon>

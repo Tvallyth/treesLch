@@ -51,4 +51,13 @@
     <color name="glass_pill">#33FFFFFF</color>
     <color name="glass_scrim">#1A000000</color>
     <color name="glass_selected_stroke">#99000000</color>
+    <color name="glass_rim_outer">#1A000000</color>
+    <color name="glass_rim_inner">#8CFFFFFF</color>
+    <color name="glass_sheen">#1FFFFFFF</color>
+    <color name="glass_shade">#0F000000</color>
+    <color name="backdrop_base">#F2F2F3</color>
+    <color name="backdrop_light">#1AFFFFFF</color>
+    <color name="backdrop_light_soft">#12000000</color>
+    <color name="backdrop_top_shade">#0F000000</color>
+    <color name="backdrop_bottom_shade">#08000000</color>
 </resources>

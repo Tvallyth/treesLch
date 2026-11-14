@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Ambient backdrop.
+
+  Glass only looks like glass when there is something behind it to refract. When the user has
+  not picked their own background the window used to be a flat colour, so every panel read as a
+  plain grey rectangle no matter how good its gradient was.
+
+  This drawable is a very low contrast monochrome light field: two soft pools of light and a
+  gentle diagonal falloff. It is invisible on its own, but it gives the blur and the translucent
+  panes something to work with, which is what produces the depth.
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- base -->
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/backdrop_base" />
+        </shape>
+    </item>
+
+    <!-- pool of light, upper left -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:centerX="0.15"
+                android:centerY="0.08"
+                android:gradientRadius="70%p"
+                android:startColor="@color/backdrop_light"
+                android:endColor="@android:color/transparent" />
+        </shape>
+    </item>
+
+    <!-- pool of light, lower right -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:centerX="0.92"
+                android:centerY="0.95"
+                android:gradientRadius="65%p"
+                android:startColor="@color/backdrop_light_soft"
+                android:endColor="@android:color/transparent" />
+        </shape>
+    </item>
+
+    <!-- vertical falloff so the top bar sits in shade -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="@color/backdrop_top_shade"
+                android:centerColor="@android:color/transparent"
+                android:endColor="@color/backdrop_bottom_shade" />
+        </shape>
+    </item>
+
+</layer-list>

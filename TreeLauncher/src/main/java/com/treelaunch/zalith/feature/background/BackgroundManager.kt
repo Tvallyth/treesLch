@@ -66,8 +66,12 @@ object BackgroundManager {
         backgroundView: ImageView,
         callback: CallbackDrawableImageViewTarget.Callback? = null
     ) {
+        // Glass needs something behind it. Without a picture the window used to fall back to a
+        // flat colour, which made every translucent panel look like a plain grey box. The
+        // ambient backdrop is a low contrast light field that gives the blur something to work
+        // with, so the panes read as glass even with no wallpaper of their own.
         backgroundView.setImageDrawable(
-            ContextCompat.getDrawable(context, R.color.background_app)
+            ContextCompat.getDrawable(context, R.drawable.glass_backdrop)
         )
 
         val backgroundImage = getBackgroundImage(backgroundType) ?: run {

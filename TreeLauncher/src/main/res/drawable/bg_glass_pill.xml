@@ -1,9 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <corners android:radius="@dimen/_26sdp" />
-    <solid android:color="@color/glass_pill" />
-    <stroke
-        android:width="1dp"
-        android:color="@color/glass_stroke" />
-</shape>
+<!--
+  Glass pill: buttons and chips. Layered rim + tint + sheen, fully rounded.
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="@dimen/_26sdp" />
+            <solid android:color="@android:color/transparent" />
+            <stroke
+                android:width="1dp"
+                android:color="@color/glass_rim_outer" />
+        </shape>
+    </item>
+
+    <item
+        android:bottom="1dp"
+        android:left="1dp"
+        android:right="1dp"
+        android:top="1dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="@dimen/_25sdp" />
+            <solid android:color="@color/glass_pill" />
+            <stroke
+                android:width="1dp"
+                android:color="@color/glass_rim_inner" />
+        </shape>
+    </item>
+
+    <item
+        android:bottom="1dp"
+        android:left="1dp"
+        android:right="1dp"
+        android:top="1dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="@dimen/_25sdp" />
+            <gradient
+                android:angle="270"
+                android:endColor="@android:color/transparent"
+                android:startColor="@color/glass_sheen"
+                android:type="linear" />
+        </shape>
+    </item>
+
+</layer-list>
