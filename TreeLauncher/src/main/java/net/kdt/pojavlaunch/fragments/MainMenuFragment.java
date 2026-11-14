@@ -65,8 +65,7 @@ public class MainMenuFragment extends FragmentWithAnim {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         binding.appTitle.setText(InfoDistributor.APP_NAME);
         binding.appSubtitle.setText(
-                getString(R.string.launcher_subtitle) + "  ·  " +
-                        getString(R.string.launcher_version_format, ZHTools.getVersionName()));
+                getString(R.string.launcher_subtitle, ZHTools.getVersionName()));
         binding.aboutText.setText(InfoCenter.replaceName(requireActivity(), R.string.about_tab));
         binding.aboutButton.setOnClickListener(v -> ZHTools.swapFragmentWithAnim(this, AboutFragment.class, AboutFragment.TAG, null));
         binding.customControlButton.setOnClickListener(v -> ZHTools.swapFragmentWithAnim(this, ControlButtonFragment.class, ControlButtonFragment.TAG, null));

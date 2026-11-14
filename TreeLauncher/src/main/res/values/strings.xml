@@ -391,10 +391,9 @@
     <string name="main_install_jar_file">Execute .jar file</string>
     <string name="main_share_logs">Share log files</string>
     <string name="main_launch">Launch Game</string>
-    <string name="launcher_subtitle">Minecraft: Java Edition</string>
+    <string name="launcher_subtitle">Minecraft: Java Edition  ·  v%1$s</string>
     <string name="launcher_section_game">Game</string>
     <string name="launcher_section_utility">Utilities</string>
-    <string name="launcher_version_format">v%1$s</string>
     <string name="setting_category_control">Control settings</string>
     <string name="setting_category_virtual_mouse">Virtual mouse</string>
     <string name="setting_category_gyro_controls">Gyro controls</string>
