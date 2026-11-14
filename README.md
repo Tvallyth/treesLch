@@ -149,6 +149,18 @@ export TREE_KEYSTORE_PASSWORD='your-keystore-password'
 
 Without those variables the build still succeeds, but the APK is signed with the debug key.
 
+### Tests
+
+There are no device tests, because an emulator is not always available. Instead the screens are
+smoke tested on the JVM with [Robolectric](https://robolectric.org), which runs the real Android
+framework: it loads the merged resources and inflates the home screen, the account screen and the
+glass drawables, so a broken resource or a bad theme attribute fails the build instead of
+crashing on first open.
+
+```bash
+./gradlew :TreeLauncher:testDebugUnitTest -Darch=arm64
+```
+
 <br>
 
 ## Project layout

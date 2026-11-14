@@ -1,0 +1,125 @@
+package com.treelaunch.zalith
+
+import android.app.Application
+import android.content.Context
+import android.view.ContextThemeWrapper
+import android.view.LayoutInflater
+import android.view.View
+import androidx.appcompat.content.res.AppCompatResources
+import androidx.core.content.ContextCompat
+import androidx.test.core.app.ApplicationProvider
+import net.kdt.pojavlaunch.Tools
+import org.junit.Assert.assertNotNull
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * JVM smoke tests.
+ *
+ * Robolectric runs the real Android framework on the JVM, so these tests load the merged
+ * resources and inflate the actual layouts. That is the closest thing to launching the
+ * launcher without a device: it catches a broken resource, a bad theme attribute, a drawable
+ * that cannot be parsed or an `<include>` whose id no longer resolves, all of which would be
+ * a crash on first open.
+ *
+ * Nothing here touches the native libraries, so the JVM never needs to load them.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, sdk = [34], qualifiers = "land-night")
+class UiSmokeTest {
+
+    private val context: Context by lazy {
+        ContextThemeWrapper(
+            ApplicationProvider.getApplicationContext<Application>(),
+            R.style.AppTheme
+        )
+    }
+
+    private fun inflate(layout: Int): View = LayoutInflater.from(context).inflate(layout, null)
+
+    /**
+     * `BaseActivity.onCreate` normally fills this in before `setContentView`, so on a device it
+     * is always set by the time a layout is inflated. Without an activity it is still null, and
+     * the custom buttons read it, so the test has to provide it.
+     */
+    @Before
+    fun provideDisplayMetrics() {
+        Tools.currentDisplayMetrics = context.resources.displayMetrics
+    }
+
+    private fun requireIds(root: View, vararg ids: Int) {
+        for (id in ids) {
+            assertNotNull(
+                "missing view 0x${Integer.toHexString(id)} in ${root.javaClass.simpleName}",
+                root.findViewById(id)
+            )
+        }
+    }
+
+    @Test
+    fun homeScreenInflates() {
+        val root = inflate(R.layout.fragment_launcher)
+        requireIds(
+            root,
+            R.id.app_title, R.id.app_subtitle, R.id.app_logo,
+            R.id.custom_control_button, R.id.install_jar_button,
+            R.id.open_main_dir_button, R.id.share_logs_button, R.id.about_button,
+            R.id.account_card, R.id.view_account, R.id.version,
+            R.id.version_name, R.id.manager_profile_button, R.id.play_button
+        )
+    }
+
+    @Test
+    fun accountScreenInflates() {
+        val root = inflate(R.layout.fragment_account)
+        requireIds(root, R.id.account_menu, R.id.view_account, R.id.return_button, R.id.add_local_account)
+    }
+
+    @Test
+    fun accountCardInflates() {
+        val root = inflate(R.layout.view_account)
+        requireIds(root, R.id.user_icon, R.id.user_name, R.id.account_type)
+    }
+
+    @Test
+    fun downloadRowInflates() {
+        val root = inflate(R.layout.item_download_info)
+        requireIds(root, R.id.platform_textview, R.id.title_textview, R.id.description_textview)
+    }
+
+    @Test
+    fun glassDrawablesInflate() {
+        val drawables = intArrayOf(
+            R.drawable.glass_backdrop,
+            R.drawable.bg_glass_card,
+            R.drawable.bg_logo_badge,
+            R.drawable.background_item,
+            R.drawable.background_item_selected,
+            R.drawable.background_item_unselected
+        )
+        for (id in drawables) {
+            assertNotNull(
+                "drawable 0x${Integer.toHexString(id)} did not inflate",
+                AppCompatResources.getDrawable(context, id)
+            )
+        }
+    }
+
+    @Test
+    fun themeColorsResolve() {
+        val colors = intArrayOf(
+            R.color.primary_text,
+            R.color.menu_overlay,
+            R.color.background_item,
+            R.color.glass_surface_top,
+            R.color.glass_surface_bottom,
+            R.color.backdrop_base
+        )
+        for (id in colors) {
+            ContextCompat.getColor(context, id)
+        }
+    }
+}

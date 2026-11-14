@@ -186,6 +186,13 @@ android {
         viewBinding = true
     }
 
+    testOptions {
+        unitTests {
+            // Robolectric needs the real merged resources to inflate the layouts.
+            isIncludeAndroidResources = true
+        }
+    }
+
     buildToolsVersion = "34.0.0"
     kotlinOptions {
         jvmTarget = "1.8"
@@ -279,4 +286,10 @@ dependencies {
     implementation("com.moandjiezana.toml:toml4j:0.7.2") {
         exclude(group = "com.google.code.gson", module = "gson")
     }
+
+    // JVM smoke tests: Robolectric runs the real Android framework (resource
+    // loading, view inflation, the main looper) without a device.
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("androidx.test:core:1.6.1")
+    testImplementation("org.robolectric:robolectric:4.13")
 }
