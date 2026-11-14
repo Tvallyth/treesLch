@@ -391,6 +391,10 @@
     <string name="main_install_jar_file">Execute .jar file</string>
     <string name="main_share_logs">Share log files</string>
     <string name="main_launch">Launch Game</string>
+    <string name="launcher_subtitle">Minecraft: Java Edition</string>
+    <string name="launcher_section_game">Game</string>
+    <string name="launcher_section_utility">Utilities</string>
+    <string name="launcher_version_format">v%1$s</string>
     <string name="setting_category_control">Control settings</string>
     <string name="setting_category_virtual_mouse">Virtual mouse</string>
     <string name="setting_category_gyro_controls">Gyro controls</string>
@@ -622,33 +626,9 @@
     <string name="crash_advice_launcher">The launcher stopped with an unexpected error. Details are shown below.</string>
     <string name="crash_advice_frozen">The launcher froze for a moment. The stack trace of the blocked thread is shown below, share the log if it happens again.</string>
 
-    <!-- Skin Manager -->
-    <string name="skin_manager_title">Skin Manager</string>
-    <string name="skin_manager_short">Skins</string>
-    <string name="skin_manager_import">Import</string>
-    <string name="skin_manager_apply">Apply</string>
-    <string name="skin_manager_reset">Restore</string>
-    <string name="skin_manager_reset_message">Restore the original skin of this account? The skin you picked will be removed from the account.</string>
-    <string name="skin_manager_reset_done">The original skin has been restored.</string>
-    <string name="skin_manager_applied">The skin has been applied.</string>
-    <string name="skin_manager_applied_to_current">Applied to the current account</string>
-    <string name="skin_manager_apply_failed">The skin could not be applied.</string>
-    <string name="skin_manager_imported">The skin has been imported.</string>
-    <string name="skin_manager_import_failed">The skin could not be imported.</string>
-    <string name="skin_manager_invalid">This file is not a Minecraft skin. A skin is a 64x64 image (128x128 and larger are supported too).</string>
-    <string name="skin_manager_empty">No skin yet. Tap Import to add one.</string>
-    <string name="skin_manager_empty_hint">Select a skin to see it here</string>
-    <string name="skin_manager_no_selection">No skin selected</string>
-    <string name="skin_manager_no_account">Add an account first, then apply the skin to it.</string>
-    <string name="skin_manager_rename">Rename</string>
-    <string name="skin_manager_delete">Delete</string>
-    <string name="skin_manager_model">Change model</string>
-    <string name="skin_manager_model_classic">Classic (wide arms)</string>
-    <string name="skin_manager_model_slim">Slim (thin arms)</string>
-    <string name="skin_manager_model_changed">Model changed to %1$s</string>
-    <string name="skin_manager_delete_message">Delete this skin? It will also be removed from every account it is applied to.</string>
-    <string name="skin_manager_deleted">The skin has been deleted.</string>
-    <string name="skin_manager_name_hint">Skin name</string>
+    <!-- Skins are chosen while an offline account is created, there is no separate screen. -->
+    <string name="account_skin_applied">The skin has been applied to the account.</string>
+    <string name="account_skin_invalid">This file is not a Minecraft skin. A skin is a 64x64 image (128x128 and larger are supported too).</string>
     <!-- Check Update -->
     <string name="update">Check for Updates</string>
     <string name="update_dialog_title">New Version Detected</string>
@@ -701,13 +681,6 @@
     <string name="about_sponsors_desc">The following are all the sponsors who support the development, thank you very much!</string>
     <string name="about_sponsors_amount">Time and Total Amount</string>
     <string name="about_button_support_development">Sponsor Development</string>
-    <string name="about_MovTery_desc">Main author of the launcher</string>
-    <string name="about_PojavLauncher_desc">The development team of PojavLauncher, who developed and open-sourced PojavLauncher</string>
-    <string name="about_mcmod_desc">The launcher uses Mod and modpack Chinese translations from MC Wiki</string>
-    <string name="about_VeraFirefly_desc">Provided technical support for rendering in the launcher</string>
-    <string name="about_LingMuQiuZhu_desc">Provided technical support for the launcher</string>
-    <string name="about_ShirosakiMio_desc">Provided technical support for the launcher and fixed some bugs</string>
-    <string name="about_bangbang93_desc">The launcher uses the BMCLAPI mirror source created by them</string>
     <string name="about_access_space">Access Space</string>
     <string name="about_access_link">Access Link</string>
     <string name="about_version_name">Software Version Name:</string>

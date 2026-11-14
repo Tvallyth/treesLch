@@ -14,6 +14,7 @@ import androidx.annotation.Nullable;
 import com.movtery.anim.AnimPlayer;
 import com.movtery.anim.animations.Animations;
 import com.treelaunch.zalith.InfoCenter;
+import com.treelaunch.zalith.InfoDistributor;
 import com.treelaunch.zalith.R;
 import com.treelaunch.zalith.databinding.FragmentLauncherBinding;
 import com.treelaunch.zalith.event.single.AccountUpdateEvent;
@@ -28,7 +29,6 @@ import com.treelaunch.zalith.ui.fragment.AboutFragment;
 import com.treelaunch.zalith.ui.fragment.ControlButtonFragment;
 import com.treelaunch.zalith.ui.fragment.FilesFragment;
 import com.treelaunch.zalith.ui.fragment.FragmentWithAnim;
-import com.treelaunch.zalith.ui.fragment.SkinManagerFragment;
 import com.treelaunch.zalith.ui.fragment.VersionManagerFragment;
 import com.treelaunch.zalith.ui.fragment.VersionsListFragment;
 import com.treelaunch.zalith.ui.subassembly.account.AccountViewWrapper;
@@ -63,16 +63,12 @@ public class MainMenuFragment extends FragmentWithAnim {
 
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        binding.appTitle.setText(InfoDistributor.APP_NAME);
+        binding.appSubtitle.setText(
+                getString(R.string.launcher_subtitle) + "  ·  " +
+                        getString(R.string.launcher_version_format, ZHTools.getVersionName()));
         binding.aboutText.setText(InfoCenter.replaceName(requireActivity(), R.string.about_tab));
         binding.aboutButton.setOnClickListener(v -> ZHTools.swapFragmentWithAnim(this, AboutFragment.class, AboutFragment.TAG, null));
-        binding.skinManagerButton.setOnClickListener(v -> {
-            if (!isTaskRunning()) {
-                ZHTools.swapFragmentWithAnim(this, SkinManagerFragment.class, SkinManagerFragment.TAG, null);
-            } else {
-                ViewAnimUtils.setViewAnim(binding.skinManagerButton, Animations.Shake);
-                TaskExecutors.runInUIThread(() -> Toast.makeText(requireContext(), R.string.version_manager_task_in_progress, Toast.LENGTH_SHORT).show());
-            }
-        });
         binding.customControlButton.setOnClickListener(v -> ZHTools.swapFragmentWithAnim(this, ControlButtonFragment.class, ControlButtonFragment.TAG, null));
         binding.openMainDirButton.setOnClickListener(v -> {
             Bundle bundle = new Bundle();

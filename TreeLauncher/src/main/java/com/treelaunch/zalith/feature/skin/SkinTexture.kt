@@ -116,6 +116,23 @@ class SkinTexture(val bitmap: Bitmap) {
     val mirrorLeftSide: Boolean = layout == Layout.COMPACT
 
     /**
+     * Best effort detection of the arm model used in game.
+     *
+     * Slim ("Alex") skins leave the outermost column of each arm texture empty, classic ones do
+     * not. The right arm front is always at x = 44..48; the left arm is either its mirror on the
+     * bottom row (modern) or at x = 52..56 (classic).
+     */
+    fun detectedModel(): String {
+        val rightArmEmpty = !hasContent(47f, 20f, 1f, 12f)
+        val leftArmEmpty = when (layout) {
+            Layout.CLASSIC -> !hasContent(55f, 52f, 1f, 12f)
+            Layout.MODERN -> !hasContent(47f, 52f, 1f, 12f)
+            Layout.COMPACT -> rightArmEmpty
+        }
+        return if (rightArmEmpty && leftArmEmpty) MODEL_SLIM else MODEL_CLASSIC
+    }
+
+    /**
      * Builds a texture rectangle from model coordinates.
      *
      * @param x left edge, in model pixels

@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/banner.png" alt="Tree Launcher" width="820">
+  <img src="docs/banner-2.png" alt="Tree Launcher" width="820">
 </div>
 
 <div align="center">
@@ -28,11 +28,8 @@
 ## What it is
 
 Tree Launcher runs **Minecraft: Java Edition** on Android using the bundled Java runtimes, and
-wraps it in a monochrome interface built around one idea: the launcher should disappear the
-moment the game starts.
-
-It is a fork of [Zalith Launcher](https://github.com/ZalithLauncher/ZalithLauncher), which in turn
-builds on [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher).
+wraps it in a bright, monochrome glass interface built around one idea: the launcher should
+disappear the moment the game starts.
 
 <br>
 
@@ -41,45 +38,47 @@ builds on [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher).
 <table>
 <tr><td width="50%" valign="top">
 
-**Liquid glass interface**
+**Real glass, not flat paint**
 
-Panels are layered, not painted: a tinted gradient, a lit inner rim, a dark outer rim and a
-specular sheen. On Android 12+ the wallpaper behind them is genuinely blurred, and devices that
-cannot afford the blur fall back to the layered panes instead of losing the look.
+Every panel is layered instead of painted: a translucent tint, a lit inner rim, a dark outer rim
+and a specular sheen. Behind them sits an ambient light field, so the panes actually refract
+something and read as glass even before you pick a wallpaper. On Android 12+ your own wallpaper
+is genuinely blurred behind the interface.
+
+**A home screen with a head on it**
+
+The main screen opens on a header with the launcher mark, its name and the version, then groups
+the actions so the useful ones are at the top. The version you are about to launch and the
+account you are about to launch it with sit together on the right, next to one large button.
 
 **Monochrome, dark by default**
 
 One accent-free palette in light and dark. No colours competing with your wallpaper, no theme
 that half-works in one mode.
 
-**Skin Manager**
-
-Import a skin and see it as an actual 2D player model — hat, jacket, sleeves and trousers
-included — then apply it to an account in one tap. Classic, modern and compact layouts are
-detected from the texture itself, and HD skins are scaled down so they cost almost nothing.
-
 </td><td width="50%" valign="top">
+
+**Skins live with the account**
+
+There is no separate skin screen. When you create an offline account you pick the skin from a
+folder, watch the progress, and it is applied. No model viewer in the way.
 
 **The skin follows you into the game**
 
-Offline accounts keep their skin in 3D. A local Yggdrasil server signs the texture and hands it
-to the game through `authlib-injector`, so the model is correct in game without patching
-Minecraft. Unknown players are proxied to Mojang, so everyone else keeps their own skin.
+Offline accounts keep their skin in game. A local Yggdrasil server signs the texture and hands it
+to the game through `authlib-injector`, so the model is correct without patching Minecraft.
+Unknown players are proxied to Mojang, so everyone else keeps their own skin.
 
-**Crash Analyzer**
+**Crash Analyzer and freeze detector**
 
-After an unexpected exit, the launcher reads the log and crash report and explains the most
-likely cause in plain English instead of dumping a stack trace on you.
+After an unexpected exit the launcher reads the log and the crash report and explains the most
+likely cause in plain English. A watchdog also notices when the interface thread stops responding
+and writes its stack trace, so a hang can be diagnosed instead of guessed at.
 
-**Freeze detector**
+**Storage cleaner**
 
-A watchdog notices when the interface thread stops responding and writes its stack trace to the
-log, so a hang can actually be diagnosed instead of guessed at.
-
-**Storage Cleaner**
-
-One tap removes failed downloads, temporary files, the shader cache, stale logs and orphaned
-game files.
+One tap removes failed downloads, temporary files, the shader cache, stale logs and orphaned game
+files.
 
 </td></tr>
 </table>
@@ -157,26 +156,15 @@ Without those variables the build still succeeds, but the APK is signed with the
 ```
 TreeLauncher/                 Android application
 ├── src/main/java/com/treelaunch/zalith/
-│   ├── feature/background/   Wallpaper handling and the frosted glass pass
-│   ├── feature/skin/         Skin Manager and the local Yggdrasil server
+│   ├── feature/background/   Wallpaper handling and the ambient backdrop
+│   ├── feature/skin/         Skin library and the local Yggdrasil server
 │   ├── feature/crash/        Crash Analyzer
-│   └── ui/                   Fragments and custom views
-├── src/main/java/net/kdt/pojavlaunch/   Runtime bridge inherited from PojavLauncher
-└── src/main/res/             Layouts, drawables, themes and the adaptive icon
+│   └── ui/                   Fragments, layouts and custom views
+├── src/main/res/             Layouts, drawables, themes and the adaptive icon
+└── src/main/java/net/kdt/    Runtime bridge
 jre_lwjgl3glfw/               LWJGL3 runtime wrapper
 docs/                         Brand assets
 ```
-
-<br>
-
-## Credits
-
-- [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher) — the runtime bridge this
-  project is ultimately built on.
-- [Zalith Launcher](https://github.com/ZalithLauncher/ZalithLauncher) — the fork this one starts
-  from.
-- [authlib-injector](https://github.com/yushijinhun/authlib-injector) — the agent that lets a
-  local skin server speak to the game.
 
 <br>
 

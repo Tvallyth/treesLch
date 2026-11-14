@@ -2,11 +2,11 @@
 <resources>
     <color name="black_or_white">#000000</color>
 
-    <color name="background_app">#F4F4F4</color>
+    <color name="background_app">#F2F3F6</color>
     <color name="background_app_error">#EAD9D9</color>
     <color name="background_overlay">#BFBFBF</color>
     <color name="background_status_bar">#EDEDED</color>
-    <color name="background_menu_top">#CC1B1B1B</color>
+    <color name="background_menu_top">#7A1F1F26</color>
     <color name="background_menu_top_error">#7A1F1F</color>
     <color name="background_menu_element">#4A4A4A</color>
     <color name="background_ripple_effect">#A6A6A6</color>
@@ -17,12 +17,12 @@
 
     <color name="menu_bar">#EDEDED</color>
     <color name="menu_bar_text">#F5F5F5</color>
-    <color name="menu_overlay">#A6FFFFFF</color>
+    <color name="menu_overlay">#5CFFFFFF</color>
     <color name="menu_progress">#5A5A5A</color>
 
-    <color name="background_item">#CCFFFFFF</color>
-    <color name="background_item_selected">#D8E2E2E2</color>
-    <color name="background_item_disabled">#D9E5E5E5</color>
+    <color name="background_item">#8CFFFFFF</color>
+    <color name="background_item_selected">#8CD8DDE6</color>
+    <color name="background_item_disabled">#59E5E5E5</color>
     <color name="background_sponsor_intermediate">#CCCFCFCF</color>
     <color name="background_sponsor_advanced">#CCBDBDBD</color>
 
@@ -40,24 +40,30 @@
 
     <color name="primary_text">#0E0E0E</color>
 
-    <!-- Liquid glass surfaces -->
-    <color name="glass_surface_top">#F2FFFFFF</color>
-    <color name="glass_surface_bottom">#C4FFFFFF</color>
-    <color name="glass_surface_selected_top">#FFFFFFFF</color>
-    <color name="glass_surface_selected_bottom">#D9FFFFFF</color>
-    <color name="glass_surface_disabled">#59FFFFFF</color>
+    <!-- Liquid glass surfaces.
+         The alpha is deliberately low: a pane of glass is mostly transparent, so the
+         wallpaper behind it does the work and the tint only lifts or tints it. Higher
+         values here turn every pane into flat paint no matter what else is layered on top. -->
+    <color name="glass_surface_top">#73FFFFFF</color>
+    <color name="glass_surface_bottom">#33FFFFFF</color>
+    <color name="glass_surface_selected_top">#99FFFFFF</color>
+    <color name="glass_surface_selected_bottom">#4DFFFFFF</color>
+    <color name="glass_surface_disabled">#2EFFFFFF</color>
     <color name="glass_stroke">#1F000000</color>
     <color name="glass_stroke_selected">#4D000000</color>
     <color name="glass_pill">#33FFFFFF</color>
     <color name="glass_scrim">#1A000000</color>
     <color name="glass_selected_stroke">#99000000</color>
     <color name="glass_rim_outer">#1A000000</color>
-    <color name="glass_rim_inner">#8CFFFFFF</color>
-    <color name="glass_sheen">#1FFFFFFF</color>
+    <color name="glass_rim_inner">#B3FFFFFF</color>
+    <color name="glass_sheen">#26FFFFFF</color>
     <color name="glass_shade">#0F000000</color>
-    <color name="backdrop_base">#F2F2F3</color>
-    <color name="backdrop_light">#1AFFFFFF</color>
-    <color name="backdrop_light_soft">#12000000</color>
-    <color name="backdrop_top_shade">#0F000000</color>
-    <color name="backdrop_bottom_shade">#08000000</color>
+
+    <!-- Ambient backdrop. Glass only reads as glass when there is light and contrast
+         behind it, so this is a high contrast light field rather than a flat colour. -->
+    <color name="backdrop_base">#F4F5F8</color>
+    <color name="backdrop_light">#B3FFFFFF</color>
+    <color name="backdrop_light_soft">#14000000</color>
+    <color name="backdrop_top_shade">#00000000</color>
+    <color name="backdrop_bottom_shade">#1A000000</color>
 </resources>

@@ -2,13 +2,13 @@
 <!--
   Ambient backdrop.
 
-  Glass only looks like glass when there is something behind it to refract. When the user has
-  not picked their own background the window used to be a flat colour, so every panel read as a
-  plain grey rectangle no matter how good its gradient was.
+  Glass only looks like glass when there is light and contrast behind it. When the user has not
+  picked a wallpaper the window used to be a flat colour, so every pane read as a plain grey
+  rectangle no matter how good its gradient was.
 
-  This drawable is a very low contrast monochrome light field: two soft pools of light and a
-  gentle diagonal falloff. It is invisible on its own, but it gives the blur and the translucent
-  panes something to work with, which is what produces the depth.
+  This is not a wallpaper, it is a light field: a few soft pools of light over a deep base with a
+  vertical falloff. On its own it is just an abstract gradient, but it is high contrast enough
+  that the translucent panes visibly refract it, which is what produces the depth.
 -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
 
@@ -19,15 +19,28 @@
         </shape>
     </item>
 
-    <!-- pool of light, upper left -->
+    <!-- main pool of light, upper left -->
     <item>
         <shape android:shape="rectangle">
             <gradient
                 android:type="radial"
-                android:centerX="0.15"
-                android:centerY="0.08"
-                android:gradientRadius="70%p"
+                android:centerX="0.16"
+                android:centerY="0.10"
+                android:gradientRadius="85%p"
                 android:startColor="@color/backdrop_light"
+                android:endColor="@android:color/transparent" />
+        </shape>
+    </item>
+
+    <!-- secondary pool, upper right, so the light is not perfectly symmetric -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:centerX="0.74"
+                android:centerY="0.16"
+                android:gradientRadius="62%p"
+                android:startColor="@color/backdrop_light_soft"
                 android:endColor="@android:color/transparent" />
         </shape>
     </item>
@@ -37,15 +50,15 @@
         <shape android:shape="rectangle">
             <gradient
                 android:type="radial"
-                android:centerX="0.92"
-                android:centerY="0.95"
-                android:gradientRadius="65%p"
+                android:centerX="0.90"
+                android:centerY="0.94"
+                android:gradientRadius="70%p"
                 android:startColor="@color/backdrop_light_soft"
                 android:endColor="@android:color/transparent" />
         </shape>
     </item>
 
-    <!-- vertical falloff so the top bar sits in shade -->
+    <!-- vertical falloff so the lower edge settles into shade -->
     <item>
         <shape android:shape="rectangle">
             <gradient

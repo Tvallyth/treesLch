@@ -2,11 +2,11 @@
 <resources>
     <color name="black_or_white">#FFFFFF</color>
 
-    <color name="background_app">#121212</color>
+    <color name="background_app">#0F1117</color>
     <color name="background_app_error">#3A1E1E</color>
     <color name="background_overlay">#4D4D4D</color>
     <color name="background_status_bar">#1A1A1A</color>
-    <color name="background_menu_top">#CC141414</color>
+    <color name="background_menu_top">#7513161C</color>
     <color name="background_menu_top_error">#E67A1F1F</color>
     <color name="background_menu_element">#4A4A4A</color>
     <color name="background_ripple_effect">#DCDCDC</color>
@@ -17,12 +17,12 @@
 
     <color name="menu_bar">#3A3A3A</color>
     <color name="menu_bar_text">#F5F5F5</color>
-    <color name="menu_overlay">#A61E1E1E</color>
+    <color name="menu_overlay">#59141820</color>
     <color name="menu_progress">#B0B0B0</color>
 
-    <color name="background_item">#BF242424</color>
-    <color name="background_item_selected">#D83A3A3A</color>
-    <color name="background_item_disabled">#D83A1E1E</color>
+    <color name="background_item">#471E222B</color>
+    <color name="background_item_selected">#5C3A4150</color>
+    <color name="background_item_disabled">#33E5E5E5</color>
     <color name="background_sponsor_intermediate">#80606060</color>
     <color name="background_sponsor_advanced">#80505050</color>
 
@@ -40,11 +40,11 @@
 
     <color name="primary_text">#FFFFFF</color>
 
-    <!-- Liquid glass surfaces -->
-    <color name="glass_surface_top">#3DFFFFFF</color>
-    <color name="glass_surface_bottom">#1FFFFFFF</color>
-    <color name="glass_surface_selected_top">#59FFFFFF</color>
-    <color name="glass_surface_selected_bottom">#2EFFFFFF</color>
+    <!-- Liquid glass surfaces. See values/colors.xml for why the alpha is this low. -->
+    <color name="glass_surface_top">#1FFFFFFF</color>
+    <color name="glass_surface_bottom">#12FFFFFF</color>
+    <color name="glass_surface_selected_top">#33FFFFFF</color>
+    <color name="glass_surface_selected_bottom">#1FFFFFFF</color>
     <color name="glass_surface_disabled">#14FFFFFF</color>
     <color name="glass_stroke">#33FFFFFF</color>
     <color name="glass_stroke_selected">#73FFFFFF</color>
@@ -52,12 +52,15 @@
     <color name="glass_scrim">#80000000</color>
     <color name="glass_selected_stroke">#B3FFFFFF</color>
     <color name="glass_rim_outer">#26FFFFFF</color>
-    <color name="glass_rim_inner">#14FFFFFF</color>
-    <color name="glass_sheen">#0FFFFFFF</color>
+    <color name="glass_rim_inner">#1FFFFFFF</color>
+    <color name="glass_sheen">#14FFFFFF</color>
     <color name="glass_shade">#33000000</color>
-    <color name="backdrop_base">#101014</color>
-    <color name="backdrop_light">#1FFFFFFF</color>
-    <color name="backdrop_light_soft">#0DFFFFFF</color>
-    <color name="backdrop_top_shade">#66000000</color>
-    <color name="backdrop_bottom_shade">#40000000</color>
+
+    <!-- Ambient backdrop: a luminous light field, not a flat black. This is what the
+         translucent panes refract, and it is the reason the glass is visible at all. -->
+    <color name="backdrop_base">#12141B</color>
+    <color name="backdrop_light">#47FFFFFF</color>
+    <color name="backdrop_light_soft">#1FFFFFFF</color>
+    <color name="backdrop_top_shade">#00000000</color>
+    <color name="backdrop_bottom_shade">#66000000</color>
 </resources>
