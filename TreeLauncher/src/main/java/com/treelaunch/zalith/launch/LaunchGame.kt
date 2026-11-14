@@ -23,6 +23,7 @@ import com.treelaunch.zalith.ui.dialog.LifecycleAwareTipDialog
 import com.treelaunch.zalith.ui.dialog.TipDialog
 import com.treelaunch.zalith.utils.ZHTools
 import com.treelaunch.zalith.utils.http.NetworkUtils
+import com.treelaunch.zalith.utils.path.PathManager
 import com.treelaunch.zalith.utils.stringutils.StringUtils
 import net.kdt.pojavlaunch.Architecture
 import net.kdt.pojavlaunch.JMinecraftVersionList
@@ -38,7 +39,9 @@ import net.kdt.pojavlaunch.tasks.AsyncMinecraftDownloader
 import net.kdt.pojavlaunch.tasks.MinecraftDownloader
 import net.kdt.pojavlaunch.utils.JREUtils
 import net.kdt.pojavlaunch.value.MinecraftAccount
+import org.apache.commons.io.FileUtils
 import org.greenrobot.eventbus.EventBus
+import java.io.File
 
 class LaunchGame {
     companion object {
@@ -236,6 +239,8 @@ class LaunchGame {
             Tools.disableSplash(gameDirPath)
             val launchClassPath = Tools.generateLaunchClassPath(versionInfo, minecraftVersion)
 
+            copyCustomSkinToGameDir(account, gameDirPath)
+
             val launchArgs = LaunchArgs(
                 account,
                 gameDirPath,
@@ -251,8 +256,29 @@ class LaunchGame {
             JREUtils.launchWithUtils(activity, runtime, minecraftVersion, launchArgs, customArgs)
         }
 
-        private fun checkMemory(activity: AppCompatActivity) {
-            var freeDeviceMemory = Tools.getFreeDeviceMemory(activity)
+        /**
+         * Copies the skin picked by the user into the game directory.
+         *
+         * The file is read by the game when it runs in offline mode, and by the servers that
+         * are configured to show the skin of a local player.
+         */
+        private fun copyCustomSkinToGameDir(account: MinecraftAccount, gameDirPath: File) {
+            if (!account.customSkin) return
+            val skinFile = File(PathManager.DIR_USER_SKIN, "${account.uniqueUUID}.png")
+            if (!skinFile.exists()) return
+
+            runCatching {
+                val skinsDir = File(gameDirPath, "skins")
+                if (!skinsDir.exists()) skinsDir.mkdirs()
+                val target = File(skinsDir, "${account.username}.png")
+                FileUtils.copyFile(skinFile, target)
+                Logging.i("LaunchGame", "Custom skin copied to ${target.absolutePath}")
+            }.onFailure { e ->
+                Logging.e("LaunchGame", "Failed to copy the custom skin", e)
+            }
+        }
+
+        private fun checkMemory(activity: AppCompatActivity) {            var freeDeviceMemory = Tools.getFreeDeviceMemory(activity)
             val freeAddressSpace =
                 if (Architecture.is32BitsDevice())
                     Tools.getMaxContinuousAddressSpaceSize()

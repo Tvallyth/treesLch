@@ -39,4 +39,12 @@
     <color name="icon_color">#151515</color>
 
     <color name="primary_text">#0E0E0E</color>
+
+    <!-- Liquid glass surfaces -->
+    <color name="glass_surface_top">#F0FFFFFF</color>
+    <color name="glass_surface_bottom">#D6FFFFFF</color>
+    <color name="glass_stroke">#1F000000</color>
+    <color name="glass_pill">#33FFFFFF</color>
+    <color name="glass_scrim">#1A000000</color>
+    <color name="glass_selected_stroke">#99000000</color>
 </resources>

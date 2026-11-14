@@ -620,6 +620,30 @@
     <string name="crash_advice_mod">A mod is missing a dependency or is incompatible with this Minecraft version. Check your mods folder and remove or update the offending mod.</string>
     <string name="crash_advice_generic">The game crashed. Check the full log for the stack trace to find the exact cause.</string>
     <string name="crash_advice_launcher">The launcher stopped with an unexpected error. Details are shown below.</string>
+    <string name="crash_advice_frozen">The launcher froze for a moment. The stack trace of the blocked thread is shown below, share the log if it happens again.</string>
+
+    <!-- Skin Manager -->
+    <string name="skin_manager_title">Skin Manager</string>
+    <string name="skin_manager_import">Import</string>
+    <string name="skin_manager_apply">Apply</string>
+    <string name="skin_manager_reset">Restore</string>
+    <string name="skin_manager_reset_message">Restore the original skin of this account? The skin you picked will be removed from the account.</string>
+    <string name="skin_manager_reset_done">The original skin has been restored.</string>
+    <string name="skin_manager_applied">The skin has been applied.</string>
+    <string name="skin_manager_applied_to_current">Applied to the current account</string>
+    <string name="skin_manager_apply_failed">The skin could not be applied.</string>
+    <string name="skin_manager_imported">The skin has been imported.</string>
+    <string name="skin_manager_import_failed">The skin could not be imported.</string>
+    <string name="skin_manager_invalid">This file is not a Minecraft skin. A skin is a 64x64 image (128x128 and larger are supported too).</string>
+    <string name="skin_manager_empty">No skin yet. Tap Import to add one.</string>
+    <string name="skin_manager_empty_hint">Select a skin to see it here</string>
+    <string name="skin_manager_no_selection">No skin selected</string>
+    <string name="skin_manager_no_account">Add an account first, then apply the skin to it.</string>
+    <string name="skin_manager_rename">Rename</string>
+    <string name="skin_manager_delete">Delete</string>
+    <string name="skin_manager_delete_message">Delete this skin? It will also be removed from every account it is applied to.</string>
+    <string name="skin_manager_deleted">The skin has been deleted.</string>
+    <string name="skin_manager_name_hint">Skin name</string>
     <!-- Check Update -->
     <string name="update">Check for Updates</string>
     <string name="update_dialog_title">New Version Detected</string>

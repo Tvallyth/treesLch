@@ -1,77 +1,132 @@
-# Tree Launcher
+<div align="center">
+  <img src="docs/banner.png" alt="Tree Launcher" width="820">
+</div>
+
+<div align="center">
+
+<a href="https://github.com/Tvallyth/treesLch/releases/latest"><img src="https://img.shields.io/github/v/release/Tvallyth/treesLch?label=Release&style=for-the-badge"></a>
+<a href="https://github.com/Tvallyth/treesLch/actions/workflows/android.yml"><img src="https://github.com/Tvallyth/treesLch/actions/workflows/android.yml/badge.svg"></a>
+<img src="https://img.shields.io/badge/platform-Android-3DDC84?style=for-the-badge">
+<img src="https://img.shields.io/badge/minSdk-26-green?style=for-the-badge">
+<img src="https://img.shields.io/badge/ABIs-arm64--v8a%20%7C%20armeabi--v7a-green?style=for-the-badge">
+
+</div>
+
+---
 
 **Tree Launcher** (`com.treelaunch.zalith`) is a Minecraft: Java Edition launcher for Android.
-It runs the Java Edition natively on ARM devices and provides a clean, monochrome interface.
+It runs the Java Edition on ARM devices and wraps everything in a clean, monochrome interface
+that stays out of the way.
 
-## Features
+<div align="center">
+  <img src="docs/logo-256.png" alt="Tree Launcher" width="128">
+</div>
 
-- **Monochrome theme** — light and dark modes, dark by default.
-- **Account Manager** — Microsoft account (OAuth device flow), offline/custom accounts.
-- **Skin Manager** — offline skins + capes with a 2D/3D preview.
-- **Crash Analyzer** — parses the latest game log after exit and highlights common crash causes.
-- **Cleaner** — removes failed/temporary downloads, shader cache, old logs, image caches and orphaned game files.
-- Renders Minecraft 1.7.10 – 1.21+ using bundled JRE 8/17/21/25 runtimes.
+## ✨ Features
 
-## Requirements
+| | |
+| --- | --- |
+| 🎨 **Monochrome theme** | Light and dark modes, dark by default. No colours fighting with your wallpaper. |
+| 🧑 **Account Manager** | Microsoft (OAuth device flow) and offline / custom accounts, with instant avatar refresh. |
+| 🎭 **Skin Manager** | Import skins, preview them as a real 2D player model (hat, jacket, sleeves and all) and apply them to an account in one tap. |
+| 🧹 **Cleaner** | Removes failed and temporary downloads, the shader cache, old logs, image caches and orphaned game files. |
+| 🩺 **Crash Analyzer** | Runs by itself after the game exits and explains the most likely cause of a crash in plain English. |
+| ⚙️ **Performance first** | Adaptive RAM allocation, background decoding, animation that stops when the screen is not visible, and no needless network chatter. |
+| 🌍 **English only** | One language, done properly. |
 
-- Android 8.0 (API 26) or newer.
-- `arm64-v8a` (64-bit) or `armeabi-v7a` (32-bit) device.
+Renders Minecraft **1.7.10 – 1.21+** using the bundled **JRE 8 / 17 / 21 / 25** runtimes.
 
-## Building
+## 📥 Download
+
+Grab the latest APK from the [releases page](https://github.com/Tvallyth/treesLch/releases).
+
+| File | ABI | Device |
+| --- | --- | --- |
+| `TreeLauncher-<version>-arm64-v8a.apk` | `arm64-v8a` | 64-bit devices — **recommended** |
+| `TreeLauncher-<version>-armeabi-v7a.apk` | `armeabi-v7a` | 32-bit devices |
+
+Verify the download with the `SHA256SUMS.txt` file published next to the APKs.
+
+> Install the APK and allow *install from unknown sources* for the app you open it with.
+
+## 🛠️ Building
 
 ### Toolchain
 
-- JDK 17
-- Android SDK: platform **34**, build-tools **34.0.0**
-- Android NDK **25.2.9519653**
-- CMake **3.22.1**
+| Component | Version |
+| --- | --- |
+| JDK | 17 |
+| Android SDK platform | 34 |
+| Build tools | 34.0.0 |
+| Android NDK | 25.2.9519653 |
+| CMake | 3.22.1 |
+| Gradle | 8.11.1 (wrapper) |
+| AGP | 8.2.2 |
 
 ### Local build
 
 ```bash
 export JAVA_HOME=/path/to/jdk-17
 export ANDROID_HOME=/path/to/android-sdk
-# sdk.dir=/path/to/android-sdk   (local.properties)
+echo "sdk.dir=$ANDROID_HOME" > local.properties
 
-# 1) Build the LWJGL3 wrapper used at runtime
+# 1) Build the LWJGL3 wrapper that is used at runtime
 ./gradlew jre_lwjgl3glfw:build
 
-# 2) Build the launcher (choose one ABI)
-./gradlew :TreeLauncher:assembleDebug -Darch=arm64
+# 2) Build the launcher, pick one ABI
+./gradlew :TreeLauncher:assembleDebug   -Darch=arm64
 ./gradlew :TreeLauncher:assembleRelease -Darch=arm
 ```
 
-`-Darch` accepts `arm64`, `arm`, `x86`, `x86_64`, or `all`.
-
-Output: `TreeLauncher/build/outputs/apk/<variant>/`.
+`-Darch` accepts `arm64`, `arm`, `x86`, `x86_64` or `all`.
+The APKs are written to `TreeLauncher/build/outputs/apk/<variant>/`.
 
 ### Signing
 
-Release builds are signed with `TreeLauncher/treelauncher.jks`
-(alias `treelauncher`). The password is read from the `TREE_KEYSTORE_PASSWORD`
-environment variable and falls back to a local default. The keystore is **not**
-committed to the repository.
+Release builds are signed with `TreeLauncher/treelauncher.jks` (alias `treelauncher`).
+The password is read from the `TREE_KEYSTORE_PASSWORD` environment variable and falls back to
+a local default. The keystore is **not** part of the repository.
 
 ### CurseForge API key
 
-The mod downloader needs a CurseForge API key. Provide it either via the
-`CURSEFORGE_API_KEY` environment variable or by placing the raw key (no trailing
-newline) in `curseforge_key.txt` at the repository root. The file is git-ignored.
+The mod downloader needs a CurseForge API key. Provide it either through the
+`CURSEFORGE_API_KEY` environment variable, or by putting the raw key (no trailing newline)
+into `curseforge_key.txt` in the repository root. That file is git-ignored.
 
-## Continuous Integration
+## 🤖 Continuous integration
 
-`.github/workflows/android.yml` builds `arm64-v8a` and `armeabi-v7a` APKs.
-
-Configure these repository secrets to enable signed release builds:
+`.github/workflows/android.yml` builds the `arm64-v8a` and `armeabi-v7a` APKs on every push and
+pull request.
 
 | Secret | Description |
 | --- | --- |
 | `CURSEFORGE_API_KEY` | CurseForge API key (raw value). |
-| `TREE_KEYSTORE_BASE64` | Base64-encoded `treelauncher.jks`. |
-| `TREE_KEYSTORE_PASSWORD` | Keystore/key password. |
+| `TREE_KEYSTORE_BASE64` | Base64 encoded `treelauncher.jks`. |
+| `TREE_KEYSTORE_PASSWORD` | Keystore and key password. |
 
-If `TREE_KEYSTORE_BASE64` is not set, the workflow builds an unsigned debug APK instead.
+Without `TREE_KEYSTORE_BASE64` the workflow builds an unsigned debug APK instead, so the
+pipeline stays green for forks.
 
-## License
+## 🗂 Project layout
+
+```
+TreeLauncher/                 the launcher application
+├── src/main/java/com/treelaunch/zalith/
+│   ├── feature/skin/         skin library, texture analysis and the 2D renderer
+│   ├── feature/crash/        crash analyzer
+│   ├── ui/fragment/          screens
+│   ├── ui/view/              custom views
+│   └── utils/                helpers
+└── src/main/java/net/kdt/pojavlaunch/   the game runtime core
+docs/                         logo and banner
+jre_lwjgl3glfw/               the LWJGL3 wrapper built at runtime
+```
+
+## 🙏 Acknowledgements
+
+The game runtime is based on the [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher)
+project, which made running Minecraft: Java Edition on Android possible in the first place.
+
+## 📄 License
 
 See the project owner for licensing terms.

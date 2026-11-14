@@ -32,6 +32,12 @@ public class MinecraftAccount {
     public String otherAccount;
     public String otherPassword;
     public String accountType;
+    /**
+     * True when the user picked a custom skin for this account.
+     * The skin chosen in the launcher must not be overwritten by the skin
+     * downloaded from the account provider.
+     */
+    public boolean customSkin = false;
     private final String uniqueUUID = UUID.randomUUID().toString().toLowerCase(Locale.ROOT);
 
     public void updateMicrosoftSkin() {
@@ -44,6 +50,11 @@ public class MinecraftAccount {
 
     private void updateSkin(String url) {
         File skinFile = new File(PathManager.DIR_USER_SKIN, uniqueUUID + ".png");
+        if (customSkin) {
+            // The user picked a skin by hand, keep it instead of downloading the default one.
+            Logging.i("SkinLoader", "Custom skin in use, skipping the skin download");
+            return;
+        }
         if (skinFile.exists()) FileUtils.deleteQuietly(skinFile); //清除一次皮肤文件
         try {
             new SkinFileDownloader().yggdrasil(url, skinFile, profileId);

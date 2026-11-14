@@ -26,6 +26,7 @@ class PathManager {
         lateinit var DIR_BACKGROUND: File
         lateinit var DIR_APP_CACHE: File
         lateinit var DIR_USER_SKIN: File
+        lateinit var DIR_USER_SKIN_LIB: File
         lateinit var DIR_INSTALLED_RENDERER_PLUGIN: File
 
         lateinit var FILE_SETTINGS: File
@@ -51,6 +52,7 @@ class PathManager {
             DIR_BACKGROUND = File("$DIR_GAME_HOME/background")
             DIR_APP_CACHE = context.externalCacheDir!!
             DIR_USER_SKIN = File(DIR_FILE, "/user_skin")
+            DIR_USER_SKIN_LIB = File(DIR_FILE, "/user_skin_lib")
             DIR_INSTALLED_RENDERER_PLUGIN = File(DIR_FILE, "/renderer_plugins")
             DIR_RUNTIME_MOD = context.getDir("runtime_mod", 0)?.also {
                 it.mkdirs()

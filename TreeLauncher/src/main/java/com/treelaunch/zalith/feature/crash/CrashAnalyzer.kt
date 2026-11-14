@@ -42,6 +42,11 @@ object CrashAnalyzer {
         Rule("Exception in thread", R.string.crash_advice_generic)
     )
 
+    /** Messages that are written by the launcher itself, they are not part of the game log. */
+    private val launcherMarkers = listOf(
+        "The user interface thread has been blocked"
+    )
+
     @JvmStatic
     fun analyzeAndShow(activity: Activity) {
         val (titleRes, report) = runCatching { analyze(activity) }
@@ -90,7 +95,23 @@ object CrashAnalyzer {
             }
         }
 
-        // 2) Game log analysis.
+        // 2) The launcher itself was frozen, the watchdog wrote the blocked stack trace.
+        val launcherLog = findLauncherLog()
+        if (launcherLog != null && now - launcherLog.lastModified() < CRASH_FRESHNESS_MS) {
+            val content = readTail(launcherLog, 64 * 1024L)
+            val marker = launcherMarkers.firstOrNull { content.contains(it) }
+            if (marker != null) {
+                val stack = content.substringAfter(marker, "").take(3000).trim()
+                val report = buildString {
+                    append(context.getString(R.string.crash_advice_frozen))
+                    append("\n\n")
+                    if (stack.isNotBlank()) append(stack)
+                }
+                return R.string.crash_analyzer_title to report
+            }
+        }
+
+        // 3) Game log analysis.
         if (!gameLog.exists() || gameLog.length() == 0L) return null
 
         // Only report for a recent run.
@@ -99,7 +120,6 @@ object CrashAnalyzer {
         val tail = readTail(gameLog, TAIL_BYTES)
 
         val matched = rules.firstOrNull { tail.contains(it.keyword) } ?: return null
-
         val report = buildString {
             append(context.getString(R.string.crash_analyzer_header))
             append("\n\n")
@@ -109,6 +129,15 @@ object CrashAnalyzer {
         }
 
         return R.string.crash_analyzer_title to report
+    }
+
+    /** The newest launcher log file, or null when there is none. */
+    private fun findLauncherLog(): File? {
+        val dir = File(PathManager.DIR_LAUNCHER_LOG)
+        if (!dir.exists() || !dir.isDirectory) return null
+        return dir.listFiles { file ->
+            file.isFile && file.name.startsWith("log") && file.name.endsWith(".txt")
+        }?.maxByOrNull { it.lastModified() }
     }
 
     private fun readTail(file: File, maxBytes: Long): String {
