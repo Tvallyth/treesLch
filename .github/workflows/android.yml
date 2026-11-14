@@ -2,6 +2,8 @@ name: Android CI
 
 on:
   push:
+    branches: [ "main" ]
+    tags: [ "v*" ]
   pull_request:
   workflow_dispatch:
 
@@ -26,13 +28,24 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK components
+        run: |
+          sdkmanager --install \
+            "platforms;android-34" \
+            "build-tools;34.0.0" \
+            "ndk;25.2.9519653" \
+            "cmake;3.22.1" \
+            "platform-tools"
+
       - name: Build LWJGL3 JRE classes
         run: |
           chmod +x gradlew
-          mkdir -p out
           ./gradlew jre_lwjgl3glfw:build --no-daemon
 
-      - name: Decode release keystore (optional)
+      - name: Decode release keystore
         id: keystore
         env:
           TREE_KEYSTORE_BASE64: ${{ secrets.TREE_KEYSTORE_BASE64 }}
@@ -41,14 +54,13 @@ jobs:
             echo "$TREE_KEYSTORE_BASE64" | base64 -d > TreeLauncher/treelauncher.jks
             echo "have_keystore=true" >> "$GITHUB_OUTPUT"
           else
-            echo "has_keystore=false" >> "$GITHUB_OUTPUT"
             echo "have_keystore=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Build Release ${{ matrix.arch }}
         if: steps.keystore.outputs.have_keystore == 'true'
         env:
-          TREE_KEYSTORE_PASSWORD: ${{ secrets.TREE_KEYSTORE_PASSWORD }}
+          TREE_KEYSTORE_PASSWORD: ${{ secrets.TREE_KEYSTORE_PASSWORD || 'tree_launcher_2026' }}
         run: ./gradlew :TreeLauncher:assembleRelease -Darch=${{ matrix.arch }} --no-daemon
 
       - name: Build Debug ${{ matrix.arch }}

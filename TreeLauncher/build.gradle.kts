@@ -54,7 +54,9 @@ android {
 
     signingConfigs {
         create("releaseBuild") {
-            val pwd = System.getenv("TREE_KEYSTORE_PASSWORD") ?: "tree_launcher_2026"
+            // NOTE: an env var that is set but empty must not be used as a password.
+            val pwd = System.getenv("TREE_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
+                ?: "tree_launcher_2026"
             storeFile = file("treelauncher.jks")
             storePassword = pwd
             keyAlias = "treelauncher"
