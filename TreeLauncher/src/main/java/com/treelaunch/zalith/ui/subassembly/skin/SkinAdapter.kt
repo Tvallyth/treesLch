@@ -3,6 +3,7 @@ package com.treelaunch.zalith.ui.subassembly.skin
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import com.treelaunch.zalith.R
 import com.treelaunch.zalith.databinding.ItemSkinBinding
@@ -22,11 +23,27 @@ class SkinAdapter(
 
     private var selectedId: String? = null
 
-    /** Replaces the content of the list. */
+    /** Replaces the content of the list, only the changed rows are refreshed. */
     fun submit(newEntries: List<SkinLibrary.Entry>) {
+        val old = entries.toList()
+        val diff = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+            override fun getOldListSize(): Int = old.size
+            override fun getNewListSize(): Int = newEntries.size
+            override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
+                return old[oldItemPosition].id == newEntries[newItemPosition].id
+            }
+
+            override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
+                val previous = old[oldItemPosition]
+                val current = newEntries[newItemPosition]
+                return previous.name == current.name && previous.addedAt == current.addedAt &&
+                    previous.accounts() == current.accounts()
+            }
+        })
+
         entries.clear()
         entries.addAll(newEntries)
-        notifyDataSetChanged()
+        diff.dispatchUpdatesTo(this)
     }
 
     /** Highlights the given skin. */

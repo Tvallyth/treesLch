@@ -20,6 +20,16 @@ object SkinDecoder {
     private const val MAX_DIMENSION = 1024
 
     /**
+     * Small cache of the decoded textures.
+     *
+     * The list of skins decodes the same files again and again while scrolling, a cache keeps
+     * that cheap. Only a handful of skins are kept, the memory usage stays negligible.
+     */
+    private val cache = object : android.util.LruCache<String, Bitmap>(8) {
+        override fun sizeOf(key: String, value: Bitmap): Int = 1
+    }
+
+    /**
      * Decodes a skin from a file.
      *
      * @return the decoded bitmap, or null when the file is not a usable skin
@@ -30,8 +40,12 @@ object SkinDecoder {
             Logging.e(TAG, "Refusing to decode an oversized skin: ${file.name}")
             return null
         }
+
+        val key = "${file.absolutePath}:${file.lastModified()}"
+        cache.get(key)?.let { return it }
+
         return try {
-            decodeBitmap(file)
+            decodeBitmap(file)?.also { cache.put(key, it) }
         } catch (e: OutOfMemoryError) {
             Logging.e(TAG, "Out of memory while decoding ${file.name}")
             null

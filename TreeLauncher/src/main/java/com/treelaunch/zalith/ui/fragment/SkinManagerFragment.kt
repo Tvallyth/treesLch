@@ -58,6 +58,9 @@ class SkinManagerFragment : FragmentWithAnim(R.layout.fragment_skin_manager) {
     private var selectedEntry: SkinLibrary.Entry? = null
     private var openDocumentLauncher: ActivityResultLauncher<Array<String>>? = null
 
+    /** False as soon as the view is destroyed, so that no task touches a dead view. */
+    private var viewAlive = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         openDocumentLauncher = registerForActivityResult<Array<String>, Uri>(
@@ -75,6 +78,7 @@ class SkinManagerFragment : FragmentWithAnim(R.layout.fragment_skin_manager) {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        viewAlive = true
         skinAdapter = SkinAdapter(
             mutableListOf(),
             onSelect = { entry -> selectEntry(entry) },
@@ -151,11 +155,12 @@ class SkinManagerFragment : FragmentWithAnim(R.layout.fragment_skin_manager) {
         selectedEntry = entry
         skinAdapter.setSelected(entry.id)
         binding.skinName.text = entry.name
-        binding.skinApplyButton.isEnabled = true
+        binding.skinApplyButton.isEnabled = AccountsManager.currentAccount != null
 
         TaskExecutors.getDefault().execute {
             val bitmap = SkinDecoder.decode(File(SkinLibrary.libraryDir, entry.fileName.orEmpty()))
             TaskExecutors.runInUIThread {
+                if (!viewAlive) return@runInUIThread
                 if (selectedEntry?.id != entry.id) return@runInUIThread
                 binding.skinPreview.setSkin(bitmap)
                 binding.skinInfo.text = buildInfo(entry, bitmap)
@@ -206,7 +211,12 @@ class SkinManagerFragment : FragmentWithAnim(R.layout.fragment_skin_manager) {
                 file.delete()
                 return@ended
             }
-            val entry = SkinLibrary.importSkin(file, file.nameWithoutExtension)
+            val displayName = runCatching { Tools.getFileName(context, uri) }
+                .getOrNull()
+                ?.substringBeforeLast('.')
+                ?.takeIf { it.isNotBlank() }
+                ?: file.nameWithoutExtension
+            val entry = SkinLibrary.importSkin(file, displayName)
             file.delete()
             if (entry == null) {
                 toast(R.string.skin_manager_import_failed)
@@ -259,6 +269,7 @@ class SkinManagerFragment : FragmentWithAnim(R.layout.fragment_skin_manager) {
         TaskExecutors.getDefault().execute {
             val bitmap = SkinDecoder.decode(File(SkinLibrary.libraryDir, entry.fileName.orEmpty()))
             TaskExecutors.runInUIThread {
+                if (!viewAlive) return@runInUIThread
                 if (selectedEntry?.id != entry.id) return@runInUIThread
                 binding.skinInfo.text = buildInfo(entry, bitmap)
             }
@@ -369,6 +380,7 @@ class SkinManagerFragment : FragmentWithAnim(R.layout.fragment_skin_manager) {
     }
 
     override fun onDestroyView() {
+        viewAlive = false
         binding.skinList.adapter = null
         super.onDestroyView()
     }

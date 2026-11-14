@@ -31,10 +31,31 @@ that stays out of the way.
 | 🎭 **Skin Manager** | Import skins, preview them as a real 2D player model (hat, jacket, sleeves and all) and apply them to an account in one tap. |
 | 🧹 **Cleaner** | Removes failed and temporary downloads, the shader cache, old logs, image caches and orphaned game files. |
 | 🩺 **Crash Analyzer** | Runs by itself after the game exits and explains the most likely cause of a crash in plain English. |
+| 🐛 **Freeze detector** | A watchdog writes the stack trace of a blocked interface thread into the log, so a hang can actually be diagnosed. |
 | ⚙️ **Performance first** | Adaptive RAM allocation, background decoding, animation that stops when the screen is not visible, and no needless network chatter. |
 | 🌍 **English only** | One language, done properly. |
 
 Renders Minecraft **1.7.10 – 1.21+** using the bundled **JRE 8 / 17 / 21 / 25** runtimes.
+
+### 🎭 Skin Manager
+
+The preview is not a picture of a skin, it is the skin itself: the launcher reads the texture and
+draws the player model the same way the inventory screen of the game does, including the second
+layers such as the hat, the jacket, the sleeves and the trousers.
+
+All three skin layouts are supported and the right one is detected from the texture itself:
+
+| Layout | Size | Notes |
+| --- | --- | --- |
+| Classic | 64×64 | Left arm and left leg on their own row. |
+| Modern | 64×64 | Left leg and left arm moved to the bottom row. |
+| Compact | 64×32 | The left side mirrors the right side. |
+
+HD skins (128×128, 256×256, …) are scaled down on the fly, so they cost almost no memory.
+
+Applying a skin updates the avatar of the account everywhere in the launcher and keeps the skin
+from being overwritten when the account refreshes its skin. The skin is also written into the
+game folder, which is what the game and the offline mode servers use.
 
 ## 📥 Download
 

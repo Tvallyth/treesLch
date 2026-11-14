@@ -19,6 +19,7 @@ import androidx.core.app.ActivityCompat;
 import com.treelaunch.zalith.InfoDistributor;
 import com.treelaunch.zalith.context.ContextExecutor;
 import com.treelaunch.zalith.context.LocaleHelper;
+import com.treelaunch.zalith.feature.log.LaunchWatchdog;
 import com.treelaunch.zalith.feature.log.Logging;
 import com.treelaunch.zalith.setting.AllSettings;
 import com.treelaunch.zalith.ui.activity.ErrorActivity;
@@ -41,7 +42,7 @@ public class PojavApplication extends Application {
 		ContextExecutor.setApplication(this);
 
 		// Watch the user interface thread so that a frozen launcher can be diagnosed.
-		com.treelaunch.zalith.feature.log.LaunchWatchdog.start();
+		LaunchWatchdog.start();
 
 		Thread.setDefaultUncaughtExceptionHandler((thread, th) -> {
 			boolean storagePermAllowed = (Build.VERSION.SDK_INT >= 29 || ActivityCompat.checkSelfPermission(PojavApplication.this, android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) && Tools.checkStorageRoot();

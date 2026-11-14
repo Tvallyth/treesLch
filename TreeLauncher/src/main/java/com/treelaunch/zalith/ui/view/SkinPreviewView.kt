@@ -27,8 +27,20 @@ class SkinPreviewView @JvmOverloads constructor(
     defStyleAttr: Int = 0
 ) : View(context, attrs, defStyleAttr) {
 
-    /** Set to false for previews that are part of a list, to save battery. */
+    /**
+     * Set to false for previews that are part of a list, to save battery.
+     *
+     * Changing it stops or starts the animation right away.
+     */
     var animated: Boolean = true
+        set(value) {
+            field = value
+            if (value) {
+                if (isAttachedToWindow) startAnimation()
+            } else {
+                stopAnimation()
+            }
+        }
 
     private var renderer: SkinModelRenderer? = null
     private var animator: ValueAnimator? = null
@@ -79,11 +91,12 @@ class SkinPreviewView @JvmOverloads constructor(
         return try {
             // HD skins are scaled down to keep the memory usage low, the layout of a skin
             // is always the same, only the resolution changes.
-            val texture = if (bitmap.width > 128) {
+            val texture: Bitmap
+            if (bitmap.width > 128) {
                 val targetHeight = (64f * bitmap.height / bitmap.width).toInt().coerceAtLeast(32)
-                Bitmap.createScaledBitmap(bitmap, 64, targetHeight, true)
+                texture = Bitmap.createScaledBitmap(bitmap, 64, targetHeight, true)
             } else {
-                bitmap
+                texture = bitmap
             }
             SkinModelRenderer(SkinTexture(texture))
         } catch (e: Exception) {

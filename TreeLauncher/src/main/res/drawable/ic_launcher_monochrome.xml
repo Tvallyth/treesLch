@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Monochrome layer used by the themed icons of Android 13 and newer.
+  The system tints this silhouette with the colours of the wallpaper.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#000000"
+        android:pathData="M54,22 L70,46 L38,46 Z" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M54,38 L76,66 L32,66 Z" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M54,56 L84,84 L24,84 Z" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M50,80 L58,80 L58,94 L50,94 Z" />
+</vector>

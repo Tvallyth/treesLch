@@ -624,6 +624,7 @@
 
     <!-- Skin Manager -->
     <string name="skin_manager_title">Skin Manager</string>
+    <string name="skin_manager_short">Skins</string>
     <string name="skin_manager_import">Import</string>
     <string name="skin_manager_apply">Apply</string>
     <string name="skin_manager_reset">Restore</string>
