@@ -86,6 +86,11 @@ jobs:
         if: steps.keystore.outputs.have_keystore != 'true'
         run: ./gradlew :TreeLauncher:assembleDebug -Darch=${{ matrix.arch }} --no-daemon
 
+      # The JVM smoke tests inflate the screens, so they only need to run once.
+      - name: JVM smoke tests
+        if: matrix.arch == 'arm64'
+        run: ./gradlew :TreeLauncher:testDebugUnitTest -Darch=arm64 --no-daemon
+
       - name: Locate built APK
         id: apk
         run: |
