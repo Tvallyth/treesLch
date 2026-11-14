@@ -113,10 +113,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="ci-builds"
-          if ! gh release view "$TAG" > /dev/null 2>&1; then
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
             gh release create "$TAG" --title "CI Builds" \
-              --notes "Rolling release with the latest CI-built APKs." --prerelease
-          fi
-          gh release upload "$TAG" "${{ steps.apk.outputs.path }}" \
-            --clobber --repo "$GITHUB_REPOSITORY"
-          echo "::warning::artifact quota exceeded, APK uploaded to the '$TAG' release instead"
+              --notes "Rolling release with the latest CI-built APKs." --prerelease \
+              --repo "$GITHUB_REPOSITORY"
+
+          # A branch push and a tag push start two runs at once, and both matrix
+          # jobs upload to this single release. Concurrent --clobber uploads of
+          # the same asset can transiently 404, so retry a few times.
+          for attempt in 1 2 3 4 5; do
+            if gh release upload "$TAG" "${{ steps.apk.outputs.path }}" \
+                 --clobber --repo "$GITHUB_REPOSITORY"; then
+              echo "Uploaded on attempt $attempt"
+              echo "::warning::artifact quota exceeded, APK uploaded to the '$TAG' release instead"
+              exit 0
+            fi
+            echo "Upload attempt $attempt failed, retrying in 15s"
+            sleep 15
+          done
+          echo "::error::Could not upload the APK to the '$TAG' release"
+          exit 1
