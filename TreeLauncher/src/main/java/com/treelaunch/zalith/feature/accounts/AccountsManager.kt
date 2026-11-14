@@ -30,6 +30,14 @@ object AccountsManager {
     private val accountsLock = Any()
     private val accounts = CopyOnWriteArrayList<MinecraftAccount>()
 
+    /**
+     * The current account, cached so that the many reads on the user interface thread do not
+     * each parse a file from disk. It is cleared when the account list is reloaded, so it cannot
+     * outlive the list it points into.
+     */
+    @Volatile
+    private var cachedCurrentAccount: MinecraftAccount? = null
+
     val doneListener by lazy {
         DoneListener { account ->
             TaskExecutors.runInUIThread {
@@ -37,15 +45,15 @@ object AccountsManager {
             }
 
             synchronized(accountsLock) {
-                if (accounts.any { it.uniqueUUID == account.uniqueUUID }) {
-                    EventBus.getDefault().post(AccountUpdateEvent())
-                    return@DoneListener
+                val alreadyKnown = accounts.any { it.uniqueUUID == account.uniqueUUID }
+                if (!alreadyKnown) {
+                    reloadInternal()
+                    if (accounts.isEmpty()) setCurrentAccountLocked(account)
                 }
-
-                reloadInternal()
-                if (accounts.isEmpty()) currentAccount = account
-                else EventBus.getDefault().post(AccountUpdateEvent())
             }
+            // Posting is kept out of the lock: a listener that reads currentAccount again would
+            // otherwise re-enter the account lock and deadlock the user interface thread.
+            EventBus.getDefault().post(AccountUpdateEvent())
         }
     }
 
@@ -80,16 +88,40 @@ object AccountsManager {
         }
     }
 
+    /**
+     * The current account.
+     *
+     * Reading loads the account once and then caches it; the skin screen alone reads it half a
+     * dozen times per refresh, so re-parsing its file every time would be a stall. The cache is
+     * invalidated whenever the account list changes, so it never returns a stale account.
+     */
     var currentAccount: MinecraftAccount?
-        get() = synchronized(accountsLock) {
-            MinecraftAccount.loadFromUniqueUUID(AllSettings.currentAccount.getValue())
-                ?: accounts.firstOrNull()?.also { currentAccount = it }
+        get() {
+            cachedCurrentAccount?.let { return it }
+            synchronized(accountsLock) {
+                val loaded = MinecraftAccount.loadFromUniqueUUID(AllSettings.currentAccount.getValue())
+                    ?: accounts.firstOrNull()
+                cachedCurrentAccount = loaded
+                return loaded
+            }
         }
         set(value) {
             requireNotNull(value) { "Account cannot be null" }
-            AllSettings.currentAccount.put(value.uniqueUUID).save()
-            EventBus.getDefault().post(AccountUpdateEvent())
+            val changed: Boolean
+            synchronized(accountsLock) {
+                changed = cachedCurrentAccount?.uniqueUUID != value.uniqueUUID
+                AllSettings.currentAccount.put(value.uniqueUUID).save()
+                cachedCurrentAccount = value
+            }
+            // Posting outside the lock, see [doneListener].
+            if (changed) EventBus.getDefault().post(AccountUpdateEvent())
         }
+
+    /** Writes the current account while already holding [accountsLock]. */
+    private fun setCurrentAccountLocked(value: MinecraftAccount) {
+        AllSettings.currentAccount.put(value.uniqueUUID).save()
+        cachedCurrentAccount = value
+    }
 
     val allAccounts: List<MinecraftAccount>
         get() = synchronized(accountsLock) { accounts.toList() }
@@ -99,6 +131,9 @@ object AccountsManager {
     }
 
     private fun reloadInternal() {
+        // The cached current account points into the list being rebuilt; drop it so a later read
+        // re-resolves from disk instead of returning an account that no longer exists.
+        cachedCurrentAccount = null
         accounts.clear()
         File(PathManager.DIR_ACCOUNT_NEW).takeIf { it.exists() && it.isDirectory }
             ?.listFiles()
