@@ -1,0 +1,15 @@
+/.gradle
+/build
+/*/build
+local.properties
+.idea/
+.vscode/
+/curseforge_key.txt
+/TreeLauncher/.cxx/
+/TreeLauncher/src/main/assets/components/lwjgl3/
+/TreeLauncher/release/
+/TreeLauncher/treelauncher.jks
+*.jks
+*.apk
+out/
+.kotlin/
