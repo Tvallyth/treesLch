@@ -150,6 +150,8 @@ object LocalSkinServer {
         val pool = Executors.newFixedThreadPool(4)
         serverSocket = socket
         executor = pool
+        // Set before the accept loop starts: a profile served in the meantime needs the URL.
+        baseUrl = url
         running.set(true)
 
         acceptThread = Thread({ acceptLoop(socket, pool) }, "LocalSkinServer").apply {
@@ -163,7 +165,6 @@ object LocalSkinServer {
             return false
         }
 
-        baseUrl = url
         Logging.i(TAG, "Serving the custom skin of $username on $url")
         return true
     }
