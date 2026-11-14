@@ -115,12 +115,21 @@ class CleanUpCache {
                 val known = accounts.map { it.uniqueUUID }.toSet()
                 PathManager.DIR_USER_SKIN.listFiles()?.forEach { file ->
                     val name = file.name.substringBeforeLast('.')
+                    // A cape lives in <uuid>/cape.png, so the name of the file is "cape" and it
+                    // would look orphaned. Its directory is what has to be checked.
+                    if (file.isDirectory) {
+                        if (file.name !in known) targets.add(file)
+                        return@forEach
+                    }
                     if (name !in known) targets.add(file)
                 }
             }
 
             val knownSkins = SkinLibrary.list().map { it.fileName }.toSet()
             PathManager.DIR_USER_SKIN_LIB.listFiles()?.forEach { file ->
+                // The capes have their own directory and their own index, so the skin check
+                // must not look inside it.
+                if (file.isDirectory) return@forEach
                 if (file.isFile && file.name != "index.json" && file.name !in knownSkins) {
                     targets.add(file)
                 }

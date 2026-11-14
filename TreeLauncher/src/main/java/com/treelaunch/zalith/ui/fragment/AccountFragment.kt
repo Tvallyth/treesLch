@@ -3,7 +3,6 @@ package com.treelaunch.zalith.ui.fragment
 import android.annotation.SuppressLint
 import android.graphics.Color
 import android.graphics.Typeface
-import android.net.Uri
 import android.os.Bundle
 import android.text.SpannableString
 import android.text.Spanned
@@ -17,8 +16,6 @@ import android.view.animation.LayoutAnimationController
 import android.widget.EditText
 import android.widget.PopupWindow
 import android.widget.Toast
-import androidx.activity.result.ActivityResultLauncher
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -45,9 +42,6 @@ import com.treelaunch.zalith.feature.log.Logging
 import com.treelaunch.zalith.feature.login.OtherLoginApi
 import com.treelaunch.zalith.feature.login.Servers
 import com.treelaunch.zalith.feature.login.Servers.Server
-import com.treelaunch.zalith.feature.skin.SkinDecoder
-import com.treelaunch.zalith.feature.skin.SkinLibrary
-import com.treelaunch.zalith.feature.skin.SkinTexture
 import com.treelaunch.zalith.setting.AllSettings
 import com.treelaunch.zalith.task.Task
 import com.treelaunch.zalith.task.TaskExecutors
@@ -60,7 +54,6 @@ import com.treelaunch.zalith.ui.subassembly.account.AccountAdapter.AccountUpdate
 import com.treelaunch.zalith.ui.subassembly.account.AccountViewWrapper
 import com.treelaunch.zalith.ui.subassembly.account.SelectAccountListener
 import com.treelaunch.zalith.utils.ZHTools
-import com.treelaunch.zalith.utils.file.FileTools
 import com.treelaunch.zalith.utils.http.NetworkUtils
 import com.treelaunch.zalith.utils.path.PathManager
 import com.treelaunch.zalith.utils.stringutils.StringUtils
@@ -114,18 +107,6 @@ class AccountFragment : FragmentWithAnim(R.layout.fragment_account), View.OnClic
     private val mOtherServerViewList: MutableList<View> = ArrayList()
 
     private lateinit var mProgressDialog: AlertDialog
-
-    /** The account that is waiting for a skin, between the picker opening and its result. */
-    private var mPendingSkinAccount: MinecraftAccount? = null
-
-    private var mSkinPicker: ActivityResultLauncher<Array<String>>? = null
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        mSkinPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            uri?.let { applyPickedSkin(it) }
-        }
-    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -242,6 +223,9 @@ class AccountFragment : FragmentWithAnim(R.layout.fragment_account), View.OnClic
 
             addServer.setOnClickListener(this@AccountFragment)
             returnButton.setOnClickListener(this@AccountFragment)
+            skinManagerButton.setOnClickListener {
+                ZHTools.swapFragmentWithAnim(this@AccountFragment, SkinManagerFragment::class.java, SkinManagerFragment.TAG, null)
+            }
         }
 
         reloadAccounts()
@@ -271,6 +255,10 @@ class AccountFragment : FragmentWithAnim(R.layout.fragment_account), View.OnClic
     }
 
     private fun localLogin() {
+        fun startLogin(name: String) {
+            EventBus.getDefault().post(LocalLoginEvent(name.trim()))
+        }
+
         EditTextDialog.Builder(requireActivity())
             .setTitle(R.string.account_login_local_name)
             .setConfirmText(R.string.generic_login)
@@ -304,86 +292,14 @@ class AccountFragment : FragmentWithAnim(R.layout.fragment_account), View.OnClic
                             }
                         }
                         .setCenterMessage(false)
-                        .setConfirmClickListener { startLocalLogin(string) }
+                        .setConfirmClickListener { startLogin(string) }
                         .setCancelable(false)
                         .setConfirmButtonCountdown(3000L)
                         .showDialog()
-                } else startLocalLogin(string)
+                } else startLogin(string)
 
                 true
             }.showDialog()
-    }
-
-    /**
-     * Creates the offline account, then opens a file picker for its skin.
-     *
-     * The account has to exist before a skin can be attached to it, so it is created first and
-     * the picker is opened right after. There is no preview step: the chosen file is imported,
-     * decoded, validated and applied while a progress dialog is up. Backing out of the picker
-     * simply keeps the account without a custom skin.
-     *
-     * EventBus delivers on the posting thread here, so the account is already in the list when
-     * the post returns.
-     */
-    private fun startLocalLogin(name: String) {
-        EventBus.getDefault().post(LocalLoginEvent(name.trim()))
-        mPendingSkinAccount = AccountsManager.allAccounts.lastOrNull {
-            it.username.equals(name.trim(), ignoreCase = true)
-        }
-        mPendingSkinAccount ?: return
-        mSkinPicker?.launch(arrayOf("image/*"))
-    }
-
-    /**
-     * Imports the picked file and applies it to the account that is waiting for a skin.
-     *
-     * The copy, the decode, the validation and the import all run off the main thread so the
-     * interface never freezes on a large file.
-     */
-    private fun applyPickedSkin(uri: Uri) {
-        val account = mPendingSkinAccount ?: return
-        val context = requireContext()
-        mProgressDialog.show()
-
-        Task.runTask {
-            val temp = File(context.cacheDir, "account_skin_${System.currentTimeMillis()}.png")
-            FileTools.copyFileInBackground(context, uri, temp)
-            val bitmap = SkinDecoder.decode(temp)
-            if (bitmap == null || !SkinTexture.isSupportedSkin(bitmap)) {
-                temp.delete()
-                null
-            } else {
-                val displayName = runCatching { Tools.getFileName(context, uri) }
-                    .getOrNull()
-                    ?.substringBeforeLast('.')
-                    ?.takeIf { it.isNotBlank() }
-                    ?: temp.nameWithoutExtension
-                val entry = SkinLibrary.importSkin(
-                    temp, displayName, SkinTexture(bitmap).detectedModel()
-                )
-                temp.delete()
-                if (entry == null) null else {
-                    val applied = SkinLibrary.applyToAccount(entry, account)
-                    if (applied) {
-                        account.customSkin = true
-                        runCatching { account.save() }
-                    }
-                    applied
-                }
-            }
-        }.ended(TaskExecutors.getAndroidUI()) { applied ->
-            if (applied == true) {
-                AccountsManager.reload()
-                EventBus.getDefault().post(AccountUpdateEvent())
-                Toast.makeText(context, R.string.account_skin_applied, Toast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(context, R.string.account_skin_invalid, Toast.LENGTH_SHORT).show()
-            }
-        }.onThrowable { e ->
-            Logging.e("Account skin", Tools.printToString(e))
-        }.finallyTask(TaskExecutors.getAndroidUI()) {
-            runCatching { mProgressDialog.dismiss() }
-        }.execute()
     }
 
     private fun otherLogin(index: Int) {

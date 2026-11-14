@@ -6,6 +6,7 @@ import com.google.gson.JsonObject
 import com.treelaunch.zalith.InfoDistributor
 import com.treelaunch.zalith.feature.log.Logging
 import com.treelaunch.zalith.utils.ZHTools
+import com.treelaunch.zalith.utils.path.PathManager
 import net.kdt.pojavlaunch.value.MinecraftAccount
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
@@ -75,7 +76,10 @@ object LocalSkinServer {
         val name: String,
         val skin: ByteArray,
         val skinHash: String,
-        val model: String
+        val model: String,
+        /** The cape of the account, or null when it has none. */
+        val cape: ByteArray? = null,
+        val capeHash: String? = null
     )
 
     // --- Lifecycle --------------------------------------------------------------------
@@ -101,20 +105,37 @@ object LocalSkinServer {
      * @return true when the server is up and answered a self test request, false otherwise.
      */
     fun start(account: MinecraftAccount): Boolean {
-        if (!account.customSkin) return false
-        val skinFile = SkinLibrary.appliedSkinFile(account) ?: return false
+        // A custom skin is not required: an account can have only a cape, and the cape still has
+        // to reach the game. The profile needs a skin texture though, so fall back to the skin
+        // the account already has on disk.
+        val skinFile = SkinLibrary.appliedSkinFile(account)
+            ?: File(PathManager.DIR_USER_SKIN, "${account.uniqueUUID}.png").takeIf { it.exists() }
+            ?: return false
         val model = SkinLibrary.skinOf(account)
             ?.let { SkinLibrary.modelOf(it) }
             ?: SkinTexture.MODEL_CLASSIC
-        return start(skinFile, account.profileId, account.username, model)
+        return start(
+            skinFile,
+            account.profileId,
+            account.username,
+            model,
+            CapeLibrary.capeFile(account).takeIf { it.exists() }
+        )
     }
 
     /**
      * Starts the server for an explicit skin.
      *
+     * @param capeFile the cape to serve with the profile, or null for an account without one
      * @return true when the server is up and answered a self test request, false otherwise.
      */
-    fun start(skinFile: File, profileId: String, username: String, model: String): Boolean {
+    fun start(
+        skinFile: File,
+        profileId: String,
+        username: String,
+        model: String,
+        capeFile: File? = null
+    ): Boolean {
         stop()
 
         val skinBytes = try {
@@ -128,6 +149,12 @@ object LocalSkinServer {
         if (keyPair() == null) return false
 
         val safeModel = if (model == SkinTexture.MODEL_SLIM) SkinTexture.MODEL_SLIM else SkinTexture.MODEL_CLASSIC
+
+        // The cape is optional: a broken or missing file simply means the account is served
+        // without one, exactly like an account that never had a cape.
+        val capeBytes = capeFile?.let { file ->
+            runCatching { file.readBytes() }.getOrNull()?.takeIf { it.isNotEmpty() }
+        }
 
         val socket = try {
             ServerSocket(0, 8, InetAddress.getByName("127.0.0.1")).apply {
@@ -144,7 +171,9 @@ object LocalSkinServer {
             name = username,
             skin = skinBytes,
             skinHash = sha256(skinBytes).take(32),
-            model = safeModel
+            model = safeModel,
+            cape = capeBytes,
+            capeHash = capeBytes?.let { sha256(it).take(32) }
         )
 
         val pool = Executors.newFixedThreadPool(4)
@@ -295,6 +324,11 @@ object LocalSkinServer {
 
                 path.startsWith("/textures/") || path.startsWith("/skins/") ->
                     return Reply(200, "image/png", current.skin)
+
+                path.startsWith("/capes/") -> {
+                    val cape = current.cape ?: return Reply(404, null, ByteArray(0))
+                    return Reply(200, "image/png", cape)
+                }
             }
         }
 
@@ -382,6 +416,13 @@ object LocalSkinServer {
 
         val textures = JsonObject()
         textures.add("SKIN", skin)
+        // The cape is what the game draws on the back of the player. It is optional: a profile
+        // without a CAPE entry is simply an account without a cape.
+        current.capeHash?.let { hash ->
+            textures.add("CAPE", JsonObject().apply {
+                addProperty("url", "${baseUrl}/capes/$hash")
+            })
+        }
 
         val payload = JsonObject().apply {
             addProperty("timestamp", System.currentTimeMillis())

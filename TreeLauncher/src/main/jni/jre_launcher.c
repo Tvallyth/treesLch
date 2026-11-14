@@ -156,6 +156,12 @@ static jint launchJVM(int margc, char** margv) {
 
    LOGD("Calling JLI_Launch");
 
+   // The thread that calls JLI_Launch becomes the main JVM thread, and that is the thread the
+   // game renders on. Pinning it here means the render loop stays on the fast cluster for the
+   // whole session instead of being migrated onto a little core mid frame.
+   if (getenv("POJAV_BIG_CORE_AFFINITY") != NULL)
+       bigcore_set_affinity();
+
    return pJLI_Launch(margc, margv,
                    0, NULL, // sizeof(const_jargs) / sizeof(char *), const_jargs,
                    0, NULL, // sizeof(const_appclasspath) / sizeof(char *), const_appclasspath,

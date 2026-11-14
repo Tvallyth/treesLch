@@ -258,7 +258,19 @@ public final class JREUtils {
 
         if (!rendererId.startsWith("opengles")) {
             envMap.put("MESA_LOADER_DRIVER_OVERRIDE", "zink");
-            envMap.put("MESA_GLSL_CACHE_DIR", PathManager.DIR_CACHE.getAbsolutePath());
+            // Mesa compiles a shader the first time the game uses it. With the cache in the
+            // cache directory the system is free to delete it whenever it needs space, and
+            // every deletion means the game compiles those shaders again, which is exactly the
+            // stutter this is meant to avoid. A directory inside the private files directory
+            // is kept until the user uninstalls the launcher.
+            File shaderCache = new File(PathManager.DIR_FILE, "mesa_shader_cache");
+            if (!shaderCache.exists() && !shaderCache.mkdirs()) {
+                Logging.w("ShaderCache", "Could not create the shader cache directory, falling back to the cache directory");
+                shaderCache = PathManager.DIR_CACHE;
+            }
+            envMap.put("MESA_GLSL_CACHE_DIR", shaderCache.getAbsolutePath());
+            // Keep the shaders on disk between launches instead of in memory only.
+            envMap.put("MESA_GLSL_CACHE_DISABLE", "false");
             envMap.put("force_glsl_extensions_warn", "true");
             envMap.put("allow_higher_compat_version", "true");
             envMap.put("allow_glsl_extension_directive_midshader", "true");

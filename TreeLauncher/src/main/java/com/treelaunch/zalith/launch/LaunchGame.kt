@@ -12,6 +12,7 @@ import com.treelaunch.zalith.feature.accounts.AccountUtils
 import com.treelaunch.zalith.feature.accounts.AccountsManager
 import com.treelaunch.zalith.feature.crash.CrashAnalyzer
 import com.treelaunch.zalith.feature.log.Logging
+import com.treelaunch.zalith.feature.skin.CapeLibrary
 import com.treelaunch.zalith.feature.skin.LocalSkinServer
 import com.treelaunch.zalith.feature.version.Version
 import com.treelaunch.zalith.renderer.Renderers
@@ -266,7 +267,10 @@ class LaunchGame {
          */
         private fun startLocalSkinServer(account: MinecraftAccount) {
             runCatching {
-                if (!account.customSkin || !AccountUtils.isNoLoginRequired(account)) {
+                // A cape without a skin still needs the server, so the condition is "has a
+                // custom skin or a cape" instead of "has a custom skin".
+                val hasCape = CapeLibrary.capeFile(account).exists()
+                if ((!account.customSkin && !hasCape) || !AccountUtils.isNoLoginRequired(account)) {
                     LocalSkinServer.stop()
                     return
                 }

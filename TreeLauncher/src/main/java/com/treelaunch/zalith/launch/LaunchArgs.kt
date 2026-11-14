@@ -5,6 +5,7 @@ import com.treelaunch.zalith.InfoDistributor
 import com.treelaunch.zalith.feature.accounts.AccountUtils
 import com.treelaunch.zalith.feature.customprofilepath.ProfilePathHome
 import com.treelaunch.zalith.feature.customprofilepath.ProfilePathHome.Companion.getLibrariesHome
+import com.treelaunch.zalith.feature.skin.CapeLibrary
 import com.treelaunch.zalith.feature.skin.LocalSkinServer
 import com.treelaunch.zalith.feature.version.Version
 import com.treelaunch.zalith.utils.ZHTools
@@ -58,8 +59,10 @@ class LaunchArgs(
             } else {
                 argsList.add("-javaagent:${LibPath.AUTHLIB_INJECTOR.absolutePath}=${account.otherBaseUrl}")
             }
-        } else if (account.customSkin && AccountUtils.isNoLoginRequired(account) && LocalSkinServer.isRunning()) {
-            // The local skin server hands the custom skin of this offline account to the game.
+        } else if ((account.customSkin || CapeLibrary.capeFile(account).exists())
+            && AccountUtils.isNoLoginRequired(account) && LocalSkinServer.isRunning()) {
+            // The local skin server hands the custom skin and cape of this offline account to
+            // the game.
             val url = LocalSkinServer.baseUrl
             if (url != null && LibPath.AUTHLIB_INJECTOR.exists()) {
                 argsList.add("-javaagent:${LibPath.AUTHLIB_INJECTOR.absolutePath}=$url")

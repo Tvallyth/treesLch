@@ -78,17 +78,27 @@ JNIEXPORT void JNICALL Java_net_kdt_pojavlaunch_utils_JREUtils_setupBridgeWindow
 
 JNIEXPORT void JNICALL
 Java_net_kdt_pojavlaunch_utils_JREUtils_releaseBridgeWindow(ABI_COMPAT JNIEnv *env, ABI_COMPAT jclass clazz) {
+    if (pojav_environ->pojavWindow == NULL) return;
     ANativeWindow_release(pojav_environ->pojavWindow);
+    pojav_environ->pojavWindow = NULL;
 }
 
 EXTERNAL_API void* pojavGetCurrentContext() {
     if (pojav_environ->config_renderer == RENDERER_VIRGL)
         return virglGetCurrentContext();
 
+    if (br_get_current == NULL) return NULL;
     return br_get_current();
 }
 
 static void set_vulkan_ptr(void* ptr) {
+    if (ptr == NULL) {
+        // Nothing to publish: keep whatever is already there instead of storing "0", which
+        // would later be handed to the driver as a valid loader handle.
+        printf("EGLBridge: no Vulkan loader to publish\n");
+        unsetenv("VULKAN_PTR");
+        return;
+    }
     char envval[64];
     sprintf(envval, "%"PRIxPTR, (uintptr_t)ptr);
     setenv("VULKAN_PTR", envval, 1);
@@ -116,11 +126,18 @@ void load_vulkan() {
 }
 
 int pojavInitOpenGL() {
+    // getenv() returns NULL when the variable is not set, and strcmp(NULL, ...) crashes.
+    // FORCE_VSYNC is only put in the environment when the JVM is started, so the check has to
+    // be here as well: the bridge can be initialised before that.
     const char *forceVsync = getenv("FORCE_VSYNC");
-    if (!strcmp(forceVsync, "true"))
+    if (forceVsync != NULL && !strcmp(forceVsync, "true"))
         pojav_environ->force_vsync = true;
 
     const char *renderer = getenv("POJAV_RENDERER");
+    if (renderer == NULL) {
+        printf("EGLBridge: POJAV_RENDERER is not set, defaulting to opengles\n");
+        renderer = "opengles";
+    }
 
     load_vulkan();
 
@@ -180,6 +197,12 @@ int pojavInitOpenGL() {
 }
 
 EXTERNAL_API int pojavInit() {
+    // The surface can be gone by the time the JVM starts (activity recreated, window
+    // destroyed). Acquiring a null window crashes, so bail out with an error instead.
+    if (pojav_environ->pojavWindow == NULL) {
+        printf("EGLBridge: pojavInit called without a window\n");
+        return 0;
+    }
     ANativeWindow_acquire(pojav_environ->pojavWindow);
     pojav_environ->savedWidth = ANativeWindow_getWidth(pojav_environ->pojavWindow);
     pojav_environ->savedHeight = ANativeWindow_getHeight(pojav_environ->pojavWindow);
@@ -212,7 +235,7 @@ EXTERNAL_API void pojavSwapBuffers() {
     if (pojav_environ->config_renderer == RENDERER_VK_ZINK
      || pojav_environ->config_renderer == RENDERER_GL4ES)
     {
-        br_swap_buffers();
+        if (br_swap_buffers != NULL) br_swap_buffers();
     }
 
     if (pojav_environ->config_renderer == RENDERER_VIRGL)
@@ -226,7 +249,7 @@ EXTERNAL_API void pojavMakeCurrent(void* window) {
     if (pojav_environ->config_renderer == RENDERER_VK_ZINK
      || pojav_environ->config_renderer == RENDERER_GL4ES)
     {
-        br_make_current((basic_render_window_t*)window);
+        if (br_make_current != NULL) br_make_current((basic_render_window_t*)window);
     }
 
     if (pojav_environ->config_renderer == RENDERER_VIRGL)
@@ -243,6 +266,12 @@ EXTERNAL_API void* pojavCreateContext(void* contextSrc) {
     if (pojav_environ->config_renderer == RENDERER_VIRGL)
         return virglCreateContext(contextSrc);
 
+    if (br_init_context == NULL) {
+        // No bridge has been selected yet: reporting failure is better than calling a null
+        // function pointer, which would take the whole game process down.
+        printf("EGLBridge: no renderer bridge selected, cannot create a context\n");
+        return NULL;
+    }
     return br_init_context((basic_render_window_t*)contextSrc);
 }
 
@@ -251,7 +280,14 @@ void* maybe_load_vulkan() {
     // 1. it's easier to do that
     // 2. it won't break if something will try to load vulkan and osmesa simultaneously
     if(getenv("VULKAN_PTR") == NULL) load_vulkan();
-    return (void*) strtoul(getenv("VULKAN_PTR"), NULL, 0x10);
+    const char* vulkan_ptr = getenv("VULKAN_PTR");
+    if (vulkan_ptr == NULL) {
+        // The loader could not be opened at all (device without Vulkan, or a blocked driver).
+        // Returning NULL lets the caller fall back instead of dereferencing a null pointer.
+        printf("EGLBridge: Vulkan is not available on this device\n");
+        return NULL;
+    }
+    return (void*) strtoul(vulkan_ptr, NULL, 0x10);
 }
 
 static int frameCount = 0;
@@ -284,7 +320,10 @@ EXTERNAL_API void pojavSwapInterval(int interval) {
     if (pojav_environ->config_renderer == RENDERER_VK_ZINK
      || pojav_environ->config_renderer == RENDERER_GL4ES)
     {
-        br_swap_interval(interval);
+        // The bridge table is only filled once a renderer has been initialised. If the game
+        // asks for a swap interval before that, calling through the pointer would jump to
+        // address zero.
+        if (br_swap_interval != NULL) br_swap_interval(interval);
     }
 
     if (pojav_environ->config_renderer == RENDERER_VIRGL)

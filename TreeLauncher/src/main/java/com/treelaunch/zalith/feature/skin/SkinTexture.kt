@@ -96,6 +96,22 @@ class SkinTexture(val bitmap: Bitmap) {
     /** Second layer of the right leg (the pants). */
     val rightLegOverlay: Rect = rect(4f, 36f, 4f, 12f)
 
+    // --- Back facing parts ------------------------------------------------------------
+    // The game shows the cape from behind, so the back of the character has to be drawn
+    // before the cape goes on top of it.
+
+    /** Back of the head. */
+    val headBack: Rect = rect(24f, 8f, 8f, 8f)
+
+    /** Back of the body. */
+    val bodyBack: Rect = rect(32f, 20f, 8f, 12f)
+
+    /** Back of the right arm. */
+    val rightArmBack: Rect = rect(52f, 20f, 4f, 12f)
+
+    /** Back of the right leg. */
+    val rightLegBack: Rect = rect(12f, 20f, 4f, 12f)
+
     // --- Left side, layout dependent -------------------------------------------------
 
     /** Front of the left arm, or the right arm when the left side has to be mirrored. */
