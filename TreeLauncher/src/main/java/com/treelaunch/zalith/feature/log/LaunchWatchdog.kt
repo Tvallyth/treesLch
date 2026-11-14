@@ -2,6 +2,7 @@ package com.treelaunch.zalith.feature.log
 
 import android.os.Handler
 import android.os.Looper
+import net.kdt.pojavlaunch.services.GameService
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
@@ -20,13 +21,22 @@ object LaunchWatchdog {
     private const val INTERVAL = 2000L
 
     /** How long the user interface thread may stay blocked before it is reported. */
-    private const val THRESHOLD = 5000L
+    private const val THRESHOLD = 8000L
+
+    /**
+     * How many checks in a row have to fail before the freeze is reported.
+     *
+     * The game runs inside the same process and can keep the device busy for a moment, a
+     * single slow check is therefore not enough to call it a freeze.
+     */
+    private const val REQUIRED_HITS = 2
 
     private val handler = Handler(Looper.getMainLooper())
     private val running = AtomicBoolean(false)
     private val expected = AtomicLong(0L)
     private val handled = AtomicLong(0L)
 
+    private var consecutiveHits = 0
     private var watcher: Thread? = null
 
     /** Starts the watchdog, it does nothing when it is already running. */
@@ -36,6 +46,13 @@ object LaunchWatchdog {
 
         watcher = Thread({
             while (running.get()) {
+                // While the game is running the device is busy on purpose, there is nothing
+                // to watch then.
+                if (GameService.isActive()) {
+                    Thread.sleep(INTERVAL)
+                    continue
+                }
+
                 val ticket = expected.incrementAndGet()
                 handler.post {
                     handled.set(ticket)
@@ -53,8 +70,14 @@ object LaunchWatchdog {
 
                 val blocked = System.currentTimeMillis() - begin
                 if (blocked >= THRESHOLD) {
-                    Logging.e(TAG, "The user interface thread has been blocked for ${blocked}ms")
-                    Logging.e(TAG, mainThreadStack())
+                    consecutiveHits++
+                    if (consecutiveHits >= REQUIRED_HITS) {
+                        Logging.e(TAG, "The user interface thread has been blocked for ${blocked}ms")
+                        Logging.e(TAG, mainThreadStack())
+                        consecutiveHits = 0
+                    }
+                } else {
+                    consecutiveHits = 0
                 }
 
                 try {
