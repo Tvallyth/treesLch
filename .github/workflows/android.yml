@@ -10,6 +10,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-22.04
+    permissions:
+      contents: write
     strategy:
       matrix:
         arch: [ "arm64", "arm" ]
@@ -47,7 +49,6 @@ jobs:
       - name: Accept Android SDK licenses
         run: |
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager --list_installed | head -20
 
       - name: Install SDK components
         run: |
@@ -85,9 +86,37 @@ jobs:
         if: steps.keystore.outputs.have_keystore != 'true'
         run: ./gradlew :TreeLauncher:assembleDebug -Darch=${{ matrix.arch }} --no-daemon
 
-      - name: Upload APK ${{ matrix.arch }}
+      - name: Locate built APK
+        id: apk
+        run: |
+          APK=$(find TreeLauncher/build/outputs/apk -name "*.apk" | head -1)
+          if [ -z "$APK" ]; then echo "::error::no APK produced"; exit 1; fi
+          echo "path=$APK" >> "$GITHUB_OUTPUT"
+          echo "name=$(basename "$APK")" >> "$GITHUB_OUTPUT"
+          ls -la "$APK"
+
+      - name: Upload artifact ${{ matrix.arch }}
+        id: apk_upload
         uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: TreeLauncher-${{ matrix.arch }}
-          path: TreeLauncher/build/outputs/apk/**/*.apk
+          path: ${{ steps.apk.outputs.path }}
           if-no-files-found: error
+          retention-days: 1
+
+      # Artifacts are subject to a per-account storage quota. Release assets are not,
+      # so fall back to a rolling release when the artifact upload is rejected.
+      - name: Upload to rolling release (fallback)
+        if: steps.apk_upload.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="ci-builds"
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            gh release create "$TAG" --title "CI Builds" \
+              --notes "Rolling release with the latest CI-built APKs." --prerelease
+          fi
+          gh release upload "$TAG" "${{ steps.apk.outputs.path }}" \
+            --clobber --repo "$GITHUB_REPOSITORY"
+          echo "::warning::artifact quota exceeded, APK uploaded to the '$TAG' release instead"
