@@ -36,6 +36,10 @@ that stays out of the way.
 | 🧊 **Liquid glass** | Frosted cards, layered strokes and a real background blur (with a graceful fallback on older devices). |
 | 🌍 **English only** | One language, done properly. |
 
+The icon is a pine whose canopy is mirrored by its roots: the tree you see is the tree that
+holds it up. It ships as a full adaptive icon (background, foreground and a monochrome layer for
+the themed icons of Android 13+).
+
 Renders Minecraft **1.7.10 – 1.21+** using the bundled **JRE 8 / 17 / 21 / 25** runtimes.
 
 ### 🎭 Skin Manager

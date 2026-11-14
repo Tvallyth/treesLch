@@ -1,18 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="0 0 108 108">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0.4" y2="1">
-      <stop offset="0" stop-color="#2C2C31"/>
+      <stop offset="0" stop-color="#2E2E34"/>
       <stop offset="0.5" stop-color="#151518"/>
       <stop offset="1" stop-color="#08080A"/>
     </linearGradient>
-    <radialGradient id="glow" cx="0.5" cy="0.3" r="0.65">
-      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.15"/>
+    <radialGradient id="glow" cx="0.5" cy="0.28" r="0.68">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.16"/>
       <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="mark" x1="0.25" y1="0" x2="0.75" y2="1">
       <stop offset="0" stop-color="#FFFFFF"/>
       <stop offset="0.5" stop-color="#F6F8FA"/>
-      <stop offset="1" stop-color="#D6DDE6"/>
+      <stop offset="1" stop-color="#CFD7E2"/>
+    </linearGradient>
+    <!-- userSpaceOnUse: a vertical line has a zero width bounding box, so an
+         objectBoundingBox gradient would not paint at all. -->
+    <linearGradient id="trunk" gradientUnits="userSpaceOnUse" x1="30" y1="62" x2="78" y2="100">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.55" stop-color="#F2F6FA"/>
+      <stop offset="1" stop-color="#C9D2DE"/>
     </linearGradient>
     <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.26"/>
@@ -24,9 +31,19 @@
   <rect x="0" y="0" width="108" height="108" rx="25" fill="url(#glow)"/>
   <rect x="0.8" y="0.8" width="106.4" height="106.4" rx="24.2" fill="none" stroke="url(#sheen)" stroke-width="1.6"/>
 
-  <!-- one solid silhouette, the round line join softens every tip -->
-  <g fill="url(#mark)" stroke="url(#mark)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M54,18 L70,43 L60,43 L81,67 L69,67 L89,89 L19,89 L39,67 L27,67 L48,43 L38,43 Z"/>
-    <path d="M50,84 L58,84 L58,93 Q58,98 54,98 Q50,98 50,93 Z"/>
+  <g transform="translate(0.12,-1.62)">
+  <!-- canopy: one solid pine silhouette, mirrored about x = 54 -->
+  <path d="M54,12 L70,36 L61,36 L77,56 L67,56 L85,74 L23,74 L41,56 L31,56 L47,36 L38,36 Z"
+        fill="url(#mark)" stroke="url(#mark)" stroke-width="2.4"
+        stroke-linejoin="round" stroke-linecap="round"/>
+
+  <!-- trunk and roots: round strokes that melt into one shape at the base -->
+  <g stroke="url(#trunk)" fill="none" stroke-linecap="round">
+    <path d="M54,66 L54,87" stroke-width="10.5"/>
+    <path d="M54,85 Q49,92 44,98" stroke-width="5.2"/>
+    <path d="M54,85 Q59,92 64,98" stroke-width="5.2"/>
+    <path d="M54,82 Q43,87 33,94" stroke-width="3.8"/>
+    <path d="M54,82 Q65,87 75,94" stroke-width="3.8"/>
+  </g>
   </g>
 </svg>
