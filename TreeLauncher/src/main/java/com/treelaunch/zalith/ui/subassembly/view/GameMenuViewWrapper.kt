@@ -36,6 +36,9 @@ class GameMenuViewWrapper(
 
     private var scopeFx: IFxScopeControl? = null
 
+    /** The view the timer updates, kept so that a cancelled timer can be replaced cleanly. */
+    private var infoView: View? = null
+
     init {
         refreshState()
     }
@@ -115,12 +118,14 @@ class GameMenuViewWrapper(
     }
 
     private fun updateInfoText(view: View) {
+        // Cancel first: cancelling also drops the reference to the previous view.
         cancelInfoTimer()
+        infoView = view
 
         val memoryText: TextView = view.findViewById(R.id.memory_text)
         val fpsText: TextView = view.findViewById(R.id.fps_text)
 
-        fun updateInfoText() {
+        fun refresh() {
             if (showMemory) {
                 val memoryString = "${this@GameMenuViewWrapper.memoryText} ${getUsedDeviceMemory()}/${getTotalDeviceMemory()}".let { string ->
                     if (string.length > 40) return@let string.take(40)
@@ -134,21 +139,27 @@ class GameMenuViewWrapper(
             }
         }
 
-        updateInfoText()
+        refresh()
 
-        if (showInfo) {
-            memoryText.visibility = if (showMemory) View.VISIBLE else View.GONE
-            fpsText.visibility = if (showFPS) View.VISIBLE else View.GONE
+        if (!showInfo) return
 
-            if (showMemory || showFPS) {
-                timer = Timer().apply {
-                    schedule(object : TimerTask() {
-                        override fun run() {
-                            updateInfoText()
-                        }
-                    }, 0, AllSettings.gameMenuInfoRefreshRate.getValue().toLong())
+        memoryText.visibility = if (showMemory) View.VISIBLE else View.GONE
+        fpsText.visibility = if (showFPS) View.VISIBLE else View.GONE
+
+        if (!showMemory && !showFPS) return
+
+        val period = AllSettings.gameMenuInfoRefreshRate.getValue().toLong().coerceAtLeast(100L)
+        // The timer thread is a daemon on purpose: a plain Timer keeps the process alive, and
+        // cancelling it without purge() leaves the thread waiting until the process dies. The
+        // menu is opened and closed often, so that used to accumulate threads over a session.
+        timer = Timer("Tree-GameMenuInfo", true).apply {
+            schedule(object : TimerTask() {
+                override fun run() {
+                    // The view may be gone by the time the task runs.
+                    if (infoView == null) return
+                    refresh()
                 }
-            }
+            }, 0, period)
         }
     }
 
@@ -157,8 +168,15 @@ class GameMenuViewWrapper(
     private fun getTotalDeviceMemory(): String = formatFileSize(MemoryUtils.getTotalDeviceMemory(activity))
 
     private fun cancelInfoTimer() {
-        timer?.cancel()
+        // purge() is what actually drops the queued task; without it the timer thread stays
+        // parked on the queue until the process exits.
+        timer?.apply {
+            cancel()
+            purge()
+        }
         timer = null
+        // Do not keep the old menu view reachable through the timer task.
+        infoView = null
     }
 
     private fun getCurrentGravity(): FxGravity {

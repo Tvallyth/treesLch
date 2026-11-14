@@ -41,6 +41,16 @@ object SkinLibrary {
             if (appliedAccounts == null) appliedAccounts = mutableListOf()
             return appliedAccounts!!
         }
+
+        /**
+         * The accounts this skin is applied to, as a read-only copy.
+         *
+         * [accounts] is for the library, which writes while holding its lock. Everything that
+         * only reads has to use this instead: the screen and the list adapter run on the user
+         * interface thread, and letting them fill in a missing field would mutate an entry the
+         * library is writing at the same time.
+         */
+        fun appliedTo(): List<String> = appliedAccounts?.toList() ?: emptyList()
     }
 
     private val lock = Any()
@@ -53,7 +63,11 @@ object SkinLibrary {
     /** The skin currently applied to [account], or null. */
     fun skinOf(account: MinecraftAccount): Entry? {
         val uuid = account.uniqueUUID
-        return list().firstOrNull { uuid in it.accounts() }
+        synchronized(lock) {
+            return entries().firstOrNull { entry ->
+                entry.appliedAccounts?.contains(uuid) == true
+            }
+        }
     }
 
     /** All the skins of the library. */
@@ -66,9 +80,13 @@ object SkinLibrary {
     /**
      * Imports a skin.
      *
+     * The model is detected from the texture when it is not given: a slim skin stored as classic
+     * is handed to the game with the wrong model, and the game then draws its arms from the part
+     * of the texture that belongs to the sleeve.
+     *
      * @param source the PNG file to import
      * @param displayName the name shown in the launcher
-     * @param model the model of the skin, or null to guess it from the texture
+     * @param model the model of the skin, or null to detect it from the texture
      * @return the created entry, or null when the file could not be imported
      */
     fun importSkin(source: File, displayName: String, model: String? = null): Entry? {
@@ -86,7 +104,7 @@ object SkinLibrary {
                 name = displayName.ifBlank { source.nameWithoutExtension },
                 fileName = fileName,
                 addedAt = System.currentTimeMillis(),
-                model = model ?: SkinTexture.MODEL_CLASSIC
+                model = model ?: detectModel(target)
             )
             synchronized(lock) {
                 val current = entries()
@@ -112,6 +130,18 @@ object SkinLibrary {
     /** The model of an entry, never null. */
     fun modelOf(entry: Entry): String =
         entry.model?.takeIf { it == SkinTexture.MODEL_SLIM } ?: SkinTexture.MODEL_CLASSIC
+
+    /**
+     * Detects the model of a skin file.
+     *
+     * A file that cannot be decoded is stored as classic, which is the safe default: it is the
+     * model the game assumes when the texture says nothing.
+     */
+    private fun detectModel(file: File): String {
+        val bitmap = SkinDecoder.decode(file) ?: return SkinTexture.MODEL_CLASSIC
+        return runCatching { SkinTexture(bitmap).detectedModel() }
+            .getOrDefault(SkinTexture.MODEL_CLASSIC)
+    }
 
 
     /** Renames a skin. */

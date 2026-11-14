@@ -30,6 +30,7 @@ import com.treelaunch.zalith.renderer.RendererInterface;
 import com.treelaunch.zalith.renderer.Renderers;
 import com.treelaunch.zalith.setting.AllSettings;
 import com.treelaunch.zalith.ui.activity.ErrorActivity;
+import com.treelaunch.zalith.utils.CustomEnvParser;
 import com.treelaunch.zalith.utils.ZHTools;
 import com.treelaunch.zalith.utils.path.LibPath;
 import com.treelaunch.zalith.utils.path.PathManager;
@@ -45,9 +46,7 @@ import net.kdt.pojavlaunch.plugins.FFmpegPlugin;
 import org.greenrobot.eventbus.EventBus;
 import org.lwjgl.glfw.CallbackBridge;
 
-import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileReader;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -296,15 +295,9 @@ public final class JREUtils {
 
     private static void setCustomEnv(Map<String, String> envMap) throws Throwable {
         File customEnvFile = new File(PathManager.DIR_GAME_HOME, "custom_env.txt");
-        if (customEnvFile.exists() && customEnvFile.isFile()) {
-            BufferedReader reader = new BufferedReader(new FileReader(customEnvFile));
-            String line;
-            while ((line = reader.readLine()) != null) {
-                int index = line.indexOf("=");
-                envMap.put(line.substring(0, index), line.substring(index + 1));
-            }
-            reader.close();
-        }
+        // The parser skips blank lines, comments and lines without a separator instead of
+        // throwing, so a hand edited file can never stop the game from starting.
+        CustomEnvParser.read(customEnvFile, envMap);
     }
 
     private static void checkAndUsedJSPH(Map<String, String> envMap, final Runtime runtime) {

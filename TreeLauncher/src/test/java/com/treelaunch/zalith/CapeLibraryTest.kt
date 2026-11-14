@@ -74,10 +74,10 @@ class CapeLibraryTest {
         assertEquals(SkinTexture.MODEL_CLASSIC, SkinTexture(classic).detectedModel())
 
         val slim = bitmap(64, 64).apply { eraseColor(0xFF336699.toInt()) }
-        // Column 47 is the outermost column of the right arm.
+        // Column 47 is the outermost column of the right arm (front at x = 44..48).
         for (y in 20 until 32) slim.setPixel(47, y, 0)
-        // The left arm lives at x = 55..56 in the modern layout.
-        for (y in 52 until 64) slim.setPixel(55, y, 0)
+        // The left arm has its own box on the bottom row, front at x = 36..40.
+        for (y in 52 until 64) slim.setPixel(39, y, 0)
         assertEquals(SkinTexture.MODEL_SLIM, SkinTexture(slim).detectedModel())
     }
 

@@ -12,6 +12,7 @@ import androidx.constraintlayout.widget.ConstraintLayout;
 
 import com.movtery.anim.animations.Animations;
 import com.treelaunch.zalith.databinding.ViewLoggerBinding;
+import com.treelaunch.zalith.feature.log.LogBuffer;
 import com.treelaunch.zalith.setting.AllSettings;
 import com.treelaunch.zalith.utils.anim.ViewAnimUtils;
 
@@ -25,6 +26,17 @@ public class LoggerView extends ConstraintLayout {
     private Logger.eventLogListener mLogListener;
     private ViewLoggerBinding binding;
     private boolean isShowing = false;
+
+    /**
+     * The text of the viewer, bounded on purpose.
+     *
+     * The game logs almost everything it does and the viewer is open while it runs, so appending
+     * without a limit made the TextView grow until measuring it cost more than a frame. That cost
+     * is paid on the user interface thread, which is why an open log used to stutter the game.
+     */
+    private final LogBuffer mLogBuffer = new LogBuffer(LogBuffer.DEFAULT_MAX_CHARS);
+    /** True while a redraw is already scheduled, so a burst of lines causes a single update. */
+    private boolean mRedrawScheduled = false;
 
     public LoggerView(@NonNull Context context) {
         this(context, null);
@@ -84,6 +96,7 @@ public class LoggerView extends ConstraintLayout {
                     if (isChecked) {
                         Logger.setLogListener(mLogListener);
                     } else {
+                        mLogBuffer.clear();
                         binding.logView.setText("");
                         Logger.setLogListener(null); // Makes the JNI code be able to skip expensive logger callbacks
                         // NOTE: was tested by rapidly smashing the log on/off button, no sync issues found :)
@@ -109,12 +122,26 @@ public class LoggerView extends ConstraintLayout {
         // Listen to logs
         mLogListener = text -> {
             if (binding.logView.getVisibility() != VISIBLE) return;
+            // The callback arrives on the game thread, the buffer is touched from the main thread
+            // only, so the text is handed over here.
             post(() -> {
-                binding.logView.append(text + '\n');
-                if (binding.scroll.isKeepFocusing())
-                    binding.scroll.fullScroll(View.FOCUS_DOWN);
+                if (binding.logView.getVisibility() != VISIBLE) return;
+                mLogBuffer.append(text);
+                // A burst of lines must not queue one full redraw per line: one redraw per frame
+                // is what keeps the cost off the render path.
+                if (mRedrawScheduled) return;
+                mRedrawScheduled = true;
+                postOnAnimation(this::flushLogBuffer);
             });
         };
+    }
+
+    /** Copies the bounded buffer into the view and scrolls to the end when asked to. */
+    private void flushLogBuffer() {
+        mRedrawScheduled = false;
+        if (binding.logView.getVisibility() != VISIBLE) return;
+        binding.logView.setText(mLogBuffer.getText());
+        if (binding.scroll.isKeepFocusing()) binding.scroll.fullScroll(View.FOCUS_DOWN);
     }
 
     public ViewLoggerBinding getBinding() {

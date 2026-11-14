@@ -41,6 +41,9 @@ object CapeLibrary {
             if (appliedAccounts == null) appliedAccounts = mutableListOf()
             return appliedAccounts!!
         }
+
+        /** The accounts this cape is applied to, as a read-only copy. See [SkinLibrary.Entry]. */
+        fun appliedTo(): List<String> = appliedAccounts?.toList() ?: emptyList()
     }
 
     private val lock = Any()
@@ -53,7 +56,11 @@ object CapeLibrary {
     /** The cape currently applied to [account], or null. */
     fun capeOf(account: MinecraftAccount): Entry? {
         val uuid = account.uniqueUUID
-        return list().firstOrNull { uuid in it.accounts() }
+        synchronized(lock) {
+            return entries().firstOrNull { entry ->
+                entry.appliedAccounts?.contains(uuid) == true
+            }
+        }
     }
 
     fun list(): List<Entry> {

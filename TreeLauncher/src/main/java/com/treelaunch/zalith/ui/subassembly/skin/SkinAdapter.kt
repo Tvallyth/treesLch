@@ -23,26 +23,55 @@ class SkinAdapter(
 
     private var selectedId: String? = null
 
+    /**
+     * A copy of what each row currently shows.
+     *
+     * The library renames, re-models and re-applies entries **in place**, so the list it hands
+     * over holds the very same objects that were given the last time. Comparing the old list
+     * with the new one would then always compare an object with itself, and DiffUtil would
+     * report "nothing changed" even though the name or the model did change. Keeping a snapshot
+     * of the visible values is what makes the comparison meaningful.
+     */
+    private val shown = LinkedHashMap<String?, ShownRow>()
+
+    private data class ShownRow(
+        val name: String?,
+        val addedAt: Long,
+        val accounts: List<String>
+    )
+
+    private fun snapshot(entry: SkinLibrary.Entry) = ShownRow(
+        name = entry.name,
+        addedAt = entry.addedAt,
+        accounts = entry.appliedTo()
+    )
+
     /** Replaces the content of the list, only the changed rows are refreshed. */
     fun submit(newEntries: List<SkinLibrary.Entry>) {
-        val old = entries.toList()
+        val oldEntries = entries.toList()
+        val oldShown = LinkedHashMap(shown)
+
+        val newShown = LinkedHashMap<String?, ShownRow>()
+        newEntries.forEach { newShown[it.id] = snapshot(it) }
+
         val diff = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
-            override fun getOldListSize(): Int = old.size
+            override fun getOldListSize(): Int = oldEntries.size
             override fun getNewListSize(): Int = newEntries.size
+
             override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
-                return old[oldItemPosition].id == newEntries[newItemPosition].id
+                return oldEntries[oldItemPosition].id == newEntries[newItemPosition].id
             }
 
             override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
-                val previous = old[oldItemPosition]
-                val current = newEntries[newItemPosition]
-                return previous.name == current.name && previous.addedAt == current.addedAt &&
-                    previous.accounts() == current.accounts()
+                val id = oldEntries[oldItemPosition].id
+                return oldShown[id] == newShown[id]
             }
         })
 
         entries.clear()
         entries.addAll(newEntries)
+        shown.clear()
+        shown.putAll(newShown)
         diff.dispatchUpdatesTo(this)
     }
 

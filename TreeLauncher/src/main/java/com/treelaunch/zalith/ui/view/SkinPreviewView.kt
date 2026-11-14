@@ -152,21 +152,28 @@ class SkinPreviewView @JvmOverloads constructor(
         texture: SkinTexture,
         left: Float, top: Float, scale: Float, bob: Float
     ) {
-        // Legs.
-        drawPart(canvas, texture.rightLegFront, left, top, 4f, 20f + bob, 4f, 12f, scale)
-        drawPart(canvas, texture.rightLegFront, left, top, 8f, 20f + bob, 4f, 12f, scale, mirror = texture.mirrorLeftSide)
+        val mirrored = texture.mirrorLeftSide
+
+        // Legs. The character's right leg is on the left of the picture, as in the game.
+        drawPart(canvas, texture, texture.rightLegFront, left, top, 4f, 20f + bob, 4f, 12f, scale)
+        drawPart(canvas, texture, texture.leftLegFront, left, top, 8f, 20f + bob, 4f, 12f, scale, mirrored)
 
         // Arms.
-        drawPart(canvas, texture.rightArmFront, left, top, 0f, 8f + bob, 4f, 12f, scale)
-        drawPart(canvas, texture.rightArmFront, left, top, 12f, 8f + bob, 4f, 12f, scale, mirror = true)
+        drawPart(canvas, texture, texture.rightArmFront, left, top, 0f, 8f + bob, 4f, 12f, scale)
+        drawPart(canvas, texture, texture.leftArmFront, left, top, 12f, 8f + bob, 4f, 12f, scale, mirrored)
 
         // Body and head.
-        drawPart(canvas, texture.bodyFront, left, top, 4f, 8f + bob, 8f, 12f, scale)
-        drawPart(canvas, texture.headFront, left, top, 4f, 0f + bob, 8f, 8f, scale)
+        drawPart(canvas, texture, texture.bodyFront, left, top, 4f, 8f + bob, 8f, 12f, scale)
+        drawPart(canvas, texture, texture.headFront, left, top, 4f, 0f + bob, 8f, 8f, scale)
 
-        // The overlay (hat layer) goes on top, if the skin has one.
-        drawPart(canvas, texture.headOverlay, left, top, 4f, 0f + bob, 8f, 8f, scale)
-        drawPart(canvas, texture.bodyOverlay, left, top, 4f, 8f + bob, 8f, 12f, scale)
+        // The second layer goes on top. It only exists on the full layout, where the
+        // rectangles are real; on a compact skin they are empty and nothing is drawn.
+        drawPart(canvas, texture, texture.rightLegOverlay, left, top, 4f, 20f + bob, 4f, 12f, scale)
+        drawPart(canvas, texture, texture.leftLegOverlay, left, top, 8f, 20f + bob, 4f, 12f, scale)
+        drawPart(canvas, texture, texture.rightArmOverlay, left, top, 0f, 8f + bob, 4f, 12f, scale)
+        drawPart(canvas, texture, texture.leftArmOverlay, left, top, 12f, 8f + bob, 4f, 12f, scale)
+        drawPart(canvas, texture, texture.bodyOverlay, left, top, 4f, 8f + bob, 8f, 12f, scale)
+        drawPart(canvas, texture, texture.headOverlay, left, top, 4f, 0f + bob, 8f, 8f, scale)
     }
 
     private fun drawBack(
@@ -174,13 +181,15 @@ class SkinPreviewView @JvmOverloads constructor(
         texture: SkinTexture,
         left: Float, top: Float, scale: Float, bob: Float
     ) {
+        val mirrored = texture.mirrorLeftSide
+
         // The body is drawn from the back, so the cape has a shape to sit on.
-        drawPart(canvas, texture.rightLegBack, left, top, 4f, 20f + bob, 4f, 12f, scale)
-        drawPart(canvas, texture.rightLegBack, left, top, 8f, 20f + bob, 4f, 12f, scale, mirror = texture.mirrorLeftSide)
-        drawPart(canvas, texture.rightArmBack, left, top, 0f, 8f + bob, 4f, 12f, scale)
-        drawPart(canvas, texture.rightArmBack, left, top, 12f, 8f + bob, 4f, 12f, scale, mirror = true)
-        drawPart(canvas, texture.bodyBack, left, top, 4f, 8f + bob, 8f, 12f, scale)
-        drawPart(canvas, texture.headBack, left, top, 4f, 0f + bob, 8f, 8f, scale)
+        drawPart(canvas, texture, texture.rightLegBack, left, top, 4f, 20f + bob, 4f, 12f, scale)
+        drawPart(canvas, texture, texture.leftLegBack, left, top, 8f, 20f + bob, 4f, 12f, scale, mirrored)
+        drawPart(canvas, texture, texture.rightArmBack, left, top, 0f, 8f + bob, 4f, 12f, scale)
+        drawPart(canvas, texture, texture.leftArmBack, left, top, 12f, 8f + bob, 4f, 12f, scale, mirrored)
+        drawPart(canvas, texture, texture.bodyBack, left, top, 4f, 8f + bob, 8f, 12f, scale)
+        drawPart(canvas, texture, texture.headBack, left, top, 4f, 0f + bob, 8f, 8f, scale)
 
         // The cape hangs from the shoulders down over the back.
         drawCape(canvas, left, top, scale, bob)
@@ -189,22 +198,22 @@ class SkinPreviewView @JvmOverloads constructor(
     /**
      * Draws the cape over the back of the character.
      *
-     * A cape texture is 64x32 (or a multiple). The front facing part is the 10x16 rectangle at
-     * the top left, which is the piece the game shows from behind.
+     * Two cape textures exist and both are accepted by [com.treelaunch.zalith.feature.skin.CapeLibrary]:
+     *
+     *  - the modern 64x32 one, where the cape is the 10x16 rectangle at (1, 1);
+     *  - the old 22x17 one, where the cape is the 10x16 rectangle at (0, 0).
+     *
+     * Reading a legacy cape with the coordinates of a modern one would sample the wrong part of
+     * the image, so the layout is picked from the size of the texture.
      */
     private fun drawCape(canvas: Canvas, left: Float, top: Float, scale: Float, bob: Float) {
         val bitmap = cape ?: return
-        if (bitmap.width < 64 || bitmap.height < 32) return
+        if (scale <= 0f) return
 
-        val unitX = bitmap.width / 64f
-        val unitY = bitmap.height / 32f
+        val face = capeFace(bitmap) ?: return
+        source.set(face[0], face[1], face[2], face[3])
+        if (source.width() <= 0 || source.height() <= 0) return
 
-        source.set(
-            (1 * unitX).toInt(),
-            (1 * unitY).toInt(),
-            (11 * unitX).toInt(),
-            (17 * unitY).toInt()
-        )
         // The cape is wider than the body: it hangs from the shoulders to the knees.
         destination.set(
             left + 2.2f * scale,
@@ -216,12 +225,53 @@ class SkinPreviewView @JvmOverloads constructor(
     }
 
     /**
+     * The rectangle of the cape face inside [bitmap], or null when the texture is not a cape.
+     *
+     * @return `[left, top, right, bottom]` in texture pixels
+     */
+    private fun capeFace(bitmap: Bitmap): IntArray? {
+        val width = bitmap.width
+        val height = bitmap.height
+        if (width <= 0 || height <= 0) return null
+
+        // Modern cape: 64x32 and any multiple of it, the face starts one pixel in.
+        if (width % 64 == 0 && height % 32 == 0 && width / 64 == height / 32) {
+            val unitX = width / 64f
+            val unitY = height / 32f
+            return intArrayOf(
+                (1 * unitX).toInt(),
+                (1 * unitY).toInt(),
+                (11 * unitX).toInt(),
+                (17 * unitY).toInt()
+            )
+        }
+
+        // Legacy cape: 22x17 and any multiple of it, the face starts at the top left corner.
+        if (width % 22 == 0 && height % 17 == 0 && width / 22 == height / 17) {
+            val unitX = width / 22f
+            val unitY = height / 17f
+            return intArrayOf(
+                0,
+                0,
+                (10 * unitX).toInt(),
+                (16 * unitY).toInt()
+            )
+        }
+
+        return null
+    }
+
+    /**
      * Draws one rectangle of the skin texture.
      *
-     * @param mirror draw the part flipped horizontally, for the left side of the body
+     * An empty rectangle means "this part does not exist in this texture", which is how a
+     * compact skin asks for the second layer to be skipped, so it is not an error.
+     *
+     * @param mirror draw the part flipped horizontally, for the left side of a compact skin
      */
     private fun drawPart(
         canvas: Canvas,
+        texture: SkinTexture,
         rect: Rect,
         left: Float, top: Float,
         x: Float, y: Float, w: Float, h: Float,
@@ -239,10 +289,10 @@ class SkinPreviewView @JvmOverloads constructor(
         if (mirror) {
             canvas.save()
             canvas.scale(-1f, 1f, destination.centerX(), destination.centerY())
-            canvas.drawBitmap(skin!!.bitmap, source, destination, paint)
+            canvas.drawBitmap(texture.bitmap, source, destination, paint)
             canvas.restore()
         } else {
-            canvas.drawBitmap(skin!!.bitmap, source, destination, paint)
+            canvas.drawBitmap(texture.bitmap, source, destination, paint)
         }
     }
 }

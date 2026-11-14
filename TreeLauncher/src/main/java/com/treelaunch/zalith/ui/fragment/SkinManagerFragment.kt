@@ -230,11 +230,11 @@ class SkinManagerFragment : FragmentWithAnim(R.layout.fragment_skin_manager) {
             }
         )
         val account = AccountsManager.currentAccount
-        val appliedTo = entry.accounts().size
+        val appliedTo = entry.appliedTo().size
         if (appliedTo > 0) {
             if (builder.isNotEmpty()) builder.append("  •  ")
             builder.append(
-                if (account != null && account.uniqueUUID in entry.accounts()) {
+                if (account != null && account.uniqueUUID in entry.appliedTo()) {
                     getString(R.string.skin_manager_applied_to_current)
                 } else {
                     getString(R.string.skin_manager_applied)
@@ -272,7 +272,7 @@ class SkinManagerFragment : FragmentWithAnim(R.layout.fragment_skin_manager) {
                 ?.substringBeforeLast('.')
                 ?.takeIf { it.isNotBlank() }
                 ?: file.nameWithoutExtension
-            val entry = SkinLibrary.importSkin(file, displayName, SkinTexture.MODEL_CLASSIC)
+            val entry = SkinLibrary.importSkin(file, displayName)
             file.delete()
             if (entry == null) {
                 toast(R.string.skin_manager_import_failed)
@@ -438,7 +438,7 @@ class SkinManagerFragment : FragmentWithAnim(R.layout.fragment_skin_manager) {
 
     private fun showSkinActions(entry: SkinLibrary.Entry) {
         val account = AccountsManager.currentAccount
-        val isApplied = account != null && account.uniqueUUID in entry.accounts()
+        val isApplied = account != null && account.uniqueUUID in entry.appliedTo()
         val options = if (isApplied) {
             arrayOf(
                 getString(R.string.skin_manager_rename),
