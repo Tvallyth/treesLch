@@ -100,7 +100,7 @@ public class FilesDialog extends FullScreenDialog implements DraggableDialog.Dia
             });
             binding.renameView.setOnClickListener(view -> {
                 if (file.isFile()) {
-                    FileTools.renameFileListener(getContext(), endTask, file, mFileSuffix == null ? file.getName().substring(file.getName().lastIndexOf('.')) : mFileSuffix);
+                    FileTools.renameFileListener(getContext(), endTask, file, mFileSuffix == null ? FileTools.getFileExtension(file) : mFileSuffix);
                 } else if (file.isDirectory()) {
                     FileTools.renameFileListener(getContext(), endTask, file);
                 }

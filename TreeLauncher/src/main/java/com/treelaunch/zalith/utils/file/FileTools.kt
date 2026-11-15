@@ -270,6 +270,22 @@ class FileTools {
         @JvmStatic
         fun getFileNameWithoutExtension(file: File): String = file.nameWithoutExtension
 
+        /**
+         * The extension of a file name, including the leading dot (for example ".txt").
+         *
+         * Returns an empty string when the name has no extension, which is what the rename dialog
+         * needs: a file without a dot (e.g. "README", "Makefile") must keep its name untouched
+         * instead of crashing on `substring(-1)`.
+         */
+        @JvmStatic
+        fun getFileExtension(fileName: String): String {
+            val dotIndex = fileName.lastIndexOf('.')
+            return if (dotIndex == -1 || dotIndex == fileName.length - 1) "" else fileName.substring(dotIndex)
+        }
+
+        @JvmStatic
+        fun getFileExtension(file: File): String = getFileExtension(file.name)
+
         @JvmStatic
         @SuppressLint("DefaultLocale")
         fun formatFileSize(bytes: Long): String {
