@@ -40,11 +40,19 @@ public class ZipUtils {
         Enumeration<? extends ZipEntry> zipEntries = zipFile.entries();
 
         int dirNameLen = dirName.length();
+        // Archive entry names are attacker controlled (downloaded modpacks, worlds and renderer
+        // plugins). Resolving the destination once lets every entry be checked against it so a
+        // "../../" entry can never write outside the target directory.
+        String destinationRoot = destination.getCanonicalPath();
+        String destinationPrefix = destinationRoot.endsWith(File.separator)
+                ? destinationRoot : destinationRoot + File.separator;
         while(zipEntries.hasMoreElements()) {
             ZipEntry zipEntry = zipEntries.nextElement();
             String entryName = zipEntry.getName();
             if(!entryName.startsWith(dirName) || zipEntry.isDirectory()) continue;
             File zipDestination = new File(destination, entryName.substring(dirNameLen));
+            String canonicalDestination = zipDestination.getCanonicalPath();
+            if(!canonicalDestination.startsWith(destinationPrefix)) continue;
             FileUtils.ensureParentDirectory(zipDestination);
             try (InputStream inputStream = zipFile.getInputStream(zipEntry);
                  OutputStream outputStream = new FileOutputStream(zipDestination)) {

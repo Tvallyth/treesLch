@@ -20,8 +20,14 @@ class ModUtils {
         fun enableMod(file: File?) {
             val fileName = file!!.name
             val fileParent = file.parent
-            var newFileName = fileName.substring(0, fileName.lastIndexOf(DISABLE_JAR_FILE_SUFFIX))
-            if (!fileName.endsWith(JAR_FILE_SUFFIX)) newFileName += JAR_FILE_SUFFIX //如果没有.jar结尾，那么默认加上.jar后缀
+            // Only strip the ".disabled" suffix when the file actually has it. Any other file
+            // (e.g. a regular ".jar", or a mis-clicked entry) must keep its name, otherwise the
+            // old `substring(0, lastIndexOf(...))` produced substring(0, -1) and crashed.
+            val newFileName = if (fileName.endsWith(DISABLE_JAR_FILE_SUFFIX)) {
+                fileName.removeSuffix(".disabled")
+            } else {
+                fileName
+            }
 
             val newFile = File(fileParent, newFileName)
             renameFile(file, newFile)

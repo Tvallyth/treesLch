@@ -47,6 +47,9 @@ class MCBBSModPack(private val context: Context, private val zipFile: File?) {
                 val length = mcbbsPackMeta.files.size
 
                 for (file in mcbbsPackMeta.files) {
+                    // A crafted manifest can contain a null entry in the files array; the loop
+                    // must skip it instead of dereferencing it (NPE during install).
+                    if (file == null) continue
                     if (isCanceled) {
                         cancel(versionFolder)
                         return null
@@ -114,20 +117,21 @@ class MCBBSModPack(private val context: Context, private val zipFile: File?) {
         org.apache.commons.io.FileUtils.deleteQuietly(instanceDestination)
     }
 
-    private fun createInfo(addons: Array<MCBBSAddons?>): ModLoaderWrapper? {
+    private fun createInfo(addons: Array<MCBBSAddons?>?): ModLoaderWrapper? {
         var version = ""
         var modLoader = ""
         var modLoaderVersion = ""
-        for (i in 0..addons.size) {
-            if (addons[i]!!.id == "game") {
-                version = addons[i]!!.version
+        // `0 until size` avoids the previous inclusive-range out-of-bounds crash. A missing
+        // addons array is also invalid pack metadata and should fail gracefully.
+        for (i in 0 until (addons?.size ?: 0)) {
+            val addon = addons!![i] ?: continue
+            if (addon.id == "game") {
+                version = addon.version
                 continue
             }
-            if (addons[i] != null) {
-                modLoader = addons[i]!!.id
-                modLoaderVersion = addons[i]!!.version
-                break
-            }
+            modLoader = addon.id
+            modLoaderVersion = addon.version
+            break
         }
         val modloader = when (modLoader) {
             "forge" -> ModLoader.FORGE

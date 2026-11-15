@@ -19,7 +19,10 @@ class ModPackUtils {
         @JvmStatic
         fun determineModpack(modpack: File): ModPackInfo {
             val zipName = modpack.name
-            val suffix = zipName.substring(zipName.lastIndexOf('.'))
+            // getFileExtension returns "" for a name without a dot (e.g. a modpack shared without
+            // an extension), so this never throws the StringIndexOutOfBoundsException that the
+            // previous inline `substring(lastIndexOf('.'))` did.
+            val suffix = com.treelaunch.zalith.utils.file.FileTools.getFileExtension(zipName)
             runCatching {
                 ZipFile(modpack).use { modpackZipFile ->
                     if (suffix == ".zip") {
@@ -76,9 +79,11 @@ class ModPackUtils {
         fun verifyMCBBSPackMeta(mcbbsPackMeta: MCBBSPackMeta): Boolean { //检测是否为MCBBS整合包(通过mcbbs.packmeta内的数据进行判断)
             if ("minecraftModpack" != mcbbsPackMeta.manifestType) return false
             if (mcbbsPackMeta.manifestVersion != 2) return false
-            if (mcbbsPackMeta.addons == null) return false
-            if (mcbbsPackMeta.addons[0].id == null) return false
-            return (mcbbsPackMeta.addons[0].version != null)
+            val addons = mcbbsPackMeta.addons ?: return false
+            val gameAddon = addons.firstOrNull { it != null && it.id == "game" } ?: return false
+            if (gameAddon.version == null) return false
+            if (mcbbsPackMeta.files == null) return false
+            return mcbbsPackMeta.launchInfo?.javaArgument != null
         }
 
         @JvmStatic

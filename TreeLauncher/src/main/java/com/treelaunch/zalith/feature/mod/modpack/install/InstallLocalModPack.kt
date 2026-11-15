@@ -53,16 +53,19 @@ class InstallLocalModPack {
 
                         ModPackEnum.MCBBS -> {
                             val mcbbsEntry = modpackZipFile.getEntry("mcbbs.packmeta")
+                                ?: return null
 
                             val mcbbsPackMeta = Tools.GLOBAL_GSON.fromJson(
                                 Tools.read(
                                     modpackZipFile.getInputStream(mcbbsEntry)
                                 ), MCBBSPackMeta::class.java
-                            )
+                            ) ?: return null
+                            if (!ModPackUtils.verifyMCBBSPackMeta(mcbbsPackMeta)) return null
 
                             modLoader = mcbbsModPack(context, zipFile, versionPath) ?: return null
+                            val javaArguments = mcbbsPackMeta.launchInfo?.javaArgument ?: return null
                             VersionConfig.createIsolation(versionPath).apply {
-                                setJavaArgs(StringUtils.insertSpace(null, *mcbbsPackMeta.launchInfo.javaArgument))
+                                setJavaArgs(StringUtils.insertSpace(null, *javaArguments))
                             }.save()
 
                             return modLoader

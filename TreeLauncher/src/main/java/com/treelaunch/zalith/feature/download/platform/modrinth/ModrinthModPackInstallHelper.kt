@@ -37,13 +37,25 @@ class ModrinthModPackInstallHelper {
                     return null
                 }
                 val modDownloader = ModDownloader(targetPath)
-                for (indexFile in modrinthIndex.files) {
-                    modDownloader.submitDownload(
-                        indexFile.fileSize,
-                        indexFile.path,
-                        indexFile.hashes.sha1,
-                        *indexFile.downloads
-                    )
+                // Every field below comes straight from an untrusted index file. GSON leaves them
+                // null when a key is missing, and a null array/vararg spread would crash the whole
+                // install with an NPE instead of reporting a broken modpack.
+                val files = modrinthIndex.files
+                if (files != null) {
+                    for (indexFile in files) {
+                        if (indexFile == null) continue
+                        val downloads = indexFile.downloads
+                        if (downloads == null || downloads.isEmpty()) {
+                            Logging.i("ModrinthModPackInstallHelper", "Skipping file without download url: ${indexFile.path}")
+                            continue
+                        }
+                        modDownloader.submitDownload(
+                            indexFile.fileSize,
+                            indexFile.path ?: continue,
+                            indexFile.hashes?.sha1,
+                            *downloads
+                        )
+                    }
                 }
                 modDownloader.awaitFinish(
                     DownloaderProgressWrapper(

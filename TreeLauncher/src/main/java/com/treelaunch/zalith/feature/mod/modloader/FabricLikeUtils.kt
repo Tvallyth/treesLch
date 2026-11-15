@@ -75,19 +75,27 @@ class FabricLikeUtils private constructor(
             ) { input: String? -> input }
 
             val jsonArray = Gson().fromJson(jsonString, JsonArray::class.java)
+            // The metadata endpoint can legitimately answer with an empty array (or with an entry
+            // that has no url). Indexing blindly used to throw and abort the whole installation.
+            if (jsonArray == null || jsonArray.size() == 0) {
+                throw IOException("No $name installer available from $mApiUrl")
+            }
             val jsonObject = jsonArray[0].asJsonObject //始终获取最新的安装器信息
-            val url = jsonObject["url"].asString
-            println(url)
-
-            return url
+            val urlElement = jsonObject["url"]
+            if (urlElement == null || urlElement.isJsonNull) {
+                throw IOException("No $name installer url available from $mApiUrl")
+            }
+            return urlElement.asString
         }
 
     fun createJsonDownloadUrl(gameVersion: String?, loaderVersion: String?): String {
         val newGameVersion: String?
         val newLoaderVersion: String?
         try {
-            newGameVersion = URLEncoder.encode(gameVersion, "UTF-8")
-            newLoaderVersion = URLEncoder.encode(loaderVersion, "UTF-8")
+            // URLEncoder.encode throws a NullPointerException on a null input, so a missing
+            // version is turned into an empty query value instead of failing the install.
+            newGameVersion = URLEncoder.encode(gameVersion ?: "", "UTF-8")
+            newLoaderVersion = URLEncoder.encode(loaderVersion ?: "", "UTF-8")
         } catch (e: UnsupportedEncodingException) {
             throw RuntimeException(e)
         }

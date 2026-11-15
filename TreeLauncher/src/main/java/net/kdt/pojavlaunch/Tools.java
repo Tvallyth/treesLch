@@ -168,8 +168,10 @@ public final class Tools {
                 }
             }
         }
-        // Remove the ':' at the end
-        libStr.setLength(libStr.length() - 1);
+        // Remove the trailing ':' only when at least one jar was added. The component may be
+        // missing or incomplete (e.g. after interrupted extraction); an empty classpath must not
+        // turn into setLength(-1), which would abort every game launch with a runtime exception.
+        if (libStr.length() > 0) libStr.setLength(libStr.length() - 1);
         return libStr.toString();
     }
 

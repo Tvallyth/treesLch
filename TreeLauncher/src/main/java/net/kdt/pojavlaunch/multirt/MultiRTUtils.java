@@ -40,29 +40,33 @@ public class MultiRTUtils {
 
     public static List<Runtime> getRuntimes() {
         if (!RUNTIME_FOLDER.exists() && !RUNTIME_FOLDER.mkdirs()) {
-            throw new RuntimeException("Failed to create runtime directory");
+            // Do not throw: this method is hit from LocaleHelper during every activity's
+            // attachBaseContext, so a failure to create the folder would crash the launcher
+            // before it can even show the missing-storage screen.
+            Logging.e("MultiRTUtils", "Failed to create the runtime directory");
+            return new ArrayList<>();
         }
 
         ArrayList<Runtime> runtimes = new ArrayList<>();
         File[] files = RUNTIME_FOLDER.listFiles();
-        if (files != null) {
-            for (File file : files) {
-                if (file.isFile()) continue;
+        if (files == null) {
+            Logging.e("MultiRTUtils", "The runtime directory does not exist or cannot be listed");
+            return runtimes;
+        }
+        for (File file : files) {
+            if (file.isFile()) continue;
 
-                String fileName = file.getName();
-                Runtime runtime = read(fileName);
+            String fileName = file.getName();
+            Runtime runtime = read(fileName);
 
-                for (Jre jre : Jre.getEntries()) {
-                    if (jre.getJreName().equals(fileName)) {
-                        runtime.isProvidedByLauncher = true;
-                        break;
-                    }
+            for (Jre jre : Jre.getEntries()) {
+                if (jre.getJreName().equals(fileName)) {
+                    runtime.isProvidedByLauncher = true;
+                    break;
                 }
-
-                runtimes.add(runtime);
             }
-        } else {
-            throw new RuntimeException("The runtime directory does not exist");
+
+            runtimes.add(runtime);
         }
 
         runtimes.sort((o1, o2) -> {
@@ -92,13 +96,32 @@ public class MultiRTUtils {
     }
 
     public static void installRuntimeNamed(String nativeLibDir, InputStream runtimeInputStream, String name) throws IOException {
-        File dest = new File(RUNTIME_FOLDER,"/"+name);
+        File dest = runtimeDestination(name);
         if(dest.exists()) FileUtils.deleteDirectory(dest);
         uncompressTarXZ(runtimeInputStream,dest);
         runtimeInputStream.close();
         unpack200(nativeLibDir,RUNTIME_FOLDER + "/" + name);
         ProgressLayout.clearProgress(ProgressLayout.UNPACK_RUNTIME);
         read(name);
+    }
+
+    /**
+     * Resolves the folder of a runtime from its name, rejecting names that would point outside of
+     * the runtime directory. The name comes from a file picked by the user, so it must never be
+     * able to escape (e.g. ".." or a name containing a path separator).
+     */
+    private static File runtimeDestination(String name) throws IOException {
+        if (name == null || name.isEmpty() || name.contains("/") || name.contains("\\")
+                || name.equals(".") || name.equals("..")) {
+            throw new IOException("Invalid runtime name: " + name);
+        }
+        File dest = new File(RUNTIME_FOLDER, name);
+        String root = RUNTIME_FOLDER.getCanonicalPath();
+        String resolved = dest.getCanonicalPath();
+        if (!resolved.startsWith(root.endsWith(File.separator) ? root : root + File.separator)) {
+            throw new IOException("Invalid runtime name: " + name);
+        }
+        return dest;
     }
 
     public static void postPrepare(String name) throws IOException {
@@ -184,7 +207,7 @@ public class MultiRTUtils {
             if(javaVersion != null && osArch != null) {
                 String[] javaVersionSplit = javaVersion.split("\\.");
                 int javaVersionInt;
-                if (javaVersionSplit[0].equals("1")) {
+                if (javaVersionSplit[0].equals("1") && javaVersionSplit.length > 1) {
                     javaVersionInt = Integer.parseInt(javaVersionSplit[1]);
                 } else {
                     javaVersionInt = Integer.parseInt(javaVersionSplit[0]);
@@ -193,7 +216,11 @@ public class MultiRTUtils {
             }else{
                 returnRuntime =  new Runtime(name);
             }
-        }catch(IOException e) {
+        }catch(Exception e) {
+            // The release file belongs to a runtime archive supplied by the user, so it may be
+            // malformed (bad JAVA_VERSION/OS_ARCH values). Any parsing failure must degrade to an
+            // "unknown" runtime instead of taking the whole launcher down.
+            Logging.e("MultiRTUtils", "Failed to parse the release file of " + name + ": " + Tools.printToString(e));
             returnRuntime =  new Runtime(name);
         }
         sCache.put(name, returnRuntime);
@@ -241,6 +268,13 @@ public class MultiRTUtils {
     private static void uncompressTarXZ(final InputStream tarFileInputStream, final File dest) throws IOException {
         net.kdt.pojavlaunch.utils.FileUtils.ensureDirectory(dest);
 
+        // Runtime archives are supplied by the user, so entry names can contain "../" and
+        // absolute paths. Every resolved entry has to stay inside `dest`; otherwise the install
+        // could overwrite arbitrary files of the launcher sandbox.
+        String destinationRoot = dest.getCanonicalPath();
+        String destinationPrefix = destinationRoot.endsWith(File.separator)
+                ? destinationRoot : destinationRoot + File.separator;
+
         byte[] buffer = new byte[8192];
         TarArchiveInputStream tarIn = new TarArchiveInputStream(
                 new XZCompressorInputStream(tarFileInputStream)
@@ -254,16 +288,26 @@ public class MultiRTUtils {
             ProgressLayout.setProgress(ProgressLayout.UNPACK_RUNTIME, 100, R.string.generic_unpacking, tarEntryName);
 
             File destPath = new File(dest, tarEntry.getName());
+            if (!destPath.getCanonicalPath().startsWith(destinationPrefix)) {
+                Logging.e("MultiRT", "Skipping runtime entry outside of the destination: " + tarEntryName);
+                tarEntry = tarIn.getNextTarEntry();
+                continue;
+            }
             net.kdt.pojavlaunch.utils.FileUtils.ensureParentDirectory(destPath);
             if (tarEntry.isSymbolicLink()) {
-                try {
-                    // android.system.Os
-                    // Libcore one support all Android versions
-                    Os.symlink(tarEntry.getName(), tarEntry.getLinkName());
-                } catch (Throwable e) {
-                    Logging.e("MultiRT", Tools.printToString(e));
+                // Resolve the link target relative to the link's parent, validate it too, and use
+                // absolute paths so Os.symlink's target/link argument order is unambiguous.
+                File linkTarget = new File(destPath.getParentFile(), tarEntry.getLinkName());
+                String canonicalLinkTarget = linkTarget.getCanonicalPath();
+                if (!canonicalLinkTarget.startsWith(destinationPrefix)) {
+                    Logging.e("MultiRT", "Skipping runtime symlink outside of the destination: " + tarEntryName);
+                } else {
+                    try {
+                        Os.symlink(canonicalLinkTarget, destPath.getAbsolutePath());
+                    } catch (Throwable e) {
+                        Logging.e("MultiRT", Tools.printToString(e));
+                    }
                 }
-
             } else if (tarEntry.isDirectory()) {
                 net.kdt.pojavlaunch.utils.FileUtils.ensureDirectory(destPath);
             } else if (!destPath.exists() || destPath.length() != tarEntry.getSize()) {

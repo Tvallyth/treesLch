@@ -78,9 +78,12 @@ class CurseForgeModPackInstallHelper {
             curseManifest: CurseManifest
         ): ModDownloader {
             val modDownloader = ModDownloader(File(instanceDestination, "mods"), true)
-            val fileCount = curseManifest.files.size
+            // `files` is a plain field of a manifest read from an untrusted zip: GSON leaves it
+            // null when the key is absent, so it must be null-checked before use.
+            val files = curseManifest.files ?: return modDownloader
+            val fileCount = files.size
             for (i in 0 until fileCount) {
-                val curseFile = curseManifest.files[i]
+                val curseFile = files[i] ?: continue
                 modDownloader.submitDownload {
                     val url = CurseForgeCommonUtils.getDownloadUrl(api, curseFile.projectID, curseFile.fileID)
                     if (url == null && curseFile.required) throw IOException(
@@ -101,9 +104,17 @@ class CurseForgeModPackInstallHelper {
                     break
                 }
             }
-            if (primaryModLoader == null) primaryModLoader = minecraft.modLoaders[0]
-            val modLoaderId = primaryModLoader!!.id
+            // verifyManifest() only guarantees a non-empty array; it cannot guarantee that any
+            // entry is marked primary, so the fallback must not index into an empty array.
+            if (primaryModLoader == null) primaryModLoader = minecraft.modLoaders.firstOrNull()
+            val modLoaderId = primaryModLoader?.id ?: return null
             val dashIndex = modLoaderId.indexOf('-')
+            // A malformed manifest can carry an id without a "-" separator (e.g. just "fabric").
+            // substring(0, -1) would crash the install, so treat it as an unknown loader instead.
+            if (dashIndex <= 0 || dashIndex == modLoaderId.length - 1) {
+                Logging.i("CurseForgeModPackInstallHelper", "Unrecognised mod loader id: $modLoaderId")
+                return null
+            }
             val modLoaderName = modLoaderId.substring(0, dashIndex)
             val modLoaderVersion = modLoaderId.substring(dashIndex + 1)
             Logging.i("CurseForgeModPackInstallHelper",
