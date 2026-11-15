@@ -126,10 +126,12 @@ class GameMenuViewWrapper(
         val fpsText: TextView = view.findViewById(R.id.fps_text)
 
         fun refresh() {
+            // Read memory once per tick (a single ActivityManager call) instead of twice, and
+            // only build/update the text when that info is actually enabled.
             if (showMemory) {
-                val memoryString = "${this@GameMenuViewWrapper.memoryText} ${getUsedDeviceMemory()}/${getTotalDeviceMemory()}".let { string ->
-                    if (string.length > 40) return@let string.take(40)
-                    string
+                val info = MemoryUtils.memoryInfo(activity)
+                val memoryString = "${this@GameMenuViewWrapper.memoryText} ${formatFileSize(info.used)}/${formatFileSize(info.total)}".let { string ->
+                    if (string.length > 40) string.take(40) else string
                 }
                 TaskExecutors.runInUIThread { memoryText.text = memoryString }
             }
@@ -148,7 +150,9 @@ class GameMenuViewWrapper(
 
         if (!showMemory && !showFPS) return
 
-        val period = AllSettings.gameMenuInfoRefreshRate.getValue().toLong().coerceAtLeast(100L)
+        // 250ms minimum: the overlay is informational, refreshing it every 100ms cost two Binder
+        // calls plus two UI posts per tick on the same thread the game renders on.
+        val period = AllSettings.gameMenuInfoRefreshRate.getValue().toLong().coerceAtLeast(250L)
         // The timer thread is a daemon on purpose: a plain Timer keeps the process alive, and
         // cancelling it without purge() leaves the thread waiting until the process dies. The
         // menu is opened and closed often, so that used to accumulate threads over a session.
@@ -162,10 +166,6 @@ class GameMenuViewWrapper(
             }, 0, period)
         }
     }
-
-    private fun getUsedDeviceMemory(): String = formatFileSize(MemoryUtils.getUsedDeviceMemory(activity))
-
-    private fun getTotalDeviceMemory(): String = formatFileSize(MemoryUtils.getTotalDeviceMemory(activity))
 
     private fun cancelInfoTimer() {
         // purge() is what actually drops the queued task; without it the timer thread stays

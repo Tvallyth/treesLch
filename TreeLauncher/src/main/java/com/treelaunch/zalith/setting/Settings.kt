@@ -107,7 +107,9 @@ class Settings {
                         val settingsList = newSettings.values.toList()
                         val json = GSON.toJson(settingsList)
                         FileUtils.write(settingsFile, json, Charsets.UTF_8)
-                        refreshSettings()
+                        // The file was just written from `newSettings`, so publish that state
+                        // directly instead of reading the whole file back from disk.
+                        settingsMap = newSettings
                         EventBus.getDefault().post(SettingsChangeEvent())
                     }.onFailure { e ->
                         Logging.e("SettingBuilder", "Save failed!", e)

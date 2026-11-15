@@ -25,7 +25,9 @@ open class AnimButton @JvmOverloads constructor(
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         super.onLayout(changed, left, top, right, bottom)
-        post {
+        // Only recompute the pivot when the size actually changes. Posting on every layout
+        // pass queued work on the UI thread and made buttons feel laggy on slow devices.
+        if (changed) {
             pivotX = width / 2f
             pivotY = height / 2f
         }

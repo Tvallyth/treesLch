@@ -28,6 +28,7 @@ import com.treelaunch.zalith.ui.fragment.AboutFragment;
 import com.treelaunch.zalith.ui.fragment.ControlButtonFragment;
 import com.treelaunch.zalith.ui.fragment.FilesFragment;
 import com.treelaunch.zalith.ui.fragment.FragmentWithAnim;
+import com.treelaunch.zalith.ui.fragment.SkinChangerFragment;
 import com.treelaunch.zalith.ui.fragment.VersionManagerFragment;
 import com.treelaunch.zalith.ui.fragment.VersionsListFragment;
 import com.treelaunch.zalith.ui.subassembly.account.AccountViewWrapper;
@@ -63,6 +64,7 @@ public class MainMenuFragment extends FragmentWithAnim {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         binding.aboutText.setText(InfoCenter.replaceName(requireActivity(), R.string.about_tab));
+        binding.skinChangerButton.setOnClickListener(v -> ZHTools.swapFragmentWithAnim(this, SkinChangerFragment.class, SkinChangerFragment.TAG, null));
         binding.aboutButton.setOnClickListener(v -> ZHTools.swapFragmentWithAnim(this, AboutFragment.class, AboutFragment.TAG, null));
         binding.customControlButton.setOnClickListener(v -> ZHTools.swapFragmentWithAnim(this, ControlButtonFragment.class, ControlButtonFragment.TAG, null));
         binding.openMainDirButton.setOnClickListener(v -> {

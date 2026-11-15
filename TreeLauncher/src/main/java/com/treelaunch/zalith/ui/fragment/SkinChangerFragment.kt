@@ -1,0 +1,324 @@
+package com.treelaunch.zalith.ui.fragment
+
+import android.net.Uri
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Toast
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.ListAdapter
+import androidx.recyclerview.widget.RecyclerView
+import com.movtery.anim.AnimPlayer
+import com.movtery.anim.animations.Animations
+import com.treelaunch.zalith.R
+import com.treelaunch.zalith.databinding.FragmentSkinChangerBinding
+import com.treelaunch.zalith.databinding.ItemSkinSimpleBinding
+import com.treelaunch.zalith.event.single.AccountUpdateEvent
+import com.treelaunch.zalith.feature.accounts.AccountsManager
+import com.treelaunch.zalith.feature.skin.SkinDecoder
+import com.treelaunch.zalith.feature.skin.SkinLibrary
+import com.treelaunch.zalith.feature.skin.SkinTexture
+import com.treelaunch.zalith.task.Task
+import com.treelaunch.zalith.task.TaskExecutors
+import com.treelaunch.zalith.ui.dialog.EditTextDialog
+import com.treelaunch.zalith.utils.ZHTools
+import com.treelaunch.zalith.utils.file.FileTools
+import net.kdt.pojavlaunch.Tools
+import net.kdt.pojavlaunch.value.MinecraftAccount
+import org.greenrobot.eventbus.EventBus
+import java.io.File
+
+/**
+ * Lightweight skin changer.
+ *
+ * This replaces the old Skin Manager, which decoded and drew a live texture preview. Here a row
+ * is only text: the name, the model and whether it is applied. Import/apply/reset still run off
+ * the UI thread so the list never freezes, but nothing in this screen renders a texture or runs a
+ * blur effect.
+ */
+class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
+
+    companion object {
+        const val TAG = "SkinChangerFragment"
+        private const val MIME_PNG = "image/png"
+    }
+
+    private var _binding: FragmentSkinChangerBinding? = null
+    private val binding get() = _binding!!
+
+    private var selectedId: String? = null
+    private var picker: ActivityResultLauncher<Array<String>>? = null
+    private var viewAlive = false
+
+    private val adapter = SkinAdapter(
+        onClick = { select(it) },
+        onLongClick = { showActions(it) }
+    )
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            uri?.let { importSkin(it) }
+        }
+    }
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        _binding = FragmentSkinChangerBinding.inflate(inflater, container, false)
+        return binding.root
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        viewAlive = true
+        binding.skinList.layoutManager = LinearLayoutManager(requireContext())
+        binding.skinList.adapter = adapter
+
+        binding.skinBackButton.setOnClickListener { parentFragmentManager.popBackStack() }
+        binding.skinImportButton.setOnClickListener { picker?.launch(arrayOf(MIME_PNG)) }
+        binding.skinApplyButton.setOnClickListener { applySelected() }
+        binding.skinResetButton.setOnClickListener { resetSkin() }
+
+        refresh()
+        selectAppliedSkin()
+    }
+
+    override fun onDestroyView() {
+        viewAlive = false
+        binding.skinList.adapter = null
+        _binding = null
+        super.onDestroyView()
+    }
+
+    // --- Data ------------------------------------------------------------------------
+
+    private fun currentAccount(): MinecraftAccount? = AccountsManager.currentAccount
+
+    private fun refresh() {
+        val entries = SkinLibrary.list()
+        adapter.submitList(entries)
+        binding.skinEmptyView.visibility = if (entries.isEmpty()) View.VISIBLE else View.GONE
+        binding.skinList.visibility = if (entries.isEmpty()) View.GONE else View.VISIBLE
+        updateStatus()
+    }
+
+    private fun updateStatus() {
+        if (!viewAlive) return
+        val account = currentAccount()
+        binding.skinStatus.text = if (account == null) {
+            getString(R.string.skin_changer_no_account)
+        } else {
+            getString(R.string.skin_changer_current_account, account.username)
+        }
+        binding.skinApplyButton.isEnabled = account != null && selectedId != null
+        binding.skinResetButton.isEnabled = account != null
+    }
+
+    private fun selectAppliedSkin() {
+        val account = currentAccount() ?: return
+        SkinLibrary.skinOf(account)?.let { select(it) }
+    }
+
+    private fun select(entry: SkinLibrary.Entry) {
+        selectedId = entry.id
+        adapter.notifyDataSetChanged()
+        updateStatus()
+    }
+
+    private fun selectedEntry(): SkinLibrary.Entry? =
+        SkinLibrary.list().firstOrNull { it.id == selectedId }
+
+    // --- Actions ----------------------------------------------------------------------
+
+    private fun importSkin(uri: Uri) {
+        val context = requireContext()
+        val dialog = ZHTools.showTaskRunningDialog(context)
+        Task.runTask {
+            val temp = File(context.cacheDir, "skin_import_${System.currentTimeMillis()}.png")
+            FileTools.copyFileInBackground(context, uri, temp)
+            val bitmap = SkinDecoder.decode(temp)
+            if (bitmap == null || !SkinTexture.isSupportedSkin(bitmap)) {
+                temp.delete()
+                return@runTask null
+            }
+            val name = runCatching { Tools.getFileName(context, uri) }
+                .getOrNull()
+                ?.substringBeforeLast('.')
+                ?.takeIf { it.isNotBlank() }
+                ?: temp.nameWithoutExtension
+            val entry = SkinLibrary.importSkin(temp, name)
+            temp.delete()
+            entry
+        }.ended(TaskExecutors.getAndroidUI()) { entry ->
+            if (entry == null) {
+                toast(R.string.skin_changer_import_failed)
+            } else {
+                select(entry)
+                refresh()
+                toast(R.string.skin_changer_imported)
+            }
+        }.onThrowable { e ->
+            Tools.showErrorRemote(e)
+        }.finallyTask(TaskExecutors.getAndroidUI()) {
+            runCatching { dialog.dismiss() }
+        }.execute()
+    }
+
+    private fun applySelected() {
+        val entry = selectedEntry()
+        val account = currentAccount()
+        if (entry == null) {
+            toast(R.string.skin_changer_no_selection)
+            return
+        }
+        if (account == null) {
+            toast(R.string.skin_changer_no_account)
+            return
+        }
+        val dialog = ZHTools.showTaskRunningDialog(requireContext())
+        Task.runTask {
+            val applied = SkinLibrary.applyToAccount(entry, account)
+            if (applied) {
+                account.customSkin = true
+                runCatching { account.save() }
+            }
+            applied
+        }.ended(TaskExecutors.getAndroidUI()) { applied ->
+            if (applied == true) {
+                AccountsManager.reload()
+                EventBus.getDefault().post(AccountUpdateEvent())
+                refresh()
+                toast(R.string.skin_changer_applied)
+            } else {
+                toast(R.string.skin_changer_apply_failed)
+            }
+        }.onThrowable { e ->
+            Tools.showErrorRemote(e)
+        }.finallyTask(TaskExecutors.getAndroidUI()) {
+            runCatching { dialog.dismiss() }
+        }.execute()
+    }
+
+    private fun resetSkin() {
+        val account = currentAccount()
+        if (account == null) {
+            toast(R.string.skin_changer_no_account)
+            return
+        }
+        AlertDialog.Builder(requireContext())
+            .setMessage(R.string.skin_changer_reset_message)
+            .setPositiveButton(R.string.generic_confirm) { _, _ ->
+                Task.runTask {
+                    val applied = SkinLibrary.skinOf(account)
+                    if (applied != null) SkinLibrary.detachFromAccount(account.uniqueUUID, applied)
+                    account.customSkin = false
+                    runCatching { account.save() }
+                    true
+                }.ended(TaskExecutors.getAndroidUI()) {
+                    AccountsManager.reload()
+                    EventBus.getDefault().post(AccountUpdateEvent())
+                    selectedId = null
+                    refresh()
+                    toast(R.string.skin_changer_reset_done)
+                }.onThrowable { e ->
+                    Tools.showErrorRemote(e)
+                }.execute()
+            }
+            .setNegativeButton(R.string.generic_close, null)
+            .show()
+    }
+
+    private fun showActions(entry: SkinLibrary.Entry) {
+        val options = arrayOf(
+            getString(R.string.skin_changer_rename),
+            getString(R.string.skin_changer_delete)
+        )
+        AlertDialog.Builder(requireContext())
+            .setTitle(entry.name)
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> showRename(entry)
+                    1 -> {
+                        SkinLibrary.delete(entry)
+                        if (selectedId == entry.id) selectedId = null
+                        refresh()
+                    }
+                }
+            }
+            .show()
+    }
+
+    private fun showRename(entry: SkinLibrary.Entry) {
+        EditTextDialog.Builder(requireContext())
+            .setTitle(R.string.skin_changer_rename)
+            .setEditText(entry.name.orEmpty())
+            .setAsRequired()
+            .setConfirmListener { edit, _ ->
+                SkinLibrary.rename(entry, edit.text.toString())
+                refresh()
+                true
+            }
+            .showDialog()
+    }
+
+    private fun toast(resId: Int) {
+        if (!viewAlive) return
+        Toast.makeText(requireContext(), resId, Toast.LENGTH_SHORT).show()
+    }
+
+    override fun slideIn(animPlayer: AnimPlayer) {
+        animPlayer.apply(AnimPlayer.Entry(binding.skinList, Animations.BounceInDown))
+    }
+
+    override fun slideOut(animPlayer: AnimPlayer) {
+        animPlayer.apply(AnimPlayer.Entry(binding.skinList, Animations.FadeOutUp))
+    }
+
+    // --- List -------------------------------------------------------------------------
+
+    private class SkinAdapter(
+        private val onClick: (SkinLibrary.Entry) -> Unit,
+        private val onLongClick: (SkinLibrary.Entry) -> Unit
+    ) : ListAdapter<SkinLibrary.Entry, SkinAdapter.Row>(Diff) {
+
+        object Diff : DiffUtil.ItemCallback<SkinLibrary.Entry>() {
+            override fun areItemsTheSame(a: SkinLibrary.Entry, b: SkinLibrary.Entry) = a.id == b.id
+            override fun areContentsTheSame(a: SkinLibrary.Entry, b: SkinLibrary.Entry) =
+                a.name == b.name && a.model == b.model && a.appliedTo() == b.appliedTo()
+        }
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Row {
+            val binding = ItemSkinSimpleBinding.inflate(
+                LayoutInflater.from(parent.context), parent, false
+            )
+            return Row(binding)
+        }
+
+        override fun onBindViewHolder(holder: Row, position: Int) = holder.bind(getItem(position))
+
+        inner class Row(private val binding: ItemSkinSimpleBinding) : RecyclerView.ViewHolder(binding.root) {
+            fun bind(entry: SkinLibrary.Entry) {
+                val model = if (SkinLibrary.modelOf(entry) == SkinTexture.MODEL_SLIM) {
+                    binding.root.context.getString(R.string.skin_changer_model_slim)
+                } else {
+                    binding.root.context.getString(R.string.skin_changer_model_classic)
+                }
+                val applied = entry.appliedTo().isNotEmpty()
+                val mark = if (applied) " • " + binding.root.context.getString(R.string.skin_changer_selected) else " • $model"
+                binding.skinItemName.text = "${entry.name.orEmpty()}$mark"
+                binding.root.setOnClickListener { onClick(entry) }
+                binding.root.setOnLongClickListener {
+                    onLongClick(entry)
+                    true
+                }
+            }
+        }
+    }
+}

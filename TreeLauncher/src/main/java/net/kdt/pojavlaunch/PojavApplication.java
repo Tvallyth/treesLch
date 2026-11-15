@@ -59,6 +59,8 @@ public class PojavApplication extends Application {
 				crashStream.append(" - Device: ").append(Build.PRODUCT).append(" ").append(Build.MODEL).append("\n");
 				crashStream.append(" - Android version: ").append(Build.VERSION.RELEASE).append("\n");
 				crashStream.append(" - Launcher version: ").append(getVersionName()).append(" (").append(String.valueOf(getVersionCode())).append(")").append("\n");
+				crashStream.append(" - Thread: ").append(thread == null ? "unknown" : thread.getName()).append("\n");
+				crashStream.append(" - Exception: ").append(th == null ? "unknown" : th.getClass().getName()).append("\n");
 				crashStream.append(" - Crash stack trace:\n");
 				crashStream.append(Log.getStackTraceString(th));
 				crashStream.close();
@@ -91,17 +93,15 @@ public class PojavApplication extends Application {
 			startActivity(ferrorIntent);
 		}
 
-		//设置主题
+		// Apply the launcher theme. "system" follows the Android theme explicitly so that a
+		// user returning from a forced light/dark choice gets the system behaviour back.
 		String launcherTheme = AllSettings.getLauncherTheme().getValue();
-		if (!Objects.equals(launcherTheme, "system")) {
-			switch (launcherTheme) {
-				case "light" :
-					AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO);
-					break;
-				case "dark" :
-					AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
-					break;
-			}
+		if (Objects.equals(launcherTheme, "light")) {
+			AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO);
+		} else if (Objects.equals(launcherTheme, "dark")) {
+			AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
+		} else {
+			AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
 		}
 	}
 

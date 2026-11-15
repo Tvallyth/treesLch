@@ -223,6 +223,9 @@ class AccountFragment : FragmentWithAnim(R.layout.fragment_account), View.OnClic
 
             addServer.setOnClickListener(this@AccountFragment)
             returnButton.setOnClickListener(this@AccountFragment)
+            skinChangerButton.setOnClickListener {
+                ZHTools.swapFragmentWithAnim(this@AccountFragment, SkinChangerFragment::class.java, SkinChangerFragment.TAG, null)
+            }
         }
 
         reloadAccounts()

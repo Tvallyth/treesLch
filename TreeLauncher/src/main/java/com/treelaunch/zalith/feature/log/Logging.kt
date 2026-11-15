@@ -8,9 +8,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import net.kdt.pojavlaunch.Tools
 import java.io.BufferedWriter
 import java.io.File
@@ -20,19 +21,43 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * 启动器日志记录，将软件日志及时写入本地文件存储
+ * Launcher logging.
+ *
+ * Every call used to launch a new coroutine, build a new SimpleDateFormat and open/close a
+ * FileWriter. During game launch that is hundreds of tiny allocations and disk opens on the main
+ * thread, which shows up as the "delay" when installing mods/versions or pressing a button.
+ *
+ * Now log calls only hand a formatted line to a bounded channel; a single background consumer
+ * owns one open writer and flushes in batches. Errors/warnings are flushed immediately so a crash
+ * still leaves a useful trace.
  */
 object Logging {
     @OptIn(ExperimentalCoroutinesApi::class)
     private val coroutineScope = CoroutineScope(Dispatchers.IO.limitedParallelism(1) + SupervisorJob())
-    private val loggerMutex = Mutex()
+
+    /** The date format is only touched by the single consumer coroutine, so one instance is safe. */
+    private val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+
+    /** Bounded so a log flood can never grow without limit; a dropped line only costs detail. */
+    private val logChannel = Channel<LogLine>(capacity = 2048)
+
+    private const val FLUSH_EVERY = 16
+    private const val FLUSH_IDLE_MS = 1500L
+    private const val MAX_LOG_SIZE = 15 * 1024 * 1024 // 15MB
 
     @Volatile
     private var isLauncherInfoWritten = false
-    private var FILE_LAUNCHER_LOG: File? = null
+    private var logFile: File? = null
+    private var writer: BufferedWriter? = null
+    private var unflushed = 0
+
+    private data class LogLine(val tag: Tag, val mark: String, val message: String) {
+        val urgent: Boolean get() = tag == Tag.WARN || tag == Tag.ERROR
+    }
 
     init {
-        FILE_LAUNCHER_LOG = getLogFile()
+        logFile = getLogFile()
+        coroutineScope.launch { consumeLogs() }
     }
 
     private fun getLogFile(): File {
@@ -50,47 +75,58 @@ object Logging {
             return File(launcherLogDir, "${logPrefix}1$logSuffix")
         }
 
-        val latestFile = logFiles.maxByOrNull { it.lastModified() } ?: return File(launcherLogDir, "${logPrefix}1$logSuffix")
-        val latestIndex: Int = latestFile.name.removePrefix(logPrefix).removeSuffix(logSuffix).toIntOrNull() ?: 0
+        val latestFile = logFiles.maxByOrNull { it.lastModified() }
+            ?: return File(launcherLogDir, "${logPrefix}1$logSuffix")
+        val latestIndex = latestFile.name.removePrefix(logPrefix).removeSuffix(logSuffix).toIntOrNull() ?: 0
         val nextIndex = (latestIndex % maxLogIndex) + 1
 
-        val nextLogFileName = "$logPrefix$nextIndex$logSuffix"
-        val file = File(launcherLogDir, nextLogFileName)
+        val file = File(launcherLogDir, "$logPrefix$nextIndex$logSuffix")
         if (file.exists()) file.delete()
         return file
     }
 
-    private fun writeToFile(log: String, tag: Tag, mark: String) {
-        coroutineScope.launch {
-            val date = Date(System.currentTimeMillis())
-            val timeString = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(date)
-            val logString = "[$timeString] (${tag.name}) <$mark> $log"
-
-            appendToFile(logString)
+    private suspend fun consumeLogs() {
+        while (true) {
+            // Wait with a timeout so an idle launcher still flushes what it has buffered.
+            val line = withTimeoutOrNull(FLUSH_IDLE_MS) { logChannel.receive() }
+            if (line == null) {
+                runCatching { flushWriter() }
+                continue
+            }
+            runCatching { writeLine(line) }
+                .onFailure { e -> Log.e("Logging", "Failed to write log: ${Tools.printToString(e)}") }
         }
     }
 
-    private suspend fun appendToFile(string: String) {
-        loggerMutex.withLock {
-            runCatching {
-                FILE_LAUNCHER_LOG?.let { file ->
-                    if (file.exists() && file.length() >= 15 * 1024 * 1024) { // 15MB
-                        FILE_LAUNCHER_LOG = getLogFile()
-                        isLauncherInfoWritten = false
-                    }
-                }
+    private fun writeLine(line: LogLine) {
+        val current = logFile ?: getLogFile().also { logFile = it }
 
-                BufferedWriter(FileWriter(FILE_LAUNCHER_LOG, true)).use { writer ->
-                    if (!isLauncherInfoWritten) {
-                        isLauncherInfoWritten = true
-                        writer.append(getLauncherInfo()).append("\r\n\r\n")
-                    }
-                    writer.append(string).append("\r\n")
-                }
-            }.getOrElse { e ->
-                Log.e("Logging", "Failed to write log: ${Tools.printToString(e)}")
-            }
+        // Rotate before writing. Closing the old writer first keeps the file consistent.
+        if (current.exists() && current.length() >= MAX_LOG_SIZE) {
+            flushWriter()
+            writer?.close()
+            writer = null
+            logFile = getLogFile()
+            isLauncherInfoWritten = false
         }
+
+        val out = writer ?: BufferedWriter(FileWriter(logFile, true)).also { writer = it }
+        if (!isLauncherInfoWritten) {
+            isLauncherInfoWritten = true
+            out.append(getLauncherInfo()).append("\r\n\r\n")
+        }
+
+        // Formatting happens here on the single consumer thread, so one SimpleDateFormat is safe.
+        val timeString = timeFormat.format(Date(System.currentTimeMillis()))
+        out.append("[$timeString] (${line.tag.name}) <${line.mark}> ${line.message}").append("\r\n")
+
+        // Urgent lines (warnings/errors) must survive a crash, so they go straight to disk.
+        if (line.urgent || ++unflushed >= FLUSH_EVERY) flushWriter()
+    }
+
+    private fun flushWriter() {
+        writer?.flush()
+        unflushed = 0
     }
 
     private fun getLauncherInfo(): String = """
@@ -99,6 +135,11 @@ object Logging {
         - Version Code : ${BuildConfig.VERSION_CODE}
         - Build Type : ${BuildConfig.BUILD_TYPE}
         """.trimIndent()
+
+    private fun writeToFile(log: String, tag: Tag, mark: String) {
+        // Non-blocking: a full queue drops a log line instead of stalling the caller.
+        logChannel.trySend(LogLine(tag, mark, log))
+    }
 
     @JvmStatic
     fun v(mark: String, verbose: String) {

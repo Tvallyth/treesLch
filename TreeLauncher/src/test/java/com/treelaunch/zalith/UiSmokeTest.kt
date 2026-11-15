@@ -64,12 +64,30 @@ class UiSmokeTest {
         val root = inflate(R.layout.fragment_launcher)
         requireIds(
             root,
+            R.id.skin_changer_button,
             R.id.about_button,
             R.id.custom_control_button, R.id.install_jar_button,
             R.id.open_main_dir_button, R.id.share_logs_button,
             R.id.version, R.id.version_name, R.id.manager_profile_button,
             R.id.play_button, R.id.view_account
         )
+    }
+
+    @Test
+    fun skinChangerInflates() {
+        val root = inflate(R.layout.fragment_skin_changer)
+        requireIds(
+            root,
+            R.id.skin_back_button, R.id.skin_title, R.id.skin_status,
+            R.id.skin_list, R.id.skin_empty_view,
+            R.id.skin_import_button, R.id.skin_apply_button, R.id.skin_reset_button
+        )
+    }
+
+    @Test
+    fun skinRowInflates() {
+        val root = inflate(R.layout.item_skin_simple)
+        requireIds(root, R.id.skin_item_name)
     }
 
     @Test

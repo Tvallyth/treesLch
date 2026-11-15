@@ -110,7 +110,9 @@ public class ControlLayout extends FrameLayout {
 			mLayout = null;
 		}
 
-		System.gc();
+		// Do not force System.gc() here. It used to stall the game thread every time the control
+		// layout was reloaded; the old buttons are already unreachable, so the runtime reclaims
+		// them on its own without a visible freeze.
 		mapTable.clear();
 
 		// Cleanup buttons only when input layout is null
@@ -238,10 +240,8 @@ public class ControlLayout extends FrameLayout {
 		for(ControlInterface button : getButtonChildren()){
 			removeView(button.getControlView());
 		}
-
-		System.gc();
-		//i wanna be sure that all the removed Views will be removed after a reload
-		//because if frames will slowly go down after many control changes it will be warm and bad
+		// The removed views are detached and unreachable, so the runtime reclaims them normally.
+		// A forced GC here used to freeze the game thread on every control reload.
 	}
 
 	public void saveLayout(String path) throws Exception {

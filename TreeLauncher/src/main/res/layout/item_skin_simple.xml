@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  A skin row without any texture preview. Rendering a skin preview inside a scrolling list is
+  expensive on low-end devices, so a row is just text: the name, its model and whether it is
+  currently applied. That keeps the list cheap to scroll and easy to read.
+-->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/skin_item_name"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/background_item_2"
+    android:ellipsize="end"
+    android:maxLines="2"
+    android:paddingHorizontal="@dimen/padding_large"
+    android:paddingVertical="@dimen/padding_heavy"
+    android:textColor="@color/primary_text"
+    android:textSize="14sp" />

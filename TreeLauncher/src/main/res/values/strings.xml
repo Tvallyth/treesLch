@@ -625,6 +625,27 @@
     <string name="crash_advice_launcher">The launcher stopped with an unexpected error. Details are shown below.</string>
     <string name="crash_advice_frozen">The launcher froze for a moment. The stack trace of the blocked thread is shown below, share the log if it happens again.</string>
 
+    <!-- Skin Changer (lightweight, no preview) -->
+    <string name="skin_changer_title">Skins</string>
+    <string name="skin_changer_empty">No skins yet. Tap Import to add one.</string>
+    <string name="skin_changer_import">Import</string>
+    <string name="skin_changer_apply">Apply</string>
+    <string name="skin_changer_reset">Restore</string>
+    <string name="skin_changer_no_account">Add an account first, then apply the skin to it.</string>
+    <string name="skin_changer_no_selection">Select a skin first</string>
+    <string name="skin_changer_invalid">This file is not a Minecraft skin. A skin is a 64x64 image (larger sizes are supported too).</string>
+    <string name="skin_changer_imported">The skin has been imported.</string>
+    <string name="skin_changer_import_failed">The skin could not be imported.</string>
+    <string name="skin_changer_applied">The skin has been applied.</string>
+    <string name="skin_changer_apply_failed">The skin could not be applied.</string>
+    <string name="skin_changer_reset_done">The original skin has been restored.</string>
+    <string name="skin_changer_reset_message">Restore the original skin of this account? The skin you picked will be removed from the account.</string>
+    <string name="skin_changer_selected">Selected: %1$s</string>
+    <string name="skin_changer_model_classic">Classic</string>
+    <string name="skin_changer_model_slim">Slim</string>
+    <string name="skin_changer_rename">Rename</string>
+    <string name="skin_changer_delete">Delete</string>
+    <string name="skin_changer_current_account">Account: %1$s</string>
     <!-- Check Update -->
     <string name="update">Check for Updates</string>
     <string name="update_dialog_title">New Version Detected</string>
