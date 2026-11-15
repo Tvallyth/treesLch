@@ -83,7 +83,6 @@ public class MinecraftAccount {
             Logging.i("SkinLoader", "Custom skin in use, skipping the skin download");
             return;
         }
-        if (skinFile.exists()) FileUtils.deleteQuietly(skinFile); //清除一次皮肤文件
         try {
             new SkinFileDownloader().yggdrasil(url, skinFile, profileId);
             Logging.i("SkinLoader", "Update skin success");

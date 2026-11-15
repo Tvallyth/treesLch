@@ -7,6 +7,7 @@ import com.treelaunch.zalith.utils.stringutils.StringUtils
 import net.kdt.pojavlaunch.Tools
 import net.kdt.pojavlaunch.utils.DownloadUtils
 import okhttp3.Request
+import org.apache.commons.io.FileUtils
 import java.io.File
 import java.io.FileOutputStream
 
@@ -14,21 +15,54 @@ class SkinFileDownloader {
     private val mClient = UrlManager.createOkHttpClient()
 
     /**
-     * 尝试下载yggdrasil皮肤
+     * Downloads the skin of an account from a Yggdrasil session server.
+     *
+     * A profile without a skin (a freshly created account, or one that only has a cape) has no
+     * `textures.SKIN` entry. In that case this method returns without touching the cached skin
+     * file, so a previously working skin is never wiped just because the server reported "no skin".
      */
     @Throws(Exception::class)
     fun yggdrasil(url: String, skinFile: File, uuid: String) {
         val profileJson = DownloadUtils.downloadString("${url.removeSuffix("/")}/session/minecraft/profile/$uuid")
-        val profileObject = Tools.GLOBAL_GSON.fromJson(profileJson, JsonObject::class.java)
-        val properties = profileObject.get("properties").asJsonArray
-        val rawValue = properties.get(0).asJsonObject.get("value").asString
-
-        val value = StringUtils.decodeBase64(rawValue)
-
-        val valueObject = Tools.GLOBAL_GSON.fromJson(value, JsonObject::class.java)
-        val skinUrl = valueObject.get("textures").asJsonObject.get("SKIN").asJsonObject.get("url").asString
-
+        val skinUrl = extractSkinUrl(profileJson) ?: run {
+            Logging.i("SkinLoader", "The profile has no skin, keeping the existing one")
+            return
+        }
+        // Only remove the previously cached skin once we know there is something to download.
+        if (skinFile.exists()) FileUtils.deleteQuietly(skinFile)
         downloadSkin(skinUrl, skinFile)
+    }
+
+    /**
+     * Reads the skin URL out of a Yggdrasil profile JSON.
+     *
+     * Every step is null-safe: a missing `properties` array, an empty list, a cape-only profile
+     * or a malformed texture value all yield `null` instead of throwing.
+     *
+     * @return the skin URL, or null when the profile does not carry one
+     */
+    fun extractSkinUrl(profileJson: String?): String? {
+        if (profileJson.isNullOrBlank()) return null
+        val profile = runCatching {
+            Tools.GLOBAL_GSON.fromJson(profileJson, JsonObject::class.java)
+        }.getOrNull() ?: return null
+
+        val properties = profile.getAsJsonArray("properties") ?: return null
+        for (element in properties) {
+            if (!element.isJsonObject) continue
+            val obj = element.asJsonObject
+            val name = obj.get("name")?.takeIf { it.isJsonPrimitive }?.asString
+            if (name != "textures") continue
+
+            val value = obj.get("value")?.takeIf { it.isJsonPrimitive }?.asString ?: continue
+            val decoded = runCatching {
+                Tools.GLOBAL_GSON.fromJson(StringUtils.decodeBase64(value), JsonObject::class.java)
+            }.getOrNull() ?: continue
+
+            val skin = decoded.getAsJsonObject("textures")?.getAsJsonObject("SKIN") ?: continue
+            return skin.get("url")?.takeIf { it.isJsonPrimitive }?.asString
+        }
+        return null
     }
 
     private fun downloadSkin(url: String, skinFile: File) {
