@@ -7,7 +7,6 @@ import android.Manifest;
 import android.app.NotificationManager;
 import android.content.Context;
 import android.content.res.ColorStateList;
-import android.graphics.Bitmap;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.method.LinkMovementMethod;
@@ -23,7 +22,6 @@ import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
-import androidx.palette.graphics.Palette;
 
 import com.kdt.mcgui.ProgressLayout;
 import com.movtery.anim.AnimPlayer;
@@ -83,7 +81,6 @@ import com.treelaunch.zalith.utils.StoragePermissionsUtils;
 import com.treelaunch.zalith.utils.ZHTools;
 import com.treelaunch.zalith.utils.anim.ViewAnimUtils;
 import com.treelaunch.zalith.utils.file.FileTools;
-import com.treelaunch.zalith.utils.image.ImageUtils;
 import com.treelaunch.zalith.utils.stringutils.ShiftDirection;
 import com.treelaunch.zalith.utils.stringutils.StringUtils;
 
@@ -582,33 +579,10 @@ public class LauncherActivity extends BaseActivity {
     }
 
     private void refreshTopBarColor(boolean loadFromBackground) {
-        int backgroundMenuTop = ContextCompat.getColor(this, R.color.background_menu_top);
-
-        if (loadFromBackground) {
-            Bitmap bitmap = ImageUtils.getBitmapFromImageView(binding.backgroundView);
-            if (bitmap != null) {
-                Palette palette = Palette.from(bitmap).generate();
-
-                boolean isDarkMode = ZHTools.isDarkMode(this);
-                binding.topLayout.setBackgroundColor(
-                        isDarkMode ?
-                                palette.getDarkVibrantColor(backgroundMenuTop) :
-                                palette.getLightVibrantColor(backgroundMenuTop)
-                );
-
-                int mutedColor = isDarkMode ?
-                        palette.getLightMutedColor(0xFFFFFFFF) :
-                        palette.getDarkMutedColor(0xFFFFFFFF);
-
-                ColorStateList colorStateList = ColorStateList.valueOf(mutedColor);
-                binding.appTitleText.setTextColor(mutedColor);
-                binding.downloadButton.setImageTintList(colorStateList);
-                binding.settingButton.setImageTintList(colorStateList);
-
-                return;
-            }
-        }
-        binding.topLayout.setBackgroundColor(backgroundMenuTop);
+        // The old code painted the top bar with an opaque Palette colour, which read as a heavy
+        // solid strip above the glass home screen. Keep the translucent resource colour instead
+        // so the wallpaper stays visible and the bar does not look like grey plastic.
+        binding.topLayout.setBackgroundColor(ContextCompat.getColor(this, R.color.background_menu_top));
         binding.appTitleText.setTextColor(ContextCompat.getColor(this, R.color.menu_bar_text));
         ColorStateList colorStateList = ColorStateList.valueOf(0xFFFFFFFF);
         binding.downloadButton.setImageTintList(colorStateList);

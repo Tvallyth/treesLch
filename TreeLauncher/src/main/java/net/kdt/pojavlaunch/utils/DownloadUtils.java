@@ -9,17 +9,15 @@ import com.treelaunch.zalith.utils.path.UrlManager;
 
 import net.kdt.pojavlaunch.Tools;
 
-import org.apache.commons.io.IOUtils;
-
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InterruptedIOException;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
-import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.Callable;
@@ -31,30 +29,71 @@ public class DownloadUtils {
     }
 
     public static void download(URL url, OutputStream os) throws IOException {
-        InputStream is = null;
-        try {
-            HttpURLConnection conn = UrlManager.createHttpConnection(url);
-            conn.setDoInput(true);
-            conn.connect();
-            if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) {
-                throw new IOException("Server returned HTTP " + conn.getResponseCode()
-                        + ": " + conn.getResponseMessage());
-            }
-            is = conn.getInputStream();
-            IOUtils.copy(is, os);
-        } catch (SocketTimeoutException e) {
-            throw new IOException("Download timed out: " + url, e);
-        } catch (IOException e) {
-            throw new IOException("Unable to download from " + url, e);
-        } finally {
-            if (is != null) {
-                try {
-                    is.close();
-                } catch (Exception e) {
-                    Logging.e("DownloadUtils", Tools.printToString(e));
+        IOException lastFailure = null;
+        for (int attempt = 0; attempt < MAX_NETWORK_RETRIES; attempt++) {
+            InputStream is = null;
+            HttpURLConnection conn = null;
+            boolean retryable = true;
+            // Count the bytes written for this attempt. A retry must never append a second copy of
+            // a partially transferred body onto the caller's stream, so once anything has been
+            // written the attempt is not retried.
+            long writtenThisAttempt = 0;
+            try {
+                conn = UrlManager.createHttpConnection(url);
+                conn.setDoInput(true);
+                conn.connect();
+                int responseCode = conn.getResponseCode();
+                if (responseCode != HttpURLConnection.HTTP_OK) {
+                    // 4xx means the file is not there (or the request is bad); retrying the exact
+                    // same URL cannot help and only delays the fallback to the official source.
+                    retryable = responseCode >= 500;
+                    throw new IOException("Server returned HTTP " + responseCode
+                            + ": " + conn.getResponseMessage());
                 }
+                is = conn.getInputStream();
+                byte[] buffer = new byte[8192];
+                int read;
+                while ((read = is.read(buffer)) != -1) {
+                    os.write(buffer, 0, read);
+                    writtenThisAttempt += read;
+                }
+                os.flush();
+                return; // success
+            } catch (InterruptedIOException e) {
+                // Cancellation, not a network failure: retrying would ignore the cancel request.
+                throw e;
+            } catch (IOException e) {
+                lastFailure = e;
+                Logging.w("DownloadUtils", "Attempt " + (attempt + 1) + "/" + MAX_NETWORK_RETRIES
+                        + " failed for " + url + ": " + e.getMessage());
+                if (writtenThisAttempt > 0) {
+                    // Partial data already reached the caller; retrying would corrupt the output.
+                    throw new IOException("Download of " + url + " failed after "
+                            + writtenThisAttempt + " bytes: " + e.getMessage(), e);
+                }
+                if (retryable && attempt < MAX_NETWORK_RETRIES - 1) {
+                    try {
+                        Thread.sleep(300L * (attempt + 1));
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                } else {
+                    break;
+                }
+            } finally {
+                if (is != null) {
+                    try {
+                        is.close();
+                    } catch (Exception e) {
+                        Logging.e("DownloadUtils", Tools.printToString(e));
+                    }
+                }
+                if (conn != null) conn.disconnect();
             }
         }
+        throw new IOException("Unable to download from " + url + ": "
+                + (lastFailure == null ? "unknown error" : lastFailure.getMessage()), lastFailure);
     }
 
     public static String downloadString(String url) throws IOException {
@@ -71,29 +110,79 @@ public class DownloadUtils {
         }
     }
 
+    /** Number of times a single URL is retried when DNS resolution or the connection fails. */
+    private static final int MAX_NETWORK_RETRIES = 3;
+
     public static void downloadFileMonitored(String urlInput, File outputFile, @Nullable byte[] buffer,
                                              Tools.DownloaderFeedback monitor) throws IOException {
         FileUtils.ensureParentDirectory(outputFile);
 
-        HttpURLConnection conn = (HttpURLConnection) new URL(urlInput).openConnection();
-        conn.setReadTimeout(UrlManager.TIME_OUT.getFirst());
-        InputStream readStr = conn.getInputStream();
-        try (FileOutputStream fos = new FileOutputStream(outputFile)) {
-            int current;
-            int overall = 0;
-            int length = conn.getContentLength();
+        IOException lastFailure = null;
+        for (int attempt = 0; attempt < MAX_NETWORK_RETRIES; attempt++) {
+            HttpURLConnection conn = null;
+            InputStream readStr = null;
+            boolean retryable = true;
+            try {
+                // Use the configured connection (User-Agent, connect + read timeout) instead of a raw
+                // openConnection(). The old code had no connect timeout, so a DNS stall could hang a
+                // download thread indefinitely.
+                conn = UrlManager.createHttpConnection(new URL(urlInput));
+                conn.setDoInput(true);
+                conn.connect();
+                int responseCode = conn.getResponseCode();
+                if (responseCode != HttpURLConnection.HTTP_OK) {
+                    // 4xx means the file is not there (or the request is bad); retrying the exact
+                    // same URL cannot help and only delays the fallback to the official source.
+                    retryable = responseCode >= 500;
+                    throw new IOException("Server returned HTTP " + responseCode
+                            + ": " + conn.getResponseMessage());
+                }
+                readStr = conn.getInputStream();
 
-            if (buffer == null) buffer = new byte[65535];
+                try (FileOutputStream fos = new FileOutputStream(outputFile)) {
+                    int current;
+                    int overall = 0;
+                    int length = conn.getContentLength();
 
-            while ((current = readStr.read(buffer)) != -1) {
-                overall += current;
-                fos.write(buffer, 0, current);
-                monitor.updateProgress(overall, length);
+                    if (buffer == null) buffer = new byte[65535];
+
+                    while ((current = readStr.read(buffer)) != -1) {
+                        overall += current;
+                        fos.write(buffer, 0, current);
+                        monitor.updateProgress(overall, length);
+                    }
+                }
+                return; // success
+            } catch (InterruptedIOException e) {
+                // Cancellation, not a network failure: retrying would ignore the cancel request.
+                throw e;
+            } catch (IOException e) {
+                lastFailure = e;
+                Logging.w("DownloadUtils", "Attempt " + (attempt + 1) + "/" + MAX_NETWORK_RETRIES
+                        + " failed for " + urlInput + ": " + e.getMessage());
+                // A short backoff gives a flaky DNS/network a chance to recover before retrying.
+                if (retryable && attempt < MAX_NETWORK_RETRIES - 1) {
+                    try {
+                        Thread.sleep(300L * (attempt + 1));
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                } else {
+                    break;
+                }
+            } finally {
+                if (readStr != null) {
+                    try {
+                        readStr.close();
+                    } catch (Exception ignored) { }
+                }
+                if (conn != null) conn.disconnect();
             }
-            conn.disconnect();
-        } catch (SocketTimeoutException e) {
-            throw new IOException("Download timed out: " + urlInput, e);
         }
+        // All attempts were consumed; report the last error with the URL for a useful log.
+        throw new IOException("Unable to download from " + urlInput + ": "
+                + (lastFailure == null ? "unknown error" : lastFailure.getMessage()), lastFailure);
     }
 
     public static <T> T downloadStringCached(String url, String cacheName, boolean force, ParseCallback<T> parseCallback) throws IOException, ParseException{
@@ -172,14 +261,18 @@ public class DownloadUtils {
      * @throws IOException if an I/O error occurs.
      */
     public static long getContentLength(String url) throws IOException {
-        HttpURLConnection urlConnection = (HttpURLConnection) new URL(url).openConnection();
-        urlConnection.setRequestMethod("HEAD");
-        urlConnection.setDoInput(false);
-        urlConnection.setDoOutput(false);
-        urlConnection.connect();
-        int responseCode = urlConnection.getResponseCode();
-        if(responseCode >= 200 && responseCode <= 299) return urlConnection.getContentLength();
-        return -1;
+        HttpURLConnection urlConnection = UrlManager.createHttpConnection(new URL(url));
+        try {
+            urlConnection.setRequestMethod("HEAD");
+            urlConnection.setDoInput(false);
+            urlConnection.setDoOutput(false);
+            urlConnection.connect();
+            int responseCode = urlConnection.getResponseCode();
+            if(responseCode >= 200 && responseCode <= 299) return urlConnection.getContentLength();
+            return -1;
+        } finally {
+            urlConnection.disconnect();
+        }
     }
 
     public interface ParseCallback<T> {

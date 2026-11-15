@@ -9,7 +9,6 @@ import androidx.appcompat.widget.AppCompatButton
 import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
 import com.treelaunch.zalith.R
-import net.kdt.pojavlaunch.Tools
 
 open class AnimButton @JvmOverloads constructor(
     context: Context,
@@ -19,8 +18,14 @@ open class AnimButton @JvmOverloads constructor(
     init {
         isAllCaps = false
         setRipple()
+        // AppCompat tints every background of an AppCompatButton with the theme's
+        // `colorButtonNormal` (a flat grey). That tint is applied on top of our glass drawable and
+        // is what turned the buttons back into grey pills even after the drawable itself became
+        // transparent. Clearing the tint list keeps the glass exactly as authored.
+        backgroundTintList = null
         stateListAnimator = AnimatorInflater.loadStateListAnimator(context, R.xml.anim_scale)
-        translationZ = Tools.dpToPx(4f)
+        // No forced translationZ: it added a grey drop shadow that made the glass panes read as
+        // opaque bubbles. The scale animation already gives enough feedback.
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {

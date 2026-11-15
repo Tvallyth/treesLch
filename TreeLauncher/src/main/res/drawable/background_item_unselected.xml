@@ -1,10 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Liquid glass list row.
-
-  Same three layer recipe as background_card: a dark outer rim, the tinted gradient with a lit
-  inner rim, and a specular sheen across the top. Kept as a plain shape rather than a layer-list
-  before, which is why the rows read as flat paint instead of glass.
+  Liquid glass list row. Same three thin layers as background_card: outer rim, top sheen that
+  fades to fully transparent, inner rim. The centre is left unpainted so the row stays see-through
+  instead of becoming a filled grey pill.
 -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
 
@@ -27,9 +25,20 @@
             <corners android:radius="@dimen/_13sdp" />
             <gradient
                 android:angle="270"
-                android:endColor="@color/glass_surface_bottom"
+                android:endColor="@android:color/transparent"
                 android:startColor="@color/glass_surface_top"
                 android:type="linear" />
+        </shape>
+    </item>
+
+    <item
+        android:bottom="1dp"
+        android:left="1dp"
+        android:right="1dp"
+        android:top="1dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="@dimen/_13sdp" />
+            <solid android:color="@android:color/transparent" />
             <stroke
                 android:width="1dp"
                 android:color="@color/glass_rim_inner" />

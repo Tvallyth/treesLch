@@ -6,6 +6,9 @@
             android:shape="rectangle" >
             <corners android:radius="@dimen/_6sdp" />
             <solid android:color="@color/edit_box_fill_selected" />
+            <stroke
+                android:width="@dimen/_1sdp"
+                android:color="@color/glass_selected_stroke" />
         </shape>
     </item>
 </layer-list>

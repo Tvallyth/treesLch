@@ -4,33 +4,40 @@
 
     <color name="background_app">#F2F3F6</color>
     <color name="background_app_error">#EAD9D9</color>
-    <color name="background_overlay">#BFBFBF</color>
+    <!-- Icon scrim behind an edit button. Was an opaque grey disc. -->
+    <color name="background_overlay">#14000000</color>
     <color name="background_status_bar">#EDEDED</color>
     <color name="background_menu_top">#7A1F1F26</color>
     <color name="background_menu_top_error">#7A1F1F</color>
     <color name="background_menu_element">#4A4A4A</color>
-    <color name="background_ripple_effect">#A6A6A6</color>
+    <!-- On a light theme a white ripple is invisible and a solid grey one is the "grey bubble"
+         the user kept seeing. A dark translucent ripple reads as glass being pressed. -->
+    <color name="background_ripple_effect">#1F000000</color>
 
-    <color name="button_background">#E2E2E2</color>
-    <color name="button_background_selected">#C6C6C6</color>
+    <!-- Buttons are glass, not flat grey pills. Kept nearly transparent so the wallpaper shows through. -->
+    <color name="button_background">#0DFFFFFF</color>
+    <color name="button_background_selected">#2EFFFFFF</color>
     <color name="dialog_background">#FAFAFA</color>
 
     <color name="menu_bar">#EDEDED</color>
+    <!-- The top bar sits on a dark translucent strip in both themes, so its text stays light. -->
     <color name="menu_bar_text">#F5F5F5</color>
-    <color name="menu_overlay">#33FFFFFF</color>
+    <color name="menu_overlay">#0AFFFFFF</color>
     <color name="menu_progress">#5A5A5A</color>
 
-    <color name="background_item">#8CFFFFFF</color>
-    <color name="background_item_selected">#8CD8DDE6</color>
-    <color name="background_item_disabled">#59E5E5E5</color>
+    <!-- List rows: low-alpha glass tint, same language as the home cards. -->
+    <color name="background_item">#14FFFFFF</color>
+    <color name="background_item_selected">#33FFFFFF</color>
+    <color name="background_item_disabled">#0DFFFFFF</color>
     <color name="background_sponsor_intermediate">#CCCFCFCF</color>
     <color name="background_sponsor_advanced">#CCBDBDBD</color>
 
-    <color name="edit_box_fill">#E8E8E8</color>
-    <color name="edit_box_fill_selected">#DADADA</color>
+    <!-- Text fields: a light glass wash with a hairline rim instead of an opaque grey slab. -->
+    <color name="edit_box_fill">#40FFFFFF</color>
+    <color name="edit_box_fill_selected">#5CFFFFFF</color>
 
-    <color name="mod_category_fill">#80D1D1D1</color>
-    <color name="text_background_fill">#B3DEDEDE</color>
+    <color name="mod_category_fill">#2EFFFFFF</color>
+    <color name="text_background_fill">#33FFFFFF</color>
 
     <color name="settings_category">#5A5A5A</color>
 
@@ -41,29 +48,32 @@
     <color name="primary_text">#0E0E0E</color>
 
     <!-- Liquid glass surfaces.
-         Kept genuinely see-through: the tint barely lifts the wallpaper and the thin rims do
-         the work of defining each pane. High-alpha white here is what made the old glass look
-         like flat, bright plastic, so every surface alpha stays low. -->
-    <color name="glass_surface_top">#2EFFFFFF</color>
-    <color name="glass_surface_bottom">#14FFFFFF</color>
-    <color name="glass_surface_selected_top">#54FFFFFF</color>
-    <color name="glass_surface_selected_bottom">#2EFFFFFF</color>
-    <color name="glass_surface_disabled">#14FFFFFF</color>
+         A pane only reads as glass when it refracts something. The tint therefore stays barely
+         above transparent and the work is done by the two rims: a dark outer hairline that
+         separates the pane from the backdrop, and a bright inner hairline that catches the light
+         along the edge. Higher alpha here is exactly what turned the old panes into grey pills. -->
+    <color name="glass_surface_top">#1FFFFFFF</color>
+    <color name="glass_surface_bottom">#0AFFFFFF</color>
+    <color name="glass_surface_selected_top">#33FFFFFF</color>
+    <color name="glass_surface_selected_bottom">#1FFFFFFF</color>
+    <color name="glass_surface_disabled">#0AFFFFFF</color>
     <color name="glass_stroke">#14FFFFFF</color>
     <color name="glass_stroke_selected">#3DFFFFFF</color>
     <color name="glass_pill">#1FFFFFFF</color>
     <color name="glass_scrim">#12000000</color>
     <color name="glass_selected_stroke">#66FFFFFF</color>
-    <color name="glass_rim_outer">#1A000000</color>
-    <color name="glass_rim_inner">#59FFFFFF</color>
+    <color name="glass_rim_outer">#24000000</color>
+    <color name="glass_rim_inner">#4DFFFFFF</color>
     <color name="glass_sheen">#14FFFFFF</color>
     <color name="glass_shade">#08000000</color>
 
-    <!-- Ambient backdrop: a soft field so the translucent panes have something to sit on,
-         without the bright pools that washed out the previous theme. -->
-    <color name="backdrop_base">#E8EAF0</color>
-    <color name="backdrop_light">#5CFFFFFF</color>
-    <color name="backdrop_light_soft">#0A000000</color>
+    <!-- Ambient backdrop: the default surface when no wallpaper is set. It deliberately has a
+         wide tonal range (bright pool upper left, deep shade lower right) so the translucent
+         panes have real light and shadow to refract. A flat fill here is what made every pane
+         look like a solid grey bubble no matter how transparent its tint was. -->
+    <color name="backdrop_base">#E1E5EC</color>
+    <color name="backdrop_light">#B3FFFFFF</color>
+    <color name="backdrop_light_soft">#1AFFFFFF</color>
     <color name="backdrop_top_shade">#00000000</color>
-    <color name="backdrop_bottom_shade">#10000000</color>
+    <color name="backdrop_bottom_shade">#38000000</color>
 </resources>

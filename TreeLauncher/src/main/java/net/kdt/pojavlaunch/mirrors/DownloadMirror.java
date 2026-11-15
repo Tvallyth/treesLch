@@ -9,9 +9,10 @@ import net.kdt.pojavlaunch.Tools;
 import net.kdt.pojavlaunch.utils.DownloadUtils;
 
 import java.io.File;
-import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.net.ConnectException;
 import java.net.MalformedURLException;
+import java.net.UnknownHostException;
 import java.util.Objects;
 
 public class DownloadMirror {
@@ -27,6 +28,49 @@ public class DownloadMirror {
     };
 
     /**
+     * True when the failure is "this host cannot be reached at all", as opposed to the file simply
+     * being absent. `UnknownHostException` is the DNS case, which is exactly what users behind a
+     * network that blocks or cannot resolve `resources.download.minecraft.net` see.
+     */
+    private static boolean isUnreachable(Throwable failure) {
+        Throwable current = failure;
+        int guard = 0;
+        while (current != null && guard++ < 8) {
+            if (current instanceof UnknownHostException || current instanceof ConnectException) {
+                return true;
+            }
+            Throwable next = current.getCause();
+            if (next == current) break;
+            current = next;
+        }
+        return false;
+    }
+
+    /**
+     * Map a Mojang URL onto the BMCLAPI mirror regardless of the selected download source. Used
+     * only as a last resort, when the official host is completely unreachable.
+     */
+    private static String getFallbackMirrorUrl(int downloadClass, String mojangUrl) {
+        try {
+            int urlTail = getBaseUrlTail(mojangUrl);
+            String baseUrl = mojangUrl.substring(0, urlTail);
+            String path = mojangUrl.substring(urlTail);
+            switch (downloadClass) {
+                case DOWNLOAD_CLASS_ASSETS:
+                case DOWNLOAD_CLASS_METADATA:
+                    return MIRROR_BMCLAPI[downloadClass] + path;
+                case DOWNLOAD_CLASS_LIBRARIES:
+                    if (!baseUrl.endsWith("libraries.minecraft.net")) return null;
+                    return MIRROR_BMCLAPI[downloadClass] + path;
+                default:
+                    return null;
+            }
+        } catch (MalformedURLException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    /**
      * Download a file with the current mirror. If the file is missing on the mirror,
      * fall back to the official source.
      * @param downloadClass Class of the download. Can either be DOWNLOAD_CLASS_LIBRARIES,
@@ -38,15 +82,46 @@ public class DownloadMirror {
      */
     public static void downloadFileMirrored(int downloadClass, String urlInput, File outputFile,
                                             @Nullable byte[] buffer, Tools.DownloaderFeedback monitor) throws IOException {
-        try {
-            DownloadUtils.downloadFileMonitored(getMirrorMapping(downloadClass, urlInput),
-                    outputFile, buffer, monitor);
-            return;
-        }catch (Exception e) {
-            Logging.w("DownloadMirror", "Cannot find the file on the mirror", e);
-            Logging.i("DownloadMirror", "Falling back to default source");
+        IOException lastFailure = null;
+
+        // Try the mirror first (only when a mirror is actually selected and mapped to a different
+        // URL). With the "default" source this is skipped entirely instead of pointlessly
+        // requesting the exact same failing URL twice.
+        String mirrorUrl = getMirrorMapping(downloadClass, urlInput);
+        if (!mirrorUrl.equals(urlInput)) {
+            try {
+                DownloadUtils.downloadFileMonitored(mirrorUrl, outputFile, buffer, monitor);
+                return;
+            } catch (IOException e) {
+                lastFailure = e;
+                Logging.w("DownloadMirror", "Mirror download failed: " + mirrorUrl, e);
+                Logging.i("DownloadMirror", "Falling back to the official source");
+            }
         }
-        DownloadUtils.downloadFileMonitored(urlInput, outputFile, buffer, monitor);
+
+        // Official source. downloadFileMonitored already retries DNS/timeout errors internally.
+        try {
+            DownloadUtils.downloadFileMonitored(urlInput, outputFile, buffer, monitor);
+            return;
+        } catch (IOException e) {
+            // Surface the mirror error too if both failed, for a clearer log.
+            if (lastFailure != null) e.addSuppressed(lastFailure);
+            lastFailure = e;
+        }
+
+        // Last resort: the official host itself is unreachable (DNS blocked, no route). Try the
+        // public mirror even though the user selected the official source, so an install does not
+        // die on "Unable to resolve host resources.download.minecraft.net".
+        if (!isUnreachable(lastFailure)) throw lastFailure;
+        String fallbackUrl = getFallbackMirrorUrl(downloadClass, urlInput);
+        if (fallbackUrl == null || fallbackUrl.equals(urlInput)) throw lastFailure;
+        Logging.w("DownloadMirror", "Official host unreachable, trying mirror " + fallbackUrl);
+        try {
+            DownloadUtils.downloadFileMonitored(fallbackUrl, outputFile, buffer, monitor);
+        } catch (IOException fallbackFailure) {
+            fallbackFailure.addSuppressed(lastFailure);
+            throw fallbackFailure;
+        }
     }
 
     /**
@@ -58,15 +133,31 @@ public class DownloadMirror {
      * @param outputFile The output file for the download
      */
     public static void downloadFileMirrored(int downloadClass, String urlInput, File outputFile) throws IOException {
-        try {
-            DownloadUtils.downloadFile(getMirrorMapping(downloadClass, urlInput),
-                    outputFile);
-            return;
-        }catch (Exception e) {
-            Logging.w("DownloadMirror", "Cannot find the file on the mirror", e);
-            Logging.i("DownloadMirror", "Falling back to default source");
+        String mirrorUrl = getMirrorMapping(downloadClass, urlInput);
+        if (!mirrorUrl.equals(urlInput)) {
+            try {
+                DownloadUtils.downloadFile(mirrorUrl, outputFile);
+                return;
+            } catch (IOException e) {
+                Logging.w("DownloadMirror", "Mirror download failed: " + mirrorUrl, e);
+                Logging.i("DownloadMirror", "Falling back to default source");
+            }
         }
-        DownloadUtils.downloadFile(urlInput, outputFile);
+        try {
+            DownloadUtils.downloadFile(urlInput, outputFile);
+            return;
+        } catch (IOException e) {
+            if (!isUnreachable(e)) throw e;
+            String fallbackUrl = getFallbackMirrorUrl(downloadClass, urlInput);
+            if (fallbackUrl == null || fallbackUrl.equals(urlInput)) throw e;
+            Logging.w("DownloadMirror", "Official host unreachable, trying mirror " + fallbackUrl);
+            try {
+                DownloadUtils.downloadFile(fallbackUrl, outputFile);
+            } catch (IOException fallbackFailure) {
+                fallbackFailure.addSuppressed(e);
+                throw fallbackFailure;
+            }
+        }
     }
 
     /**
@@ -78,13 +169,24 @@ public class DownloadMirror {
      * @return the length of the file denoted by the URL in bytes, or -1 if not available
      */
     public static long getContentLengthMirrored(int downloadClass, String urlInput) throws IOException {
-        long length = DownloadUtils.getContentLength(getMirrorMapping(downloadClass, urlInput));
-        if(length < 1) {
-            Logging.w("DownloadMirror", "Unable to get content length from mirror");
-            Logging.i("DownloadMirror", "Falling back to default source");
+        String mirrorUrl = getMirrorMapping(downloadClass, urlInput);
+        if (!mirrorUrl.equals(urlInput)) {
+            try {
+                long length = DownloadUtils.getContentLength(mirrorUrl);
+                if (length >= 1) return length;
+                Logging.w("DownloadMirror", "Unable to get content length from mirror");
+            } catch (IOException e) {
+                Logging.w("DownloadMirror", "Content length request failed on mirror: " + mirrorUrl, e);
+            }
+        }
+        try {
             return DownloadUtils.getContentLength(urlInput);
-        }else {
-            return length;
+        } catch (IOException e) {
+            if (!isUnreachable(e)) throw e;
+            String fallbackUrl = getFallbackMirrorUrl(downloadClass, urlInput);
+            if (fallbackUrl == null || fallbackUrl.equals(urlInput)) throw e;
+            Logging.w("DownloadMirror", "Content length: official host unreachable, trying mirror");
+            return DownloadUtils.getContentLength(fallbackUrl);
         }
     }
 
@@ -98,17 +200,32 @@ public class DownloadMirror {
      */
     public static String downloadStringMirrored(int downloadClass, String urlInput) throws IOException{
         String resultString = null;
-        try {
-            resultString = DownloadUtils.downloadString(getMirrorMapping(downloadClass,urlInput));
-        }catch (FileNotFoundException e) {
-            Logging.w("DownloadMirror", "Failed to download string from mirror", e);
+        String mirrorUrl = getMirrorMapping(downloadClass, urlInput);
+        if (!mirrorUrl.equals(urlInput)) {
+            try {
+                resultString = DownloadUtils.downloadString(mirrorUrl);
+            } catch (IOException e) {
+                // Any failure (DNS, timeout, 404) must fall back to the official source. Catching
+                // only FileNotFoundException let an UnknownHostException escape and abort install.
+                Logging.w("DownloadMirror", "Failed to download string from mirror: " + mirrorUrl, e);
+            }
         }
         if(Tools.isValidString(resultString)) {
             return resultString;
         }else {
             Logging.w("DownloadMirror", "Downloaded string is invalid, falling back to default");
         }
-        return DownloadUtils.downloadString(urlInput);
+        try {
+            return DownloadUtils.downloadString(urlInput);
+        } catch (IOException e) {
+            if (!isUnreachable(e)) throw e;
+            String fallbackUrl = getFallbackMirrorUrl(downloadClass, urlInput);
+            if (fallbackUrl == null || fallbackUrl.equals(urlInput)) throw e;
+            Logging.w("DownloadMirror", "String download: official host unreachable, trying mirror");
+            resultString = DownloadUtils.downloadString(fallbackUrl);
+            if (Tools.isValidString(resultString)) return resultString;
+            throw e;
+        }
     }
 
     /**

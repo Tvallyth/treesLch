@@ -1,17 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Glass button, resting state.
 
+  Previously this was a solid `button_background` fill with no edge, which on a light backdrop
+  collapsed into a flat grey pill. A button reads as glass from its edges: a dark outer hairline,
+  a light top sheen and a bright inner hairline, with a nearly untouched centre.
+-->
 <inset xmlns:android="http://schemas.android.com/apk/res/android"
     android:insetLeft="@dimen/abc_button_inset_horizontal_material"
     android:insetTop="@dimen/abc_button_inset_vertical_material"
     android:insetRight="@dimen/abc_button_inset_horizontal_material"
     android:insetBottom="@dimen/abc_button_inset_vertical_material">
-    <shape android:shape="rectangle">
-        <corners android:radius="@dimen/_6sdp" />
-        <solid android:color="@color/button_background" />
-        <padding
-            android:bottom="@dimen/abc_button_padding_vertical_material"
-            android:left="@dimen/abc_button_padding_horizontal_material"
-            android:right="@dimen/abc_button_padding_horizontal_material"
-            android:top="@dimen/abc_button_padding_vertical_material" />
-    </shape>
+    <layer-list>
+        <item>
+            <shape android:shape="rectangle">
+                <corners android:radius="@dimen/_6sdp" />
+                <solid android:color="@color/button_background" />
+                <stroke
+                    android:width="@dimen/_1sdp"
+                    android:color="@color/glass_rim_outer" />
+                <padding
+                    android:bottom="@dimen/abc_button_padding_vertical_material"
+                    android:left="@dimen/abc_button_padding_horizontal_material"
+                    android:right="@dimen/abc_button_padding_horizontal_material"
+                    android:top="@dimen/abc_button_padding_vertical_material" />
+            </shape>
+        </item>
+        <item
+            android:bottom="@dimen/_1sdp"
+            android:left="@dimen/_1sdp"
+            android:right="@dimen/_1sdp"
+            android:top="@dimen/_1sdp">
+            <shape android:shape="rectangle">
+                <corners android:radius="@dimen/_5sdp" />
+                <gradient
+                    android:angle="270"
+                    android:endColor="@android:color/transparent"
+                    android:startColor="@color/glass_surface_top"
+                    android:type="linear" />
+                <stroke
+                    android:width="@dimen/_1sdp"
+                    android:color="@color/glass_rim_inner" />
+            </shape>
+        </item>
+    </layer-list>
 </inset>

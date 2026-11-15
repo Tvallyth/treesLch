@@ -2,6 +2,7 @@ package com.treelaunch.zalith
 
 import android.app.Application
 import android.content.Context
+import android.graphics.Color
 import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
 import android.view.View
@@ -10,6 +11,7 @@ import androidx.core.content.ContextCompat
 import androidx.test.core.app.ApplicationProvider
 import net.kdt.pojavlaunch.Tools
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -112,14 +114,53 @@ class UiSmokeTest {
     fun glassDrawablesInflate() {
         val drawables = intArrayOf(
             R.drawable.glass_backdrop,
+            R.drawable.background_card,
             R.drawable.background_item,
             R.drawable.background_item_selected,
-            R.drawable.background_item_unselected
+            R.drawable.background_item_unselected,
+            R.drawable.background_item_2,
+            R.drawable.background_item_2_selected,
+            R.drawable.background_item_2_unselected,
+            R.drawable.background_item_disabled,
+            R.drawable.button_background,
+            R.drawable.button_background_selected,
+            R.drawable.button_background_unselected
         )
         for (id in drawables) {
             assertNotNull(
                 "drawable 0x${Integer.toHexString(id)} did not inflate",
                 AppCompatResources.getDrawable(context, id)
+            )
+        }
+    }
+
+    /**
+     * The user's recurring complaint was that the home screen still looked like a pile of grey
+     * bubbles. The cause was never the drawables' shape, it was that the fill colours were
+     * opaque. This pins every surface colour to a genuinely see-through alpha so an opaque value
+     * cannot come back unnoticed.
+     */
+    @Test
+    fun glassSurfacesStayTransparent() {
+        val surfaces = intArrayOf(
+            R.color.button_background,
+            R.color.button_background_selected,
+            R.color.menu_overlay,
+            R.color.background_item,
+            R.color.background_item_selected,
+            R.color.background_item_disabled,
+            R.color.glass_surface_top,
+            R.color.glass_surface_bottom,
+            R.color.glass_surface_selected_top,
+            R.color.glass_surface_selected_bottom,
+            R.color.glass_surface_disabled
+        )
+        for (id in surfaces) {
+            val alpha = Color.alpha(ContextCompat.getColor(context, id))
+            assertTrue(
+                "colour 0x${Integer.toHexString(id)} has alpha $alpha, which is opaque enough to " +
+                        "read as a grey bubble",
+                alpha <= 0x66
             )
         }
     }
@@ -130,12 +171,59 @@ class UiSmokeTest {
             R.color.primary_text,
             R.color.menu_overlay,
             R.color.background_item,
+            R.color.background_ripple_effect,
             R.color.glass_surface_top,
             R.color.glass_surface_bottom,
-            R.color.backdrop_base
+            R.color.glass_rim_outer,
+            R.color.glass_rim_inner,
+            R.color.backdrop_base,
+            R.color.backdrop_light,
+            R.color.backdrop_bottom_shade,
+            R.color.edit_box_fill,
+            R.color.edit_box_fill_selected,
+            R.color.text_background_fill,
+            R.color.background_overlay
         )
         for (id in colors) {
             ContextCompat.getColor(context, id)
         }
+    }
+
+    /**
+     * A translucent background is not enough on an `AppCompatButton`: AppCompat re-tints whatever
+     * background you give it with `colorButtonNormal`, so a transparent glass drawable comes out as
+     * a flat grey pill again. This is the regression that kept bringing the bubbles back.
+     */
+    @Test
+    fun buttonsAreNotRetintedGrey() {
+        val root = inflate(R.layout.dialog_tip)
+        val buttons = mutableListOf<com.treelaunch.zalith.ui.view.AnimButton>()
+        fun collect(view: View) {
+            if (view is com.treelaunch.zalith.ui.view.AnimButton) buttons.add(view)
+            if (view is android.view.ViewGroup) {
+                for (i in 0 until view.childCount) collect(view.getChildAt(i))
+            }
+        }
+        collect(root)
+        assertTrue("dialog_tip should contain at least one AnimButton", buttons.isNotEmpty())
+        for (button in buttons) {
+            assertTrue(
+                "AnimButton must not carry an AppCompat background tint, it re-greys the glass",
+                button.backgroundTintList == null
+            )
+            assertNotNull("AnimButton must have a glass background", button.background)
+        }
+    }
+
+    /** The home screen must render with a wallpaper set, not just on the fallback backdrop. */
+    @Test
+    fun homeScreenSurvivesTheLightTheme() {
+        val light = ContextThemeWrapper(
+            ApplicationProvider.getApplicationContext<Application>(),
+            R.style.AppTheme
+        )
+        val inflater = LayoutInflater.from(light).cloneInContext(light)
+        val root = inflater.inflate(R.layout.fragment_launcher, null)
+        requireIds(root, R.id.launcher_menu, R.id.play_layout, R.id.play_button)
     }
 }

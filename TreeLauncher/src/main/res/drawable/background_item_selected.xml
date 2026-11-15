@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Selected / pressed state of a glass row: brighter tint and a lit rim, so the selection reads
-  through the glass instead of being painted on top of it.
+  Selected / pressed state of a glass row. The selection is expressed by a brighter rim plus a
+  slightly stronger sheen, not by filling the row with paint, so the row still reads as glass
+  with the backdrop visible through it.
 -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
 
@@ -10,18 +11,18 @@
             <corners android:radius="@dimen/_14sdp" />
             <solid android:color="@android:color/transparent" />
             <stroke
-                android:width="2dp"
+                android:width="1dp"
                 android:color="@color/glass_selected_stroke" />
         </shape>
     </item>
 
     <item
-        android:bottom="2dp"
-        android:left="2dp"
-        android:right="2dp"
-        android:top="2dp">
+        android:bottom="1dp"
+        android:left="1dp"
+        android:right="1dp"
+        android:top="1dp">
         <shape android:shape="rectangle">
-            <corners android:radius="@dimen/_12sdp" />
+            <corners android:radius="@dimen/_13sdp" />
             <gradient
                 android:angle="270"
                 android:endColor="@color/glass_surface_selected_bottom"

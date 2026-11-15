@@ -9,6 +9,9 @@
                 android:bottom="@dimen/padding_input_bottom"
                 android:top="@dimen/padding_input_top" />
             <solid android:color="@color/edit_box_fill" />
+            <stroke
+                android:width="@dimen/_1sdp"
+                android:color="@color/glass_rim_outer" />
         </shape>
     </item>
     <item android:drawable="?attr/selectableItemBackground"/>

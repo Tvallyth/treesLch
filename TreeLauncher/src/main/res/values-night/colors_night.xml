@@ -4,33 +4,36 @@
 
     <color name="background_app">#0F1117</color>
     <color name="background_app_error">#3A1E1E</color>
-    <color name="background_overlay">#4D4D4D</color>
+    <color name="background_overlay">#26FFFFFF</color>
     <color name="background_status_bar">#1A1A1A</color>
     <color name="background_menu_top">#7513161C</color>
     <color name="background_menu_top_error">#E67A1F1F</color>
     <color name="background_menu_element">#4A4A4A</color>
-    <color name="background_ripple_effect">#DCDCDC</color>
+    <color name="background_ripple_effect">#18FFFFFF</color>
 
-    <color name="button_background">#2E2E2E</color>
-    <color name="button_background_selected">#4A4A4A</color>
+    <!-- Buttons are glass, not flat grey pills. Kept nearly transparent so the wallpaper shows through. -->
+    <color name="button_background">#0DFFFFFF</color>
+    <color name="button_background_selected">#2EFFFFFF</color>
     <color name="dialog_background">#1E1E1E</color>
 
     <color name="menu_bar">#3A3A3A</color>
     <color name="menu_bar_text">#F5F5F5</color>
-    <color name="menu_overlay">#3D10141B</color>
+    <color name="menu_overlay">#0A000000</color>
     <color name="menu_progress">#B0B0B0</color>
 
-    <color name="background_item">#471E222B</color>
-    <color name="background_item_selected">#5C3A4150</color>
-    <color name="background_item_disabled">#33E5E5E5</color>
+    <!-- List rows: low-alpha glass tint, same language as the home cards. -->
+    <color name="background_item">#0DFFFFFF</color>
+    <color name="background_item_selected">#26FFFFFF</color>
+    <color name="background_item_disabled">#08FFFFFF</color>
     <color name="background_sponsor_intermediate">#80606060</color>
     <color name="background_sponsor_advanced">#80505050</color>
 
-    <color name="edit_box_fill">#3A3A3A</color>
-    <color name="edit_box_fill_selected">#4F4F4F</color>
+    <!-- Text fields: a light glass wash with a hairline rim instead of an opaque grey slab. -->
+    <color name="edit_box_fill">#1AFFFFFF</color>
+    <color name="edit_box_fill_selected">#2EFFFFFF</color>
 
-    <color name="mod_category_fill">#804C4C4C</color>
-    <color name="text_background_fill">#B3434343</color>
+    <color name="mod_category_fill">#1FFFFFFF</color>
+    <color name="text_background_fill">#26FFFFFF</color>
 
     <color name="settings_category">#E0E0E0</color>
 
@@ -40,27 +43,28 @@
 
     <color name="primary_text">#FFFFFF</color>
 
-    <!-- Liquid glass surfaces. See values/colors.xml: thin rims, near-transparent tint. -->
+    <!-- Liquid glass surfaces. Same recipe as the light theme: near-transparent tint, dark outer
+         rim to separate the pane from the backdrop, bright inner rim for the edge highlight. -->
     <color name="glass_surface_top">#1AFFFFFF</color>
-    <color name="glass_surface_bottom">#0DFFFFFF</color>
-    <color name="glass_surface_selected_top">#33FFFFFF</color>
+    <color name="glass_surface_bottom">#0AFFFFFF</color>
+    <color name="glass_surface_selected_top">#2EFFFFFF</color>
     <color name="glass_surface_selected_bottom">#1AFFFFFF</color>
-    <color name="glass_surface_disabled">#0DFFFFFF</color>
-    <color name="glass_stroke">#2EFFFFFF</color>
+    <color name="glass_surface_disabled">#0AFFFFFF</color>
+    <color name="glass_stroke">#1FFFFFFF</color>
     <color name="glass_stroke_selected">#66FFFFFF</color>
     <color name="glass_pill">#1FFFFFFF</color>
     <color name="glass_scrim">#59000000</color>
     <color name="glass_selected_stroke">#99FFFFFF</color>
-    <color name="glass_rim_outer">#1FFFFFFF</color>
+    <color name="glass_rim_outer">#33FFFFFF</color>
     <color name="glass_rim_inner">#14FFFFFF</color>
     <color name="glass_sheen">#0DFFFFFF</color>
     <color name="glass_shade">#1A000000</color>
 
-    <!-- Ambient backdrop: a subtle dark field so translucent panes stay visible but the
-         home screen is not washed out by bright light pools. -->
+    <!-- Ambient backdrop: a dark field with a real falloff so the panes have light to refract
+         instead of sitting on a flat black rectangle. -->
     <color name="backdrop_base">#0C0E14</color>
-    <color name="backdrop_light">#26FFFFFF</color>
-    <color name="backdrop_light_soft">#0DFFFFFF</color>
+    <color name="backdrop_light">#33FFFFFF</color>
+    <color name="backdrop_light_soft">#14FFFFFF</color>
     <color name="backdrop_top_shade">#00000000</color>
-    <color name="backdrop_bottom_shade">#33000000</color>
+    <color name="backdrop_bottom_shade">#4D000000</color>
 </resources>
