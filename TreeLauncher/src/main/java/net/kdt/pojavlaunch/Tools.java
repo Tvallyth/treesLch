@@ -133,13 +133,15 @@ public final class Tools {
     }
 
     public static String artifactToPath(DependentLibrary library) {
+        if (library == null) return null;
         if (library.downloads != null &&
             library.downloads.artifact != null &&
             library.downloads.artifact.path != null)
             return library.downloads.artifact.path;
+        if (library.name == null) return null;
         String[] libInfos = library.name.split(":");
 
-        if (libInfos.length < 3) {
+        if (libInfos.length < 3 || libInfos[0].isEmpty() || libInfos[1].isEmpty() || libInfos[2].isEmpty()) {
             Logging.e("Tools_artifactToPath", "Invalid library name format: " + library.name);
             return null;
         }
@@ -385,7 +387,7 @@ public final class Tools {
     private static boolean checkRules(JMinecraftVersionList.Arguments.ArgValue.ArgRules[] rules) {
         if(rules == null) return true; // always allow
         for (JMinecraftVersionList.Arguments.ArgValue.ArgRules rule : rules) {
-            if (rule.action.equals("allow") && rule.os != null && rule.os.name.equals("osx")) {
+            if (rule != null && "allow".equals(rule.action) && rule.os != null && "osx".equals(rule.os.name)) {
                 return false; //disallow
             }
         }
@@ -393,12 +395,29 @@ public final class Tools {
     }
 
     public static void preProcessLibraries(DependentLibrary[] libraries) {
+        if (libraries == null) return;
         for (DependentLibrary libItem : libraries) {
-            String[] version = libItem.name.split(":")[2].split("\\.");
+            if (libItem == null) continue;
+            // A malformed library entry (no `group:artifact:version` name, or a version that has no
+            // dots) must not abort the whole launch. Skip it the same way an unknown library is
+            // skipped, instead of throwing ArrayIndexOutOfBoundsException during version parsing.
+            if (libItem.name == null) continue;
+            String[] nameParts = libItem.name.split(":");
+            if (nameParts.length < 3 || nameParts[2].isEmpty()) continue;
+            String[] version = nameParts[2].split("\\.");
+            if (version.length < 2) continue;
+            int majorVersion;
+            int minorVersion;
+            try {
+                majorVersion = Integer.parseInt(version[0]);
+                minorVersion = Integer.parseInt(version[1]);
+            } catch (NumberFormatException e) {
+                continue;
+            }
             if (libItem.name.startsWith("net.java.dev.jna:jna:")) {
                 // Special handling for LabyMod 1.8.9, Forge 1.12.2(?) and oshi
                 // we have libjnidispatch 5.13.0 in jniLibs directory
-                if (Integer.parseInt(version[0]) >= 5 && Integer.parseInt(version[1]) >= 13)
+                if (majorVersion > 5 || (majorVersion == 5 && minorVersion >= 13))
                     continue;
                 Logging.d(InfoDistributor.LAUNCHER_NAME, "Library " + libItem.name + " has been changed to version 5.13.0");
                 createLibraryInfo(libItem);
@@ -410,7 +429,7 @@ public final class Tools {
                 //if (Integer.parseInt(version[0]) >= 6 && Integer.parseInt(version[1]) >= 3) return;
                 // FIXME: ensure compatibility
 
-                if (Integer.parseInt(version[0]) != 6 || Integer.parseInt(version[1]) != 2)
+                if (majorVersion != 6 || minorVersion != 2)
                     continue;
                 Logging.d(InfoDistributor.LAUNCHER_NAME, "Library " + libItem.name + " has been changed to version 6.3.0");
                 createLibraryInfo(libItem);
@@ -422,7 +441,7 @@ public final class Tools {
                 // Early versions of the ASM library get repalced with 5.0.4 because Pojav's LWJGL is compiled for
                 // Java 8, which is not supported by old ASM versions. Mod loaders like Forge, which depend on this
                 // library, often include lwjgl in their class transformations, which causes errors with old ASM versions.
-                if (Integer.parseInt(version[0]) >= 5) continue;
+                if (majorVersion >= 5) continue;
                 Logging.d(InfoDistributor.LAUNCHER_NAME, "Library " + libItem.name + " has been changed to version 5.0.4");
                 createLibraryInfo(libItem);
                 libItem.name = "org.ow2.asm:asm-all:5.0.4";
@@ -441,8 +460,9 @@ public final class Tools {
 
     public static String[] generateLibClasspath(JMinecraftVersionList.Version info) {
         List<String> libDir = new ArrayList<>();
+        if (info == null || info.libraries == null) return new String[0];
         for (DependentLibrary libItem : info.libraries) {
-            if (!checkRules(libItem.rules)) continue;
+            if (libItem == null || !checkRules(libItem.rules)) continue;
 
             String libName = libItem.name;
             if (libName == null) continue;
@@ -487,20 +507,30 @@ public final class Tools {
                         "releaseTime", "time", "type"
                 );
 
-                // Go through the libraries, remove the ones overridden by the custom version
-                List<DependentLibrary> inheritLibraryList = new ArrayList<>(Arrays.asList(inheritsVer.libraries));
+                // Go through the libraries, remove the ones overridden by the custom version.
+                // Some third-party version JSON files omit the optional libraries array entirely.
+                DependentLibrary[] inheritedLibraries = inheritsVer.libraries == null
+                        ? new DependentLibrary[0] : inheritsVer.libraries;
+                DependentLibrary[] customLibraries = customVer.libraries == null
+                        ? new DependentLibrary[0] : customVer.libraries;
+                List<DependentLibrary> inheritLibraryList = new ArrayList<>(Arrays.asList(inheritedLibraries));
                 outer_loop:
-                for(DependentLibrary library : customVer.libraries){
-                    // Clean libraries overridden by the custom version
-                    String libName = library.name.substring(0, library.name.lastIndexOf(":"));
+                for(DependentLibrary library : customLibraries){
+                    if (library == null) continue;
+                    // Clean libraries overridden by the custom version. A malformed library name
+                    // (no `:` separator) is skipped rather than throwing and aborting the launch.
+                    String libName = library.name == null ? null
+                            : (library.name.indexOf(':') < 0 ? null : library.name.substring(0, library.name.lastIndexOf(":")));
+                    if (libName == null) continue;
 
                     for(DependentLibrary inheritLibrary : inheritLibraryList) {
-                        String inheritLibName = inheritLibrary.name.substring(0, inheritLibrary.name.lastIndexOf(":"));
+                        if (inheritLibrary == null) continue;
+                        String inheritLibName = inheritLibrary.name == null ? null
+                                : (inheritLibrary.name.indexOf(':') < 0 ? null : inheritLibrary.name.substring(0, inheritLibrary.name.lastIndexOf(":")));
+                        if (inheritLibName == null) continue;
 
                         if(libName.equals(inheritLibName)){
-                            Logging.d(InfoDistributor.LAUNCHER_NAME, "Library " + libName + ": Replaced version " +
-                                    libName.substring(libName.lastIndexOf(":") + 1) + " with " +
-                                    inheritLibName.substring(inheritLibName.lastIndexOf(":") + 1));
+                            Logging.d(InfoDistributor.LAUNCHER_NAME, "Library " + libName + ": Replaced inherited dependency with custom dependency");
 
                             // Remove the library , superseded by the overriding libs
                             inheritLibraryList.remove(inheritLibrary);
@@ -510,13 +540,14 @@ public final class Tools {
                 }
 
                 // Fuse libraries
-                inheritLibraryList.addAll(Arrays.asList(customVer.libraries));
+                inheritLibraryList.addAll(Arrays.asList(customLibraries));
                 inheritsVer.libraries = inheritLibraryList.toArray(new DependentLibrary[0]);
                 preProcessLibraries(inheritsVer.libraries);
 
 
                 // Inheriting Minecraft 1.13+ with append custom args
-                if (inheritsVer.arguments != null && customVer.arguments != null) {
+                if (inheritsVer.arguments != null && customVer.arguments != null
+                        && inheritsVer.arguments.game != null && customVer.arguments.game != null) {
                     List totalArgList = new ArrayList(Arrays.asList(inheritsVer.arguments.game));
 
                     int nskip = 0;
@@ -531,12 +562,15 @@ public final class Tools {
                             String perCustomArgStr = (String) perCustomArg;
                             // Check if there is a duplicate argument on combine
                             if (perCustomArgStr.startsWith("--") && totalArgList.contains(perCustomArgStr)) {
-                                perCustomArg = customVer.arguments.game[i + 1];
-                                if (perCustomArg instanceof String) {
-                                    perCustomArgStr = (String) perCustomArg;
-                                    // If the next is argument value, skip it
-                                    if (!perCustomArgStr.startsWith("--")) {
-                                        nskip++;
+                                // A duplicate final flag has no value following it to inspect.
+                                if (i + 1 < customVer.arguments.game.length) {
+                                    perCustomArg = customVer.arguments.game[i + 1];
+                                    if (perCustomArg instanceof String) {
+                                        perCustomArgStr = (String) perCustomArg;
+                                        // If the next is argument value, skip it
+                                        if (!perCustomArgStr.startsWith("--")) {
+                                            nskip++;
+                                        }
                                     }
                                 }
                             } else {

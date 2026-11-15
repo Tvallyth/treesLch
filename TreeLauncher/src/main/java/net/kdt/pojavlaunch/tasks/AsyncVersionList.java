@@ -64,7 +64,9 @@ public class AsyncVersionList {
             Logging.i("ExtVL", "Syncing to external: " + mirror);
             String jsonString = downloadString(mirror);
             list = Tools.GLOBAL_GSON.fromJson(jsonString, JMinecraftVersionList.class);
-            Logging.i("ExtVL", "Downloaded the version list, len=" + list.versions.length);
+            int versionCount = list == null || list.versions == null ? 0 : list.versions.length;
+            Logging.i("ExtVL", "Downloaded the version list, len=" + versionCount);
+            if (list == null || list.versions == null) return null;
 
             // Then save the version list
             //TODO make it not save at times ?

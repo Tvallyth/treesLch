@@ -20,6 +20,22 @@ import net.kdt.pojavlaunch.value.MinecraftAccount
 import org.jackhuang.hmcl.util.versioning.VersionNumber
 import java.io.File
 
+internal fun launchMainClassArgs(mainClass: String?, javaVersion: Int): List<String> {
+    require(!mainClass.isNullOrBlank()) { "Version metadata is missing mainClass" }
+
+    val args = ArrayList<String>()
+    if (javaVersion > 8) {
+        val dotIndex = mainClass.lastIndexOf('.')
+        if (dotIndex > 0) {
+            val pkg = mainClass.substring(0, dotIndex)
+            args.add("--add-exports")
+            args.add("$pkg/$pkg=ALL-UNNAMED")
+        }
+    }
+    args.add(mainClass)
+    return args
+}
+
 class LaunchArgs(
     private val account: MinecraftAccount,
     private val gameDirPath: File,
@@ -37,13 +53,8 @@ class LaunchArgs(
         argsList.add("-cp")
         argsList.add("${Tools.getLWJGL3ClassPath()}:$launchClassPath")
 
-        if (runtime.javaVersion > 8) {
-            argsList.add("--add-exports")
-            val pkg: String = versionInfo.mainClass.substring(0, versionInfo.mainClass.lastIndexOf("."))
-            argsList.add("$pkg/$pkg=ALL-UNNAMED")
-        }
+        argsList.addAll(launchMainClassArgs(versionInfo.mainClass, runtime.javaVersion))
 
-        argsList.add(versionInfo.mainClass)
         argsList.addAll(getMinecraftClientArgs())
 
         return argsList
@@ -132,10 +143,7 @@ class LaunchArgs(
         setLauncherInfo(verArgMap)
 
         val minecraftArgs: MutableList<String> = ArrayList()
-        versionInfo.arguments?.apply {
-            // Support Minecraft 1.13+
-            game.forEach { if (it is String) minecraftArgs.add(it) }
-        }
+        versionInfo.arguments?.game?.forEach { if (it is String) minecraftArgs.add(it) }
 
         return JSONUtils.insertJSONValueList(
             splitAndFilterEmpty(

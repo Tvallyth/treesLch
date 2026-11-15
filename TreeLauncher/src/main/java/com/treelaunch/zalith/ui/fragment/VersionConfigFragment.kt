@@ -338,8 +338,8 @@ class VersionConfigFragment : FragmentWithAnim(R.layout.fragment_version_config)
                 }
                 runtimeNames.add(getString(R.string.install_auto_select))
                 var jvmIndex = runtimeNames.size - 1
-                if (config.getJavaDir().isNotEmpty()) {
-                    val selectedRuntime = config.getJavaDir().substring(Tools.LAUNCHERPROFILES_RTPREFIX.length)
+                if (config.getJavaDir().startsWith(Tools.LAUNCHERPROFILES_RTPREFIX)) {
+                    val selectedRuntime = config.getJavaDir().removePrefix(Tools.LAUNCHERPROFILES_RTPREFIX)
                     val index = runtimes.indexOf(Runtime(selectedRuntime))
                     if (index != -1) jvmIndex = index
                 }

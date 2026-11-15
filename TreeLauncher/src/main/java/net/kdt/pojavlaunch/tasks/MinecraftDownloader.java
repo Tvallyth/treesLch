@@ -317,6 +317,9 @@ public class MinecraftDownloader {
         Tools.preProcessLibraries(dependentLibraries);
         growDownloadList(dependentLibraries.length);
         for(DependentLibrary dependentLibrary : dependentLibraries) {
+            // Ignore malformed library entries from cached or third-party version metadata. They
+            // cannot be downloaded and must not abort processing the remaining dependencies.
+            if (dependentLibrary == null || dependentLibrary.name == null) continue;
             // Don't download lwjgl, we have our own bundled in.
             if(dependentLibrary.name.startsWith("org.lwjgl")) continue;
             // Special handling for JNA Android natives

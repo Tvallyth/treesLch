@@ -70,10 +70,12 @@ public class VersionListView extends LinearLayout {
             versionArray = new JMinecraftVersionList.Version[0];
         }
 
-        releaseList = new FilteredSubList<>(versionArray, item -> item.type.equals("release"));
-        snapshotList = new FilteredSubList<>(versionArray, item -> item.type.equals("snapshot"));
-        betaList = new FilteredSubList<>(versionArray, item -> item.type.equals("old_beta"));
-        alphaList = new FilteredSubList<>(versionArray, item -> item.type.equals("old_alpha"));
+        // A version list read from a cache/mirror can contain a null entry or a missing type;
+        // comparing that used to throw a NullPointerException while building the home screen.
+        releaseList = new FilteredSubList<>(versionArray, item -> item != null && item.id != null && "release".equals(item.type));
+        snapshotList = new FilteredSubList<>(versionArray, item -> item != null && item.id != null && "snapshot".equals(item.type));
+        betaList = new FilteredSubList<>(versionArray, item -> item != null && item.id != null && "old_beta".equals(item.type));
+        alphaList = new FilteredSubList<>(versionArray, item -> item != null && item.id != null && "old_alpha".equals(item.type));
 
         fileRecyclerViewCreator = new FileRecyclerViewCreator(
                 context,
@@ -90,6 +92,7 @@ public class VersionListView extends LinearLayout {
         List<Pair<String, Date>> pairList = new ArrayList<>();
         for (int i = 0; i < versions.size(); i++) {
             JMinecraftVersionList.Version version = versions.get(i);
+            if (version == null || version.id == null) continue;
             Date date;
             try {
                 DateTimeFormatter formatter = DateTimeFormatter.ISO_DATE_TIME;

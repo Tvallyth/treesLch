@@ -11,7 +11,7 @@ public class AsyncMinecraftDownloader {
         JMinecraftVersionList versionList = getJMinecraftVersionList();
         if (versionList == null || versionList.versions == null) return null; // can't have listed versions if there's no list
         for (JMinecraftVersionList.Version version : versionList.versions) {
-            if (version.id.equals(versionString)) return version;
+            if (version != null && versionString != null && versionString.equals(version.id)) return version;
         }
         return null;
     }
