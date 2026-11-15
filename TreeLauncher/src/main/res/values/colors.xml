@@ -17,7 +17,7 @@
 
     <color name="menu_bar">#EDEDED</color>
     <color name="menu_bar_text">#F5F5F5</color>
-    <color name="menu_overlay">#5CFFFFFF</color>
+    <color name="menu_overlay">#33FFFFFF</color>
     <color name="menu_progress">#5A5A5A</color>
 
     <color name="background_item">#8CFFFFFF</color>
@@ -41,29 +41,29 @@
     <color name="primary_text">#0E0E0E</color>
 
     <!-- Liquid glass surfaces.
-         The alpha is deliberately low: a pane of glass is mostly transparent, so the
-         wallpaper behind it does the work and the tint only lifts or tints it. Higher
-         values here turn every pane into flat paint no matter what else is layered on top. -->
-    <color name="glass_surface_top">#73FFFFFF</color>
-    <color name="glass_surface_bottom">#33FFFFFF</color>
-    <color name="glass_surface_selected_top">#99FFFFFF</color>
-    <color name="glass_surface_selected_bottom">#4DFFFFFF</color>
-    <color name="glass_surface_disabled">#2EFFFFFF</color>
-    <color name="glass_stroke">#1F000000</color>
-    <color name="glass_stroke_selected">#4D000000</color>
-    <color name="glass_pill">#33FFFFFF</color>
-    <color name="glass_scrim">#1A000000</color>
-    <color name="glass_selected_stroke">#99000000</color>
+         Kept genuinely see-through: the tint barely lifts the wallpaper and the thin rims do
+         the work of defining each pane. High-alpha white here is what made the old glass look
+         like flat, bright plastic, so every surface alpha stays low. -->
+    <color name="glass_surface_top">#2EFFFFFF</color>
+    <color name="glass_surface_bottom">#14FFFFFF</color>
+    <color name="glass_surface_selected_top">#54FFFFFF</color>
+    <color name="glass_surface_selected_bottom">#2EFFFFFF</color>
+    <color name="glass_surface_disabled">#14FFFFFF</color>
+    <color name="glass_stroke">#14FFFFFF</color>
+    <color name="glass_stroke_selected">#3DFFFFFF</color>
+    <color name="glass_pill">#1FFFFFFF</color>
+    <color name="glass_scrim">#12000000</color>
+    <color name="glass_selected_stroke">#66FFFFFF</color>
     <color name="glass_rim_outer">#1A000000</color>
-    <color name="glass_rim_inner">#B3FFFFFF</color>
-    <color name="glass_sheen">#26FFFFFF</color>
-    <color name="glass_shade">#0F000000</color>
+    <color name="glass_rim_inner">#59FFFFFF</color>
+    <color name="glass_sheen">#14FFFFFF</color>
+    <color name="glass_shade">#08000000</color>
 
-    <!-- Ambient backdrop. Glass only reads as glass when there is light and contrast
-         behind it, so this is a high contrast light field rather than a flat colour. -->
-    <color name="backdrop_base">#F4F5F8</color>
-    <color name="backdrop_light">#B3FFFFFF</color>
-    <color name="backdrop_light_soft">#14000000</color>
+    <!-- Ambient backdrop: a soft field so the translucent panes have something to sit on,
+         without the bright pools that washed out the previous theme. -->
+    <color name="backdrop_base">#E8EAF0</color>
+    <color name="backdrop_light">#5CFFFFFF</color>
+    <color name="backdrop_light_soft">#0A000000</color>
     <color name="backdrop_top_shade">#00000000</color>
-    <color name="backdrop_bottom_shade">#1A000000</color>
+    <color name="backdrop_bottom_shade">#10000000</color>
 </resources>

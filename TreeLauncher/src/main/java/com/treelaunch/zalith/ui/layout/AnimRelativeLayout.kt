@@ -26,7 +26,7 @@ class AnimRelativeLayout @JvmOverloads constructor(
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         super.onLayout(changed, left, top, right, bottom)
-        post {
+        if (changed) {
             pivotX = width / 2f
             pivotY = height / 2f
         }

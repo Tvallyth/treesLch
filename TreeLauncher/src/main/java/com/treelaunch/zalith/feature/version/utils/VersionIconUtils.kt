@@ -3,7 +3,6 @@ package com.treelaunch.zalith.feature.version.utils
 import android.widget.ImageView
 import androidx.core.content.ContextCompat
 import com.bumptech.glide.Glide
-import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.treelaunch.zalith.R
 import com.treelaunch.zalith.feature.version.Version
 import com.treelaunch.zalith.feature.version.VersionsManager
@@ -29,10 +28,11 @@ class VersionIconUtils(
 
         iconFile.let { icon ->
             if (icon.exists()) {
+                // Let Glide cache the decoded icon. Disabling both caches made every version
+                // row (and the home screen on every resume) re-decode the same PNG on the main
+                // thread, which showed up as jank while scrolling.
                 Glide.with(imageView)
                     .load(icon)
-                    .diskCacheStrategy(DiskCacheStrategy.NONE)
-                    .skipMemoryCache(true)
                     .into(imageView)
                 isIconSet = true
                 isCustomIcon = true

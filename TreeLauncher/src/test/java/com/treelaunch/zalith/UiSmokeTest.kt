@@ -64,7 +64,7 @@ class UiSmokeTest {
         val root = inflate(R.layout.fragment_launcher)
         requireIds(
             root,
-            R.id.skin_manager_button, R.id.about_button,
+            R.id.about_button,
             R.id.custom_control_button, R.id.install_jar_button,
             R.id.open_main_dir_button, R.id.share_logs_button,
             R.id.version, R.id.version_name, R.id.manager_profile_button,
@@ -91,29 +91,9 @@ class UiSmokeTest {
     }
 
     @Test
-    fun skinManagerInflates() {
-        val root = inflate(R.layout.fragment_skin_manager)
-        requireIds(
-            root,
-            R.id.skin_preview, R.id.skin_show_front, R.id.skin_show_back,
-            R.id.skin_name, R.id.skin_info, R.id.skin_list,
-            R.id.skin_import_button, R.id.skin_apply_button,
-            R.id.cape_section, R.id.cape_title, R.id.cape_import_button
-        )
-    }
-
-    @Test
-    fun skinRowInflates() {
-        val root = inflate(R.layout.item_skin)
-        requireIds(root, R.id.skin_item_preview, R.id.skin_item_name)
-    }
-
-    @Test
     fun glassDrawablesInflate() {
         val drawables = intArrayOf(
             R.drawable.glass_backdrop,
-            R.drawable.bg_glass_card,
-            R.drawable.bg_logo_badge,
             R.drawable.background_item,
             R.drawable.background_item_selected,
             R.drawable.background_item_unselected

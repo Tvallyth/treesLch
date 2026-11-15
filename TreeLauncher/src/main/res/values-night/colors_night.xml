@@ -17,7 +17,7 @@
 
     <color name="menu_bar">#3A3A3A</color>
     <color name="menu_bar_text">#F5F5F5</color>
-    <color name="menu_overlay">#59141820</color>
+    <color name="menu_overlay">#3D10141B</color>
     <color name="menu_progress">#B0B0B0</color>
 
     <color name="background_item">#471E222B</color>
@@ -40,27 +40,27 @@
 
     <color name="primary_text">#FFFFFF</color>
 
-    <!-- Liquid glass surfaces. See values/colors.xml for why the alpha is this low. -->
-    <color name="glass_surface_top">#1FFFFFFF</color>
-    <color name="glass_surface_bottom">#12FFFFFF</color>
+    <!-- Liquid glass surfaces. See values/colors.xml: thin rims, near-transparent tint. -->
+    <color name="glass_surface_top">#1AFFFFFF</color>
+    <color name="glass_surface_bottom">#0DFFFFFF</color>
     <color name="glass_surface_selected_top">#33FFFFFF</color>
-    <color name="glass_surface_selected_bottom">#1FFFFFFF</color>
-    <color name="glass_surface_disabled">#14FFFFFF</color>
-    <color name="glass_stroke">#33FFFFFF</color>
-    <color name="glass_stroke_selected">#73FFFFFF</color>
-    <color name="glass_pill">#26FFFFFF</color>
-    <color name="glass_scrim">#80000000</color>
-    <color name="glass_selected_stroke">#B3FFFFFF</color>
-    <color name="glass_rim_outer">#26FFFFFF</color>
-    <color name="glass_rim_inner">#1FFFFFFF</color>
-    <color name="glass_sheen">#14FFFFFF</color>
-    <color name="glass_shade">#33000000</color>
+    <color name="glass_surface_selected_bottom">#1AFFFFFF</color>
+    <color name="glass_surface_disabled">#0DFFFFFF</color>
+    <color name="glass_stroke">#2EFFFFFF</color>
+    <color name="glass_stroke_selected">#66FFFFFF</color>
+    <color name="glass_pill">#1FFFFFFF</color>
+    <color name="glass_scrim">#59000000</color>
+    <color name="glass_selected_stroke">#99FFFFFF</color>
+    <color name="glass_rim_outer">#1FFFFFFF</color>
+    <color name="glass_rim_inner">#14FFFFFF</color>
+    <color name="glass_sheen">#0DFFFFFF</color>
+    <color name="glass_shade">#1A000000</color>
 
-    <!-- Ambient backdrop: a luminous light field, not a flat black. This is what the
-         translucent panes refract, and it is the reason the glass is visible at all. -->
-    <color name="backdrop_base">#12141B</color>
-    <color name="backdrop_light">#47FFFFFF</color>
-    <color name="backdrop_light_soft">#1FFFFFFF</color>
+    <!-- Ambient backdrop: a subtle dark field so translucent panes stay visible but the
+         home screen is not washed out by bright light pools. -->
+    <color name="backdrop_base">#0C0E14</color>
+    <color name="backdrop_light">#26FFFFFF</color>
+    <color name="backdrop_light_soft">#0DFFFFFF</color>
     <color name="backdrop_top_shade">#00000000</color>
-    <color name="backdrop_bottom_shade">#66000000</color>
+    <color name="backdrop_bottom_shade">#33000000</color>
 </resources>
