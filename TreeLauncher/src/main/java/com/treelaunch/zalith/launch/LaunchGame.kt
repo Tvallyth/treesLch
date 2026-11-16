@@ -54,6 +54,11 @@ class LaunchGame {
          */
         @JvmStatic
         fun preLaunch(context: Context, version: Version) {
+            val account = AccountsManager.currentAccount ?: run {
+                Toast.makeText(context, R.string.account_no_saved_accounts, Toast.LENGTH_SHORT).show()
+                Logging.e("LaunchGame", "Launch aborted because no account is available")
+                return
+            }
             val networkAvailable = NetworkUtils.isNetworkAvailable(context)
 
             fun launch(setOfflineAccount: Boolean = false) {
@@ -87,13 +92,13 @@ class LaunchGame {
                 return
             }
 
-            if (AccountUtils.isNoLoginRequired(AccountsManager.currentAccount)) {
+            if (AccountUtils.isNoLoginRequired(account)) {
                 launch()
                 return
             }
 
             AccountsManager.performLogin(
-                context, AccountsManager.currentAccount!!,
+                context, account,
                 { _ ->
                     EventBus.getDefault().post(AccountUpdateEvent())
                     TaskExecutors.runInUIThread {
@@ -129,7 +134,9 @@ class LaunchGame {
                 Renderers.setCurrentRenderer(activity, AllSettings.renderer.getValue())
             }
 
-            var account = AccountsManager.currentAccount!!
+            var account = AccountsManager.currentAccount ?: run {
+                throw IllegalStateException("No account is available for game launch")
+            }
             if (minecraftVersion.offlineAccountLogin) {
                 account = account.asOfflineCopy()
             }

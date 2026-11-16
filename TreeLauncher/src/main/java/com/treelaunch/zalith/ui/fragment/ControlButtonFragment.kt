@@ -168,7 +168,7 @@ class ControlButtonFragment : FragmentWithAnim(R.layout.fragment_control_manager
     }
 
     private fun removeLockPath(path: String?): String {
-        return path!!.replace(PathManager.DIR_CTRLMAP_PATH, ".")
+        return path?.replace(PathManager.DIR_CTRLMAP_PATH, ".") ?: "."
     }
 
     private fun showDialog(file: File) {
@@ -264,4 +264,3 @@ class ControlButtonFragment : FragmentWithAnim(R.layout.fragment_control_manager
             .apply(AnimPlayer.Entry(binding.operateLayout, Animations.FadeOutRight))
     }
 }
-

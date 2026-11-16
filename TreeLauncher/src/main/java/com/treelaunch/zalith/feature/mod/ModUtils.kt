@@ -10,7 +10,8 @@ class ModUtils {
 
         @JvmStatic
         fun disableMod(file: File?) {
-            val fileName = file!!.name
+            file ?: return
+            val fileName = file.name
             val fileParent = file.parent
             val newFile = File(fileParent, "$fileName.disabled")
             renameFile(file, newFile)
@@ -18,7 +19,8 @@ class ModUtils {
 
         @JvmStatic
         fun enableMod(file: File?) {
-            val fileName = file!!.name
+            file ?: return
+            val fileName = file.name
             val fileParent = file.parent
             // Only strip the ".disabled" suffix when the file actually has it. Any other file
             // (e.g. a regular ".jar", or a mis-clicked entry) must keep its name, otherwise the

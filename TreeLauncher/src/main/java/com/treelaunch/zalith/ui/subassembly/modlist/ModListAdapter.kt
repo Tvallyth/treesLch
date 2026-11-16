@@ -27,7 +27,7 @@ class ModListAdapter(
     }
 
     override fun onBindViewHolder(holder: InnerHolder, position: Int) {
-        holder.setData(mData!![position])
+        mData?.getOrNull(position)?.let(holder::setData)
     }
 
     override fun getItemCount(): Int {
@@ -37,7 +37,7 @@ class ModListAdapter(
     @SuppressLint("NotifyDataSetChanged")
     fun updateData(newData: List<ModListItemBean>?) {
         mData?.clear()
-        mData?.addAll(newData!!)
+        newData?.let { mData?.addAll(it) }
         super.notifyDataSetChanged()
     }
 

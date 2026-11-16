@@ -38,9 +38,8 @@ class UnpackComponentsTask(val context: Context, val component: Components) : Ab
             i("Unpack Components", "${component.component}: Pack was installed manually, or does not exist...")
             return true
         } else {
-            val fis = FileInputStream(versionFile)
             val release1 = Tools.read(input)
-            val release2 = Tools.read(fis)
+            val release2 = FileInputStream(versionFile).use { Tools.read(it) }
             if (release1 != release2) {
                 requestEmptyParentDir(versionFile)
                 return true
@@ -53,15 +52,15 @@ class UnpackComponentsTask(val context: Context, val component: Components) : Ab
 
     override fun run() {
         listener?.onTaskStart()
-        val fileList = am.list("components/${component.component}")
-        for (fileName in fileList!!) {
+        val fileList = am.list("components/${component.component}") ?: emptyArray()
+        for (fileName in fileList) {
             Tools.copyAssetFile(context, "components/${component.component}/$fileName", "$rootDir/${component.component}", true)
         }
         listener?.onTaskEnd()
     }
 
     private fun requestEmptyParentDir(file: File) {
-        file.parentFile!!.apply {
+        file.parentFile?.apply {
             if (exists() and isDirectory) {
                 FileUtils.deleteDirectory(this)
             }

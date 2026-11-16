@@ -181,6 +181,42 @@ class DownloadHardeningTest {
     }
 
     @Test
+    fun `a monitored download rejects a truncated response and removes the artifact`() {
+        val server = ServerSocket(0, 8, java.net.InetAddress.getByName("127.0.0.1"))
+        val output = File(tempDir, "truncated.bin")
+        try {
+            Thread {
+                try {
+                    server.accept().use { client ->
+                        client.getInputStream().read(ByteArray(4096))
+                        client.getOutputStream().apply {
+                            write(("HTTP/1.1 200 OK\r\nContent-Length: 4096\r\n" +
+                                    "Connection: close\r\n\r\npartial").toByteArray())
+                            flush()
+                        }
+                    }
+                } catch (_: Exception) {
+                }
+            }.apply { isDaemon = true }.start()
+
+            var thrown: Throwable? = null
+            try {
+                DownloadUtils.downloadFileMonitored(
+                    "http://127.0.0.1:${server.localPort}/file",
+                    output,
+                    ByteArray(1024)
+                ) { _, _ -> }
+            } catch (e: Throwable) {
+                thrown = e
+            }
+            assertNotNull("a truncated response must fail", thrown)
+            assertTrue("the truncated artifact must be removed", !output.exists())
+        } finally {
+            server.close()
+        }
+    }
+
+    @Test
     fun `an unresolvable official host falls back to the mirror url`() {
         // .invalid is guaranteed by RFC 2606 to never resolve, so this reproduces the exact
         // UnknownHostException users saw, without touching the network.

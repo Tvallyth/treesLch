@@ -93,12 +93,17 @@ class UpdateUtils {
 
                 @Throws(IOException::class)
                 override fun onResponse(call: Call?, response: Response?) {
-                    if (!response!!.isSuccessful) {
+                    if (response == null) {
+                        showFailToast(context, context.getString(R.string.update_fail))
+                        Logging.e("UpdateLauncher", "Update request returned no response")
+                    } else if (!response.isSuccessful) {
                         showFailToast(context, context.getString(R.string.update_fail_code, response.code))
                         Logging.e("UpdateLauncher", "Unexpected code " + response.code)
                     } else {
                         try {
-                            val jsonObject = JSONObject(response.body!!.string())
+                            val jsonObject = JSONObject(
+                                response.body?.string() ?: throw IOException("Update response has no body")
+                            )
                             val rawBase64 = jsonObject.getString("content")
                             val rawJson = StringUtils.decodeBase64(rawBase64)
 

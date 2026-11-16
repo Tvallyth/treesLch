@@ -85,7 +85,7 @@ class DownloadOptiFineFragment : ModListFragment() {
             })
         })
 
-        if (currentTask!!.isCancelled) return
+        if (currentTask?.isCancelled == true) return
 
         val mcOptiFineVersions = mOptiFineVersions[mcVersion] ?: mOptiFineVersions[mcVersion] ?: run {
             empty()

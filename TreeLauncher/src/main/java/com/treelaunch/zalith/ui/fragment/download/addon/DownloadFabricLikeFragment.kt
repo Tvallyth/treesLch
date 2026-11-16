@@ -69,11 +69,11 @@ abstract class DownloadFabricLikeFragment(val utils: FabricLikeUtils, val icon: 
         val mcVersion = arguments?.getString(BUNDLE_MC_VERSION) ?: throw IllegalArgumentException("The Minecraft version is not passed")
 
         val mFabricVersions: MutableList<FabricVersion> = ArrayList()
-        val loaderVersions: Array<FabricVersion>? = utils.downloadLoaderVersions(force)
+        val loaderVersions = utils.downloadLoaderVersions(force)
         gameVersions.forEach {
             currentTask?.apply { if (isCancelled) return }
             if (it.version == mcVersion) {
-                mFabricVersions.addAll(loaderVersions!!.toList())
+                mFabricVersions.addAll(loaderVersions?.toList().orEmpty())
                 return@forEach
             }
         }

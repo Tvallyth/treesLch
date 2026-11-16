@@ -24,13 +24,13 @@ class ControlInfoData : Comparable<ControlInfoData?> {
     }
 
     private fun compareChar(first: String?, second: String?): Int {
-        val firstLength = first!!.length
-        val secondLength = second!!.length
+        val firstLength = first?.length ?: 0
+        val secondLength = second?.length ?: 0
 
         //遍历两个字符串的字符
         for (i in 0 until min(firstLength.toDouble(), secondLength.toDouble()).toInt()) {
-            val firstChar = first[i].lowercaseChar()
-            val secondChar = second[i].lowercaseChar()
+            val firstChar = first?.get(i)?.lowercaseChar() ?: return -1
+            val secondChar = second?.get(i)?.lowercaseChar() ?: return 1
 
             val compare = firstChar.compareTo(secondChar)
             if (compare != 0) {

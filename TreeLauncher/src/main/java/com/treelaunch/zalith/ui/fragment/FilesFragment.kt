@@ -106,7 +106,7 @@ class FilesFragment : FragmentWithAnim(R.layout.fragment_files) {
             fileRecyclerView.apply {
                 setShowFiles(mShowFiles)
                 setShowFolders(mShowFolders)
-                setTitleListener { title: String? -> currentPath.text = removeLockPath(title!!, mTitleRemoveLockPath) }
+                setTitleListener { title: String? -> currentPath.text = removeLockPath(title.orEmpty(), mTitleRemoveLockPath) }
 
                 setFileSelectedListener(object : FileSelectedListener() {
                     override fun onFileSelected(file: File?, path: String?) {
@@ -144,7 +144,7 @@ class FilesFragment : FragmentWithAnim(R.layout.fragment_files) {
                                     refreshPath()
                                 },
                                 fullPath,
-                                selectedFiles!!
+                                selectedFiles
                             )
                             filesDialog.setCopyButtonClick { operateView.pasteButton.visibility = View.VISIBLE }
                             filesDialog.show()
@@ -175,7 +175,8 @@ class FilesFragment : FragmentWithAnim(R.layout.fragment_files) {
 
                         val file = File(path)
                         //检查路径是否符合要求：最少为最顶部路径、路径是一个文件夹、这个路径存在
-                        if (!path.contains(mLockPath!!) || !file.isDirectory || !file.exists()) {
+                        val lockPath = mLockPath
+                        if (lockPath == null || !path.contains(lockPath) || !file.isDirectory || !file.exists()) {
                             editBox.error = getString(R.string.file_does_not_exist)
                             return@setConfirmListener false
                         }
@@ -192,7 +193,9 @@ class FilesFragment : FragmentWithAnim(R.layout.fragment_files) {
 
             softwarePrivate.setOnClickListener {
                 closeMultiSelect()
-                fileRecyclerView.listFileAt(requireContext().getExternalFilesDir(null))
+                fileRecyclerView.listFileAt(
+                    requireContext().getExternalFilesDir(null) ?: requireContext().filesDir
+                )
             }
             val adapter = fileRecyclerView.adapter
             multiSelectFiles.setOnCheckedChangeListener { _: CompoundButton?, isChecked: Boolean ->
@@ -291,10 +294,14 @@ class FilesFragment : FragmentWithAnim(R.layout.fragment_files) {
 
             fileRecyclerView.apply list@{
                 mListPath?.let {
-                    lockAndListAt(File(mLockPath!!), File(mListPath!!))
-                    return@list
+                    val lockPath = mLockPath
+                    if (lockPath != null) {
+                        lockAndListAt(File(lockPath), File(it))
+                        return@list
+                    }
                 }
-                lockAndListAt(File(mLockPath!!), File(mLockPath!!))
+                val lockPath = mLockPath ?: Environment.getExternalStorageDirectory().absolutePath
+                lockAndListAt(File(lockPath), File(lockPath))
             }
         }
 
@@ -352,7 +359,7 @@ class FilesFragment : FragmentWithAnim(R.layout.fragment_files) {
     private fun removeLockPath(path: String, remove: Boolean): String {
         var string = path
         if (remove) {
-            string = path.replace(mLockPath!!, ".")
+            mLockPath?.let { string = path.replace(it, ".") }
         }
         return string
     }
@@ -403,7 +410,7 @@ class FilesFragment : FragmentWithAnim(R.layout.fragment_files) {
     }
 
     private fun parseBundle() {
-        val bundle = arguments ?: return
+        val bundle = arguments ?: Bundle()
         mLockPath = bundle.getString(BUNDLE_LOCK_PATH, Environment.getExternalStorageDirectory().absolutePath)
         mListPath = bundle.getString(BUNDLE_LIST_PATH, null)
         mShowFiles = bundle.getBoolean(BUNDLE_SHOW_FILE, true)
@@ -429,4 +436,3 @@ class FilesFragment : FragmentWithAnim(R.layout.fragment_files) {
         }
     }
 }
-

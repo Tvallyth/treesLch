@@ -291,7 +291,8 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
         object Diff : DiffUtil.ItemCallback<SkinLibrary.Entry>() {
             override fun areItemsTheSame(a: SkinLibrary.Entry, b: SkinLibrary.Entry) = a.id == b.id
             override fun areContentsTheSame(a: SkinLibrary.Entry, b: SkinLibrary.Entry) =
-                a.name == b.name && a.model == b.model && a.appliedTo() == b.appliedTo()
+                a.name == b.name && a.model == b.model &&
+                    a.appliedTo().toTypedArray().contentEquals(b.appliedTo().toTypedArray())
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Row {

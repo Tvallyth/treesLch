@@ -45,12 +45,16 @@ class CheckSponsor {
 
                 @Throws(IOException::class)
                 override fun onResponse(call: Call?, response: Response?) {
-                    if (!response!!.isSuccessful) {
+                    if (response == null) {
+                        Logging.e("CheckSponsor", "Sponsor request returned no response")
+                        listener.onFailure()
+                    } else if (!response.isSuccessful) {
                         Logging.e("CheckSponsor", "Unexpected code ${response.code}")
+                        listener.onFailure()
                     } else {
                         runCatching {
-                            Objects.requireNonNull(response.body)
-                            val responseBody = response.body!!.string()
+                            val responseBody = response.body?.string()
+                                ?: throw IOException("Sponsor response has no body")
 
                             val originJson = JSONObject(responseBody)
                             val rawBase64 = originJson.getString("content")

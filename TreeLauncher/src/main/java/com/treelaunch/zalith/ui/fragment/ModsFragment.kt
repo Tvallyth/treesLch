@@ -156,10 +156,10 @@ class ModsFragment : FragmentWithAnim(R.layout.fragment_mods) {
                                 Task.runTask(TaskExecutors.getAndroidUI()) {
                                     closeMultiSelect()
                                     refreshPath()
-                                }, fullPath, selectedFiles!!)
+                                }, fullPath, selectedFiles)
                             filesDialog.setCopyButtonClick { operateView.pasteButton.visibility = View.VISIBLE }
                             filesDialog.setMoreButtonClick {
-                                ModToggleHandler(requireContext(), selectedFiles,
+                                ModToggleHandler(requireContext(), selectedFiles ?: emptyList(),
                                     Task.runTask(TaskExecutors.getAndroidUI()) {
                                         closeMultiSelect()
                                         refreshPath()
@@ -347,4 +347,3 @@ class ModsFragment : FragmentWithAnim(R.layout.fragment_mods) {
         }
     }
 }
-

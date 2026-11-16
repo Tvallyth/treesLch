@@ -38,10 +38,10 @@ class CheckNewNotice {
             }
 
             if (!checkCooling()) {
+                isChecking = false
                 return
-            } else {
-                AllSettings.noticeCheck.put(ZHTools.getCurrentTimeMillis()).save()
             }
+            AllSettings.noticeCheck.put(ZHTools.getCurrentTimeMillis()).save()
 
             CallUtils(object : CallbackListener {
                 override fun onFailure(call: Call?) {
@@ -50,12 +50,14 @@ class CheckNewNotice {
 
                 @Throws(IOException::class)
                 override fun onResponse(call: Call?, response: Response?) {
-                    if (!response!!.isSuccessful) {
+                    if (response == null) {
+                        Logging.e("CheckNewNotice", "Notice request returned no response")
+                    } else if (!response.isSuccessful) {
                         Logging.e("CheckNewNotice", "Unexpected code ${response.code}")
                     } else {
                         runCatching {
-                            Objects.requireNonNull(response.body)
-                            val responseBody = response.body!!.string()
+                            val responseBody = response.body?.string()
+                                ?: throw IOException("Notice response has no body")
 
                             val originJson = JSONObject(responseBody)
                             val rawBase64 = originJson.getString("content")

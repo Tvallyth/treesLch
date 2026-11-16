@@ -124,7 +124,7 @@ class MCBBSModPack(private val context: Context, private val zipFile: File?) {
         // `0 until size` avoids the previous inclusive-range out-of-bounds crash. A missing
         // addons array is also invalid pack metadata and should fail gracefully.
         for (i in 0 until (addons?.size ?: 0)) {
-            val addon = addons!![i] ?: continue
+            val addon = addons?.getOrNull(i) ?: continue
             if (addon.id == "game") {
                 version = addon.version
                 continue

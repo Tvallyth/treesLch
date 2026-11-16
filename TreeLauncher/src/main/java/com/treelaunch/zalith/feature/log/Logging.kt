@@ -56,7 +56,8 @@ object Logging {
     }
 
     init {
-        logFile = getLogFile()
+        // Do not resolve PathManager here. Logging can be touched while Application.attachBaseContext
+        // is still running, before LocaleHelper has initialized the lateinit path constants.
         coroutineScope.launch { consumeLogs() }
     }
 
@@ -65,7 +66,17 @@ object Logging {
         val logSuffix = ".txt"
         val maxLogIndex = 10
 
-        val launcherLogDir = File(DIR_LAUNCHER_LOG).apply { if (!exists()) mkdirs() }
+        // Crash handling and early static initialization must never turn a missing path into a
+        // second crash. Once PathManager is initialized this uses the normal launcher directory;
+        // before then it falls back to a best-effort temporary directory.
+        val configuredDirectory = runCatching { DIR_LAUNCHER_LOG }.getOrNull()
+        val fallbackDirectory = File(
+            System.getProperty("java.io.tmpdir") ?: ".",
+            InfoDistributor.LAUNCHER_NAME + "/launcher_log"
+        )
+        val launcherLogDir = File(configuredDirectory ?: fallbackDirectory.absolutePath).apply {
+            if (!exists()) mkdirs()
+        }
 
         val logFiles = launcherLogDir.listFiles { file ->
             file.isFile && file.name.startsWith(logPrefix) && file.name.endsWith(logSuffix)

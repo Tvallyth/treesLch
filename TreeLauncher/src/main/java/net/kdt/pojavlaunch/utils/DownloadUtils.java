@@ -18,6 +18,7 @@ import java.io.InputStream;
 import java.io.InterruptedIOException;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.Callable;
@@ -60,8 +61,27 @@ public class DownloadUtils {
                 os.flush();
                 return; // success
             } catch (InterruptedIOException e) {
-                // Cancellation, not a network failure: retrying would ignore the cancel request.
-                throw e;
+                // SocketTimeoutException extends InterruptedIOException, but a timeout is a
+                // recoverable network failure and must still use the retry path. Other interrupted
+                // I/O is cancellation and must be propagated immediately.
+                if (!(e instanceof SocketTimeoutException)) throw e;
+                lastFailure = e;
+                Logging.w("DownloadUtils", "Attempt " + (attempt + 1) + "/" + MAX_NETWORK_RETRIES
+                        + " timed out for " + url + ": " + e.getMessage());
+                if (writtenThisAttempt > 0) {
+                    // A caller-owned stream cannot be truncated between attempts. Retrying after
+                    // a partial timeout would append a duplicate prefix and corrupt the response.
+                    throw new IOException("Download of " + url + " timed out after "
+                            + writtenThisAttempt + " bytes", e);
+                }
+                if (attempt < MAX_NETWORK_RETRIES - 1) {
+                    try {
+                        Thread.sleep(300L * (attempt + 1));
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                }
             } catch (IOException e) {
                 lastFailure = e;
                 Logging.w("DownloadUtils", "Attempt " + (attempt + 1) + "/" + MAX_NETWORK_RETRIES
@@ -151,11 +171,31 @@ public class DownloadUtils {
                         fos.write(buffer, 0, current);
                         monitor.updateProgress(overall, length);
                     }
+                    if (length >= 0 && overall != length) {
+                        throw new IOException("Incomplete download: received " + overall
+                                + " of " + length + " bytes from " + urlInput);
+                    }
                 }
                 return; // success
             } catch (InterruptedIOException e) {
-                // Cancellation, not a network failure: retrying would ignore the cancel request.
-                throw e;
+                // SocketTimeoutException extends InterruptedIOException, but a timeout is a
+                // recoverable network failure and must still use the retry path. Other interrupted
+                // I/O is cancellation and must be propagated immediately.
+                if (!(e instanceof SocketTimeoutException)) {
+                    org.apache.commons.io.FileUtils.deleteQuietly(outputFile);
+                    throw e;
+                }
+                lastFailure = e;
+                Logging.w("DownloadUtils", "Attempt " + (attempt + 1) + "/" + MAX_NETWORK_RETRIES
+                        + " timed out for " + urlInput + ": " + e.getMessage());
+                if (retryable && attempt < MAX_NETWORK_RETRIES - 1) {
+                    try {
+                        Thread.sleep(300L * (attempt + 1));
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                }
             } catch (IOException e) {
                 lastFailure = e;
                 Logging.w("DownloadUtils", "Attempt " + (attempt + 1) + "/" + MAX_NETWORK_RETRIES
@@ -180,6 +220,8 @@ public class DownloadUtils {
                 if (conn != null) conn.disconnect();
             }
         }
+        // Never leave a truncated artifact that a later install can mistake for a complete file.
+        org.apache.commons.io.FileUtils.deleteQuietly(outputFile);
         // All attempts were consumed; report the last error with the URL for a useful log.
         throw new IOException("Unable to download from " + urlInput + ": "
                 + (lastFailure == null ? "unknown error" : lastFailure.getMessage()), lastFailure);
@@ -290,4 +332,3 @@ public class DownloadUtils {
         }
     }
 }
-

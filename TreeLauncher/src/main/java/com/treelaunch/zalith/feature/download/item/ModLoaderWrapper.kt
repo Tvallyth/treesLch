@@ -87,12 +87,14 @@ class ModLoaderWrapper(
         val baseIntent = Intent(context, JavaGUILauncherActivity::class.java)
         when (modLoader) {
             ModLoader.FORGE -> {
-                InstallArgsUtils(minecraftVersion, versionId!!).setForge(baseIntent, modInstallerJar, customName)
+                InstallArgsUtils(minecraftVersion, versionId ?: throw IllegalStateException("Forge version ID is unavailable"))
+                    .setForge(baseIntent, modInstallerJar, customName)
                 return baseIntent
             }
 
             ModLoader.NEOFORGE -> {
-                InstallArgsUtils(minecraftVersion, versionId!!).setNeoForge(baseIntent, modInstallerJar, customName)
+                InstallArgsUtils(minecraftVersion, versionId ?: throw IllegalStateException("NeoForge version ID is unavailable"))
+                    .setNeoForge(baseIntent, modInstallerJar, customName)
                 return baseIntent
             }
 

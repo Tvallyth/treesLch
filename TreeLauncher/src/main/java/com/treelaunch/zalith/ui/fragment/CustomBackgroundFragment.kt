@@ -91,7 +91,8 @@ class CustomBackgroundFragment : FragmentWithAnim(R.layout.fragment_custom_backg
 
                 setFileSelectedListener(object : FileSelectedListener() {
                     override fun onFileSelected(file: File?, path: String?) {
-                        val fileName = file!!.name
+                        if (file == null) return
+                        val fileName = file.name
 
                         val image = isImage(file)
                         val filesButton = FilesButton()

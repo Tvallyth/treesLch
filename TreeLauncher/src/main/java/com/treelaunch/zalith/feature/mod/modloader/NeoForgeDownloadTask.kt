@@ -32,7 +32,7 @@ class NeoForgeDownloadTask(neoforgeVersion: String) : InstallTask, DownloaderFee
     @Throws(Exception::class)
     override fun run(customName: String): File? {
         var outputFile: File? = null
-        if (if (mLoaderVersion!!.contains("1.20.1")) determineNeoForgedForgeDownloadUrl() else determineNeoForgeDownloadUrl()) {
+        if (if (mLoaderVersion?.contains("1.20.1") == true) determineNeoForgedForgeDownloadUrl() else determineNeoForgeDownloadUrl()) {
             outputFile = downloadNeoForge()
         }
         ProgressLayout.clearProgress(ProgressLayout.INSTALL_RESOURCE)
@@ -45,7 +45,7 @@ class NeoForgeDownloadTask(neoforgeVersion: String) : InstallTask, DownloaderFee
             ProgressLayout.INSTALL_RESOURCE,
             progress100,
             R.string.mod_download_progress,
-            mLoaderVersion
+            mLoaderVersion ?: ""
         )
     }
 
@@ -55,16 +55,21 @@ class NeoForgeDownloadTask(neoforgeVersion: String) : InstallTask, DownloaderFee
             ProgressLayout.INSTALL_RESOURCE,
             0,
             R.string.mod_download_progress,
-            mLoaderVersion
+            mLoaderVersion ?: ""
         )
         val destinationFile = File(PathManager.DIR_CACHE, "neoforge-installer.jar")
         val buffer = ByteArray(8192)
-        DownloadUtils.downloadFileMonitored(mDownloadUrl, destinationFile, buffer, this)
+        DownloadUtils.downloadFileMonitored(
+            mDownloadUrl ?: throw IOException("NeoForge download URL is unavailable"),
+            destinationFile,
+            buffer,
+            this
+        )
         return destinationFile
     }
 
     private fun determineDownloadUrl(findVersion: Boolean): Boolean {
-        if (mDownloadUrl != null && mLoaderVersion != null) return true
+        if (mDownloadUrl != null) return true
         ProgressKeeper.submitProgress(
             ProgressLayout.INSTALL_RESOURCE,
             0,
@@ -88,7 +93,7 @@ class NeoForgeDownloadTask(neoforgeVersion: String) : InstallTask, DownloaderFee
 
     private fun findVersion(neoForgeUtils: List<String>?, installerUrl: String): Boolean {
         if (neoForgeUtils == null) return false
-        val versionStart = "$mGameVersion-$mLoaderVersion"
+        val versionStart = "${mGameVersion ?: return false}-${mLoaderVersion ?: return false}"
         for (versionName in neoForgeUtils) {
             if (!versionName.startsWith(versionStart)) continue
             mLoaderVersion = versionName
@@ -100,14 +105,17 @@ class NeoForgeDownloadTask(neoforgeVersion: String) : InstallTask, DownloaderFee
 
     @Throws(Exception::class)
     fun findNeoForgeVersion(): Boolean {
-        return findVersion(downloadNeoForgeVersions(false), getNeoForgeInstallerUrl(mLoaderVersion))
+        return findVersion(
+            downloadNeoForgeVersions(false),
+            getNeoForgeInstallerUrl(mLoaderVersion ?: throw IOException("NeoForge version is unavailable"))
+        )
     }
 
     @Throws(Exception::class)
     fun findNeoForgedForgeVersion(): Boolean {
         return findVersion(
             downloadNeoForgedForgeVersions(false),
-            getNeoForgedForgeInstallerUrl(mLoaderVersion)
+            getNeoForgedForgeInstallerUrl(mLoaderVersion ?: throw IOException("NeoForged Forge version is unavailable"))
         )
     }
 }

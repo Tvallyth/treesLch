@@ -80,9 +80,9 @@ abstract class FileHandler(
     abstract fun onEnd()
 
     private fun cancelTask() {
-        currentTask?.let {
-            if (!currentTask!!.isDone) {
-                currentTask?.cancel(true)
+        currentTask?.let { task ->
+            if (!task.isDone) {
+                task.cancel(true)
                 timer?.let { timer?.cancel() }
             }
         }

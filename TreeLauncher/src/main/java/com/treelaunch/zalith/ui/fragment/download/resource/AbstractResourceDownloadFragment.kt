@@ -289,7 +289,7 @@ abstract class AbstractResourceDownloadFragment(
         binding.recyclerView.scrollToPosition(0)
 
         if (mTaskInProgress != null) {
-            mTaskInProgress!!.cancel(true)
+            mTaskInProgress?.cancel(true)
             mTaskInProgress = null
         }
         this.mLastPage = false

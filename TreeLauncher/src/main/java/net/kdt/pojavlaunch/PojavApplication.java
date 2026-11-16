@@ -48,8 +48,22 @@ public class PojavApplication extends Application {
 		com.treelaunch.zalith.feature.skin.LocalSkinServer.INSTANCE.warmUp();
 
 		Thread.setDefaultUncaughtExceptionHandler((thread, th) -> {
-			boolean storagePermAllowed = (Build.VERSION.SDK_INT >= 29 || ActivityCompat.checkSelfPermission(PojavApplication.this, android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) && Tools.checkStorageRoot();
-			File crashFile = new File(storagePermAllowed ? PathManager.DIR_LAUNCHER_LOG : PathManager.DIR_DATA, "latestcrash.txt");
+			boolean storagePermAllowed = false;
+			try {
+				storagePermAllowed = (Build.VERSION.SDK_INT >= 29 || ActivityCompat.checkSelfPermission(PojavApplication.this, android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) && Tools.checkStorageRoot();
+			} catch (Throwable ignored) {
+				// Keep the crash handler itself non-fatal when storage/path initialization was the
+				// thing that failed.
+			}
+			File crashDirectory;
+			try {
+				crashDirectory = new File(storagePermAllowed ? PathManager.DIR_LAUNCHER_LOG : PathManager.DIR_DATA);
+			} catch (Throwable ignored) {
+				// A crash can happen before attachBaseContext has initialized PathManager. The crash
+				// handler must still be able to write a report instead of crashing a second time.
+				crashDirectory = getFilesDir();
+			}
+			File crashFile = new File(crashDirectory, "latestcrash.txt");
 			try {
 				// Write to file, since some devices may not able to show error
 				FileUtils.ensureParentDirectory(crashFile);
