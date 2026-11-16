@@ -114,9 +114,7 @@ object Logging {
 
         // Rotate before writing. Closing the old writer first keeps the file consistent.
         if (current.exists() && current.length() >= MAX_LOG_SIZE) {
-            flushWriter()
-            writer?.close()
-            writer = null
+            closeWriter()
             logFile = getLogFile()
             isLauncherInfoWritten = false
         }
@@ -137,6 +135,13 @@ object Logging {
 
     private fun flushWriter() {
         writer?.flush()
+        unflushed = 0
+    }
+
+    /** Close the current writer so rotation cannot leak the previous file handle. */
+    private fun closeWriter() {
+        runCatching { writer?.close() }
+        writer = null
         unflushed = 0
     }
 

@@ -50,34 +50,37 @@ class CheckNewNotice {
 
                 @Throws(IOException::class)
                 override fun onResponse(call: Call?, response: Response?) {
-                    if (response == null) {
-                        Logging.e("CheckNewNotice", "Notice request returned no response")
-                    } else if (!response.isSuccessful) {
-                        Logging.e("CheckNewNotice", "Unexpected code ${response.code}")
-                    } else {
-                        runCatching {
-                            val responseBody = response.body?.string()
-                                ?: throw IOException("Notice response has no body")
+                    try {
+                        if (response == null) {
+                            Logging.e("CheckNewNotice", "Notice request returned no response")
+                        } else if (!response.isSuccessful) {
+                            Logging.e("CheckNewNotice", "Unexpected code ${response.code}")
+                        } else {
+                            runCatching {
+                                val responseBody = response.body?.string()
+                                    ?: throw IOException("Notice response has no body")
 
-                            val originJson = JSONObject(responseBody)
-                            val rawBase64 = originJson.getString("content")
-                            //base64解码，因为这里读取的是一个经过Base64加密后的文本
-                            val rawJson = StringUtils.decodeBase64(rawBase64)
+                                val originJson = JSONObject(responseBody)
+                                val rawBase64 = originJson.getString("content")
+                                //base64解码，因为这里读取的是一个经过Base64加密后的文本
+                                val rawJson = StringUtils.decodeBase64(rawBase64)
 
-                            val noticeJson = Tools.GLOBAL_GSON.fromJson(rawJson, NoticeJsonObject::class.java)
+                                val noticeJson = Tools.GLOBAL_GSON.fromJson(rawJson, NoticeJsonObject::class.java)
 
-                            //获取通知消息
-                            val language = ZHTools.getSystemLanguage()
-                            val title = getLanguageText(language, noticeJson.title)
-                            val content = getLanguageText(language, noticeJson.content)
+                                //获取通知消息
+                                val language = ZHTools.getSystemLanguage()
+                                val title = getLanguageText(language, noticeJson.title)
+                                val content = getLanguageText(language, noticeJson.content)
 
-                            noticeInfo = NoticeInfo(title, content, noticeJson.date, noticeJson.numbering)
-                            listener.onSuccessful(noticeInfo)
-                        }.getOrElse { e ->
-                            Logging.e("Check New Notice", "Failed to resolve the notice.", e)
+                                noticeInfo = NoticeInfo(title, content, noticeJson.date, noticeJson.numbering)
+                                listener.onSuccessful(noticeInfo)
+                            }.getOrElse { e ->
+                                Logging.e("Check New Notice", "Failed to resolve the notice.", e)
+                            }
                         }
+                    } finally {
+                        isChecking = false
                     }
-                    isChecking = false
                 }
             }, "${UrlManager.URL_GITHUB_HOME}launcher_notice.json", null).enqueue()
         }
