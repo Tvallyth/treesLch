@@ -12,7 +12,10 @@ import java.io.File;
 import java.io.IOException;
 import java.net.ConnectException;
 import java.net.MalformedURLException;
+import java.net.SocketException;
+import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
+import javax.net.ssl.SSLException;
 import java.util.Objects;
 
 public class DownloadMirror {
@@ -36,7 +39,11 @@ public class DownloadMirror {
         Throwable current = failure;
         int guard = 0;
         while (current != null && guard++ < 8) {
-            if (current instanceof UnknownHostException || current instanceof ConnectException) {
+            // Timeouts, resets ("Socket closed", "Connection reset") and TLS drops mean the official
+            // host is not usable from this network right now, so the mirror is worth a try too.
+            if (current instanceof UnknownHostException || current instanceof ConnectException
+                    || current instanceof SocketTimeoutException || current instanceof SocketException
+                    || current instanceof SSLException) {
                 return true;
             }
             Throwable next = current.getCause();

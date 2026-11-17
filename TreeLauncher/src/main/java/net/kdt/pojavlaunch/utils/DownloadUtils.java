@@ -76,7 +76,7 @@ public class DownloadUtils {
                 }
                 if (attempt < MAX_NETWORK_RETRIES - 1) {
                     try {
-                        Thread.sleep(300L * (attempt + 1));
+                        Thread.sleep(1500L * (attempt + 1));
                     } catch (InterruptedException interrupted) {
                         Thread.currentThread().interrupt();
                         break;
@@ -93,7 +93,7 @@ public class DownloadUtils {
                 }
                 if (retryable && attempt < MAX_NETWORK_RETRIES - 1) {
                     try {
-                        Thread.sleep(300L * (attempt + 1));
+                        Thread.sleep(1500L * (attempt + 1));
                     } catch (InterruptedException interrupted) {
                         Thread.currentThread().interrupt();
                         break;
@@ -190,7 +190,7 @@ public class DownloadUtils {
                         + " timed out for " + urlInput + ": " + e.getMessage());
                 if (retryable && attempt < MAX_NETWORK_RETRIES - 1) {
                     try {
-                        Thread.sleep(300L * (attempt + 1));
+                        Thread.sleep(1500L * (attempt + 1));
                     } catch (InterruptedException interrupted) {
                         Thread.currentThread().interrupt();
                         break;
@@ -203,7 +203,7 @@ public class DownloadUtils {
                 // A short backoff gives a flaky DNS/network a chance to recover before retrying.
                 if (retryable && attempt < MAX_NETWORK_RETRIES - 1) {
                     try {
-                        Thread.sleep(300L * (attempt + 1));
+                        Thread.sleep(1500L * (attempt + 1));
                     } catch (InterruptedException interrupted) {
                         Thread.currentThread().interrupt();
                         break;

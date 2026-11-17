@@ -158,7 +158,7 @@ class AllSettings {
         val downloadSource = StringSettingUnit("downloadSource", "default")
 
         @JvmStatic
-        val maxDownloadThreads = IntSettingUnit("maxDownloadThreads", 64)
+        val maxDownloadThreads = IntSettingUnit("maxDownloadThreads", 16)
 
         @JvmStatic
         val launcherTheme = StringSettingUnit("launcherTheme", "system")

@@ -16,6 +16,13 @@ class UrlManager {
         private const val URL_USER_AGENT: String = "${InfoDistributor.LAUNCHER_NAME}/${BuildConfig.VERSION_NAME}"
         @JvmField
         val TIME_OUT = Pair(8000, TimeUnit.MILLISECONDS)
+        /**
+         * Read (idle) timeout for a single socket. Kept separate from the connect timeout: on slow
+         * mobile data with many parallel downloads, a healthy connection can easily go 8s without
+         * receiving a byte, which used to abort the whole install with "SocketTimeoutException".
+         */
+        @JvmField
+        val READ_TIME_OUT = 30000
         const val URL_GITHUB_HOME: String = "https://api.github.com/repos/Tvallyth/treesLch/contents/"
         const val URL_MCMOD: String = "https://www.mcmod.cn/"
         const val URL_MINECRAFT: String = "https://www.minecraft.net/"
@@ -30,7 +37,7 @@ class UrlManager {
             val connection = url.openConnection()
             connection.setRequestProperty("User-Agent", URL_USER_AGENT)
             connection.setConnectTimeout(TIME_OUT.first)
-            connection.setReadTimeout(TIME_OUT.first)
+            connection.setReadTimeout(READ_TIME_OUT)
 
             return connection
         }
@@ -61,8 +68,13 @@ class UrlManager {
          */
         @JvmStatic
         fun createOkHttpClientBuilder(action: (OkHttpClient.Builder) -> Unit = { }): OkHttpClient.Builder {
+            // callTimeout bounds the WHOLE request (connect + body). 8s total failed skin downloads
+            // and logins on slow mobile data, so connect/read are bounded separately and the whole
+            // call gets a generous ceiling instead.
             return OkHttpClient.Builder()
-                .callTimeout(TIME_OUT.first.toLong(), TIME_OUT.second)
+                .connectTimeout(TIME_OUT.first.toLong(), TIME_OUT.second)
+                .readTimeout(READ_TIME_OUT.toLong(), TimeUnit.MILLISECONDS)
+                .callTimeout(60, TimeUnit.SECONDS)
                 .apply(action)
         }
     }

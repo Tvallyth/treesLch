@@ -124,7 +124,9 @@ public class MinecraftDownloader {
 
     @NonNull
     private ThreadPoolExecutor createThreadPoolExecutor() {
-        int maxThreads = AllSettings.getMaxDownloadThreads().getValue();
+        // More than ~32 sockets to one CDN only splits the bandwidth so thin that individual
+        // connections stall past the read timeout on mobile data.
+        int maxThreads = Math.max(1, Math.min(AllSettings.getMaxDownloadThreads().getValue(), 32));
         if (mScheduledDownloadTasks.size() <= maxThreads) {
             maxThreads = mScheduledDownloadTasks.size();
         }
