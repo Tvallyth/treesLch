@@ -14,9 +14,11 @@ import java.net.ConnectException;
 import java.net.MalformedURLException;
 import java.net.SocketException;
 import java.net.SocketTimeoutException;
+import java.net.URI;
 import java.net.UnknownHostException;
 import javax.net.ssl.SSLException;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class DownloadMirror {
     public static final int DOWNLOAD_CLASS_LIBRARIES = 0;
@@ -29,6 +31,57 @@ public class DownloadMirror {
             "https://bmclapi2.bangbang93.com",
             "https://bmclapi2.bangbang93.com/assets"
     };
+
+    // ---- Host circuit breaker ----------------------------------------------------------
+    // A stalled host costs EVERY queued file a full retry cascade (3 attempts x read timeout
+    // plus backoff) before the other source is tried. With thousands of assets that turns one
+    // stalling CDN into hours of near-only timeouts, so failures are remembered per host:
+    // after HOST_FAILURE_THRESHOLD consecutive failures the host rests for HOST_COOLDOWN_MS
+    // and the other source (mirror or official) is used straight away. A success clears it.
+    static volatile long HOST_COOLDOWN_MS = 120_000L;
+    private static final int HOST_FAILURE_THRESHOLD = 2;
+    private static final ConcurrentHashMap<String, Integer> sHostFailures = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<String, Long> sHostCooldownUntil = new ConcurrentHashMap<>();
+
+    /** Called when a download from the URL's host failed; may put the host on cooldown. */
+    static void recordHostFailure(String url) {
+        String host = hostOf(url);
+        if (host == null) return;
+        if (sHostFailures.merge(host, 1, Integer::sum) >= HOST_FAILURE_THRESHOLD) {
+            sHostCooldownUntil.put(host, System.currentTimeMillis() + HOST_COOLDOWN_MS);
+        }
+    }
+
+    /** Called when a download from the URL's host succeeded; clears its failure state. */
+    static void recordHostSuccess(String url) {
+        String host = hostOf(url);
+        if (host == null) return;
+        sHostFailures.remove(host);
+        sHostCooldownUntil.remove(host);
+    }
+
+    /** True when the host recently failed repeatedly and other downloads must skip it. */
+    static boolean isHostCoolingDown(String url) {
+        String host = hostOf(url);
+        if (host == null) return false;
+        Long until = sHostCooldownUntil.get(host);
+        if (until == null) return false;
+        if (until < System.currentTimeMillis()) {
+            // Cooldown expired: reset the state so failures have to accumulate again.
+            sHostCooldownUntil.remove(host, until);
+            sHostFailures.remove(host);
+            return false;
+        }
+        return true;
+    }
+
+    private static String hostOf(String url) {
+        try {
+            return new URI(url).getHost();
+        } catch (Exception e) {
+            return null;
+        }
+    }
 
     /**
      * True when the failure is "this host cannot be reached at all", as opposed to the file simply
@@ -90,16 +143,19 @@ public class DownloadMirror {
     public static void downloadFileMirrored(int downloadClass, String urlInput, File outputFile,
                                             @Nullable byte[] buffer, Tools.DownloaderFeedback monitor) throws IOException {
         IOException lastFailure = null;
+        boolean officialSkipped = false;
 
         // Try the mirror first (only when a mirror is actually selected and mapped to a different
         // URL). With the "default" source this is skipped entirely instead of pointlessly
         // requesting the exact same failing URL twice.
         String mirrorUrl = getMirrorMapping(downloadClass, urlInput);
-        if (!mirrorUrl.equals(urlInput)) {
+        if (!mirrorUrl.equals(urlInput) && !isHostCoolingDown(mirrorUrl)) {
             try {
                 DownloadUtils.downloadFileMonitored(mirrorUrl, outputFile, buffer, monitor);
+                recordHostSuccess(mirrorUrl);
                 return;
             } catch (IOException e) {
+                recordHostFailure(mirrorUrl);
                 lastFailure = e;
                 Logging.w("DownloadMirror", "Mirror download failed: " + mirrorUrl, e);
                 Logging.i("DownloadMirror", "Falling back to the official source");
@@ -107,26 +163,50 @@ public class DownloadMirror {
         }
 
         // Official source. downloadFileMonitored already retries DNS/timeout errors internally.
-        try {
-            DownloadUtils.downloadFileMonitored(urlInput, outputFile, buffer, monitor);
-            return;
-        } catch (IOException e) {
-            // Surface the mirror error too if both failed, for a clearer log.
-            if (lastFailure != null) e.addSuppressed(lastFailure);
-            lastFailure = e;
+        // When the host is cooling down (it just stalled repeatedly) skip it: one more guaranteed
+        // 3x-timeout cascade against it helps nobody, the fallback mirror below is tried instead.
+        if (!isHostCoolingDown(urlInput)) {
+            try {
+                DownloadUtils.downloadFileMonitored(urlInput, outputFile, buffer, monitor);
+                recordHostSuccess(urlInput);
+                return;
+            } catch (IOException e) {
+                recordHostFailure(urlInput);
+                // Surface the mirror error too if both failed, for a clearer log.
+                if (lastFailure != null) e.addSuppressed(lastFailure);
+                lastFailure = e;
+            }
+        } else {
+            officialSkipped = true;
         }
 
         // Last resort: the official host itself is unreachable (DNS blocked, no route). Try the
         // public mirror even though the user selected the official source, so an install does not
         // die on "Unable to resolve host resources.download.minecraft.net".
-        if (!isUnreachable(lastFailure)) throw lastFailure;
+        // A cancelled install also looks like a timeout or a "socket closed" failure, so the
+        // interrupt flag must be honored here: falling back to the mirror after the user pressed
+        // cancel would keep downloading instead of stopping.
+        if (Thread.currentThread().isInterrupted()) {
+            throw lastFailure != null ? lastFailure
+                    : new IOException("Download cancelled while sources are in cooldown for " + urlInput);
+        }
+        if (lastFailure != null && !officialSkipped && !isUnreachable(lastFailure)) throw lastFailure;
         String fallbackUrl = getFallbackMirrorUrl(downloadClass, urlInput);
-        if (fallbackUrl == null || fallbackUrl.equals(urlInput)) throw lastFailure;
+        if (fallbackUrl == null || fallbackUrl.equals(urlInput)) {
+            throw lastFailure != null ? lastFailure
+                    : new IOException("No download source is currently reachable for " + urlInput);
+        }
+        if (isHostCoolingDown(fallbackUrl)) {
+            throw lastFailure != null ? lastFailure
+                    : new IOException("All download sources are in cooldown for " + urlInput);
+        }
         Logging.w("DownloadMirror", "Official host unreachable, trying mirror " + fallbackUrl);
         try {
             DownloadUtils.downloadFileMonitored(fallbackUrl, outputFile, buffer, monitor);
+            recordHostSuccess(fallbackUrl);
         } catch (IOException fallbackFailure) {
-            fallbackFailure.addSuppressed(lastFailure);
+            recordHostFailure(fallbackUrl);
+            if (lastFailure != null) fallbackFailure.addSuppressed(lastFailure);
             throw fallbackFailure;
         }
     }
@@ -141,29 +221,56 @@ public class DownloadMirror {
      */
     public static void downloadFileMirrored(int downloadClass, String urlInput, File outputFile) throws IOException {
         String mirrorUrl = getMirrorMapping(downloadClass, urlInput);
-        if (!mirrorUrl.equals(urlInput)) {
+        IOException lastFailure = null;
+        boolean officialSkipped = false;
+        if (!mirrorUrl.equals(urlInput) && !isHostCoolingDown(mirrorUrl)) {
             try {
                 DownloadUtils.downloadFile(mirrorUrl, outputFile);
+                recordHostSuccess(mirrorUrl);
                 return;
             } catch (IOException e) {
+                recordHostFailure(mirrorUrl);
+                lastFailure = e;
                 Logging.w("DownloadMirror", "Mirror download failed: " + mirrorUrl, e);
                 Logging.i("DownloadMirror", "Falling back to default source");
             }
         }
-        try {
-            DownloadUtils.downloadFile(urlInput, outputFile);
-            return;
-        } catch (IOException e) {
-            if (!isUnreachable(e)) throw e;
-            String fallbackUrl = getFallbackMirrorUrl(downloadClass, urlInput);
-            if (fallbackUrl == null || fallbackUrl.equals(urlInput)) throw e;
-            Logging.w("DownloadMirror", "Official host unreachable, trying mirror " + fallbackUrl);
+        if (!isHostCoolingDown(urlInput)) {
             try {
-                DownloadUtils.downloadFile(fallbackUrl, outputFile);
-            } catch (IOException fallbackFailure) {
-                fallbackFailure.addSuppressed(e);
-                throw fallbackFailure;
+                DownloadUtils.downloadFile(urlInput, outputFile);
+                recordHostSuccess(urlInput);
+                return;
+            } catch (IOException e) {
+                recordHostFailure(urlInput);
+                lastFailure = e;
             }
+        } else {
+            officialSkipped = true;
+        }
+        // Same guards as the monitored variant above: a failure that is not a "host unusable"
+        // one (a 404) and a cancelled download must not trigger the fallback.
+        if (Thread.currentThread().isInterrupted()
+                || (lastFailure != null && !officialSkipped && !isUnreachable(lastFailure))) {
+            throw lastFailure != null ? lastFailure
+                    : new IOException("Download cancelled while sources are in cooldown for " + urlInput);
+        }
+        String fallbackUrl = getFallbackMirrorUrl(downloadClass, urlInput);
+        if (fallbackUrl == null || fallbackUrl.equals(urlInput)) {
+            throw lastFailure != null ? lastFailure
+                    : new IOException("No download source is currently reachable for " + urlInput);
+        }
+        if (isHostCoolingDown(fallbackUrl)) {
+            throw lastFailure != null ? lastFailure
+                    : new IOException("All download sources are in cooldown for " + urlInput);
+        }
+        Logging.w("DownloadMirror", "Official host unreachable, trying mirror " + fallbackUrl);
+        try {
+            DownloadUtils.downloadFile(fallbackUrl, outputFile);
+            recordHostSuccess(fallbackUrl);
+        } catch (IOException fallbackFailure) {
+            recordHostFailure(fallbackUrl);
+            if (lastFailure != null) fallbackFailure.addSuppressed(lastFailure);
+            throw fallbackFailure;
         }
     }
 
@@ -189,7 +296,8 @@ public class DownloadMirror {
         try {
             return DownloadUtils.getContentLength(urlInput);
         } catch (IOException e) {
-            if (!isUnreachable(e)) throw e;
+            // Same cancel guard as above: a cancelled download must not be retried on the mirror.
+            if (!isUnreachable(e) || Thread.currentThread().isInterrupted()) throw e;
             String fallbackUrl = getFallbackMirrorUrl(downloadClass, urlInput);
             if (fallbackUrl == null || fallbackUrl.equals(urlInput)) throw e;
             Logging.w("DownloadMirror", "Content length: official host unreachable, trying mirror");
@@ -225,7 +333,8 @@ public class DownloadMirror {
         try {
             return DownloadUtils.downloadString(urlInput);
         } catch (IOException e) {
-            if (!isUnreachable(e)) throw e;
+            // Same cancel guard as above: a cancelled download must not be retried on the mirror.
+            if (!isUnreachable(e) || Thread.currentThread().isInterrupted()) throw e;
             String fallbackUrl = getFallbackMirrorUrl(downloadClass, urlInput);
             if (fallbackUrl == null || fallbackUrl.equals(urlInput)) throw e;
             Logging.w("DownloadMirror", "String download: official host unreachable, trying mirror");

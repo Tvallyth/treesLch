@@ -519,7 +519,10 @@ public class MinecraftDownloader {
 
         @Override
         public void updateProgress(long curr, long max) {
-            long delta = curr - mLastCurr;
+            // A retry or a mirror fallback restarts this attempt at zero; without the clamp the
+            // negative delta would drive both counters backwards and make the progress bar and
+            // the speed meter jump around.
+            long delta = Math.max(0L, curr - mLastCurr);
             mProcessedSizeCounter.addAndGet(delta);
             mInternetUsageCounter.addAndGet(delta);
             mLastCurr = curr;

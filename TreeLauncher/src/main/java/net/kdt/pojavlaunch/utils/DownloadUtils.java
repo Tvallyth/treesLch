@@ -127,6 +127,12 @@ public class DownloadUtils {
         FileUtils.ensureParentDirectory(out);
         try (FileOutputStream fileOutputStream = new FileOutputStream(out)) {
             download(url, fileOutputStream);
+        } catch (IOException e) {
+            // A mid-body failure leaves a truncated artifact behind. Delete it: ensureSha1 skips
+            // existing files whose SHA1 is unknown, so the next install would silently accept the
+            // partial file as complete and produce a broken game directory.
+            org.apache.commons.io.FileUtils.deleteQuietly(out);
+            throw e;
         }
     }
 
