@@ -110,6 +110,7 @@ public class MinecraftAccount {
         if(!accountExists(uniqueUUID)) return null;
         try {
             MinecraftAccount acc = parse(Tools.read(PathManager.DIR_ACCOUNT_NEW + "/" + uniqueUUID));
+            if (acc == null) return null; /* truncated/empty JSON must not become an NPE on the UI thread */
             if (acc.accessToken == null) {
                 acc.accessToken = "0";
             }

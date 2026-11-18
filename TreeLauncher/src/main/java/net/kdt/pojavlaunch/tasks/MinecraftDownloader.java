@@ -49,6 +49,8 @@ public class MinecraftDownloader {
     private File mSourceJarFile; // The source client JAR picked during the inheritance process
     private File mTargetJarFile; // The destination client JAR to which the source will be copied to.
     private boolean mUseFileCounter; // Whether a file counter or a size counter should be used for progress
+    /** Guards against cyclic inheritsFrom chains in cached/third-party version JSONs. */
+    private final java.util.Set<String> mProcessedVersions = new java.util.HashSet<>();
 
     private static final ThreadLocal<byte[]> sThreadLocalDownloadBuffer = new ThreadLocal<>();
 
@@ -130,21 +132,25 @@ public class MinecraftDownloader {
         // More than ~32 sockets to one CDN only splits the bandwidth so thin that individual
         // connections stall past the read timeout on mobile data.
         int maxThreads = Math.max(1, Math.min(AllSettings.getMaxDownloadThreads().getValue(), 32));
-        if (mScheduledDownloadTasks.size() <= maxThreads) {
-            maxThreads = mScheduledDownloadTasks.size();
+        // A fully cached version has zero tasks. maximumPoolSize must still be >= corePoolSize,
+        // otherwise ThreadPoolExecutor throws and a cached install "fails" with nothing to do.
+        int taskCount = Math.max(1, mScheduledDownloadTasks.size());
+        maxThreads = Math.min(maxThreads, taskCount);
+        if (maxThreads <= 1) {
+            maxThreads = 1;
         }
         return new ThreadPoolExecutor(
                 Math.max(1, (int) (maxThreads / 2)),
                 maxThreads,
                 500,
                 TimeUnit.MILLISECONDS,
-                new ArrayBlockingQueue<>(mScheduledDownloadTasks.size(), false)
+                new ArrayBlockingQueue<>(taskCount)
         );
     }
 
     private void reportProgressFileCounter(double speed) {
         long dlFileCounter = mProcessedFileCounter.get();
-        int progress = (int)((dlFileCounter * 100L) / mTotalFileCount);
+        int progress = (int)((dlFileCounter * 100L) / Math.max(1L, mTotalFileCount));
         ProgressLayout.setProgress(ProgressLayout.DOWNLOAD_MINECRAFT, progress,
                 R.string.newdl_downloading_game_files, dlFileCounter,
                 mTotalFileCount, speed);
@@ -153,7 +159,7 @@ public class MinecraftDownloader {
         long dlFileSize = mProcessedSizeCounter.get();
         double dlSizeMegabytes = (double) dlFileSize / ONE_MEGABYTE;
         double dlTotalMegabytes = (double) mTotalSize / ONE_MEGABYTE;
-        int progress = (int)((dlFileSize * 100L) / mTotalSize);
+        int progress = (int)((dlFileSize * 100L) / Math.max(1L, mTotalSize));
         ProgressLayout.setProgress(ProgressLayout.DOWNLOAD_MINECRAFT, progress,
                 R.string.newdl_downloading_game_files_size, dlSizeMegabytes, dlTotalMegabytes, speed);
     }
@@ -246,6 +252,14 @@ public class MinecraftDownloader {
      * @throws IOException if the download of any of the metadata files fails
      */
     private void downloadAndProcessMetadata(JMinecraftVersionList.Version verInfo, String versionName) throws IOException, MirrorTamperedException {
+        if (verInfo == null || versionName == null) {
+            throw new IOException("Version metadata is missing for " + versionName);
+        }
+        if (!mProcessedVersions.add(versionName)) {
+            // A self-referencing inheritsFrom chain used to recurse until StackOverflowError.
+            Logging.w("MinecraftDownloader", "Skipping already processed version " + versionName);
+            return;
+        }
         File versionJsonFile;
         if(verInfo != null) versionJsonFile = downloadGameJson(verInfo);
         else versionJsonFile = createGameJsonPath(versionName);
@@ -372,7 +386,12 @@ public class MinecraftDownloader {
         growDownloadList(assetNames.size());
         for(String asset : assetNames) {
             JAssetInfo assetInfo = assetObjects.get(asset);
-            if(assetInfo == null) continue;
+            if (assetInfo == null) continue;
+            // A single malformed asset used to abort the entire version install.
+            if (assetInfo.hash == null || assetInfo.hash.length() < 2) {
+                Logging.w("MinecraftDownloader", "Skipping asset with an invalid hash: " + asset);
+                continue;
+            }
             File targetFile;
             String hashedPath = assetInfo.hash.substring(0, 2) + File.separator + assetInfo.hash;
             String basePath = assets.mapToResources ? ProfilePathHome.getResourcesHome() : ProfilePathHome.getAssetsHome();

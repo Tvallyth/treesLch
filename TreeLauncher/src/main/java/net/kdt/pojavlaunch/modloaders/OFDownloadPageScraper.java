@@ -26,6 +26,8 @@ public class OFDownloadPageScraper implements TagNodeVisitor {
         if(isDownloadUrl(parentNode, htmlNode)) {
             TagNode tagNode = (TagNode) htmlNode;
             String href = tagNode.getAttributeByName("href");
+            // Some OptiFine download links are <a onclick=...> with no href at all.
+            if (href == null || href.isEmpty()) return true;
             if(!href.startsWith("https://")) href = "https://optifine.net/"+href;
             this.mDownloadFullUrl = href;
             return false;

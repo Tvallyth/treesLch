@@ -147,7 +147,7 @@ bool patch_elf_soname(int patchfd, int realfd, uint16_t patchid) {
         return false;
 
     char* target = mmap(NULL, realstat.st_size, PROT_READ | PROT_WRITE, MAP_SHARED, patchfd, 0);
-    if (!target)
+    if (target == MAP_FAILED) /* mmap fails with MAP_FAILED, never NULL */
         return false;
 
     if (read(realfd, target, realstat.st_size) != realstat.st_size)
@@ -180,5 +180,7 @@ bool patch_elf_soname(int patchfd, int realfd, uint16_t patchid) {
             }
         }
     }
+    /* No DT_SONAME found: unmap before returning so the mapping is not leaked. */
+    munmap(target, realstat.st_size);
     return false;
 }

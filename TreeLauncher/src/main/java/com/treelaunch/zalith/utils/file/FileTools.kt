@@ -38,8 +38,16 @@ class FileTools {
 
         @JvmStatic
         fun copyFileInBackground(context: Context, fileUri: Uri, rootPath: String): File {
-            val fileName = Tools.getFileName(context, fileUri)
-            val outputFile = File(rootPath, fileName)
+            // DISPLAY_NAME comes from the other app and can contain '/' or '..'. Never let it
+            // decide a path outside the chosen root.
+            val rawName = Tools.getFileName(context, fileUri).orEmpty()
+            val safeName = ensureValidFilename(rawName).replace("/", "-").replace("\\", "-")
+                .replace("..", "-").ifBlank { "imported_file" }
+            val outputFile = File(rootPath, safeName)
+            val canonicalRoot = File(rootPath).canonicalFile
+            if (!outputFile.canonicalFile.path.startsWith(canonicalRoot.path + File.separator)) {
+                throw IllegalArgumentException("Invalid file name: $rawName")
+            }
             return copyFileInBackground(context, fileUri, outputFile)
         }
 

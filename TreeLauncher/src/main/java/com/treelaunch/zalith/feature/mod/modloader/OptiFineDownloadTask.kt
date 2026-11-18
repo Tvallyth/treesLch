@@ -25,14 +25,17 @@ class OptiFineDownloadTask(
             R.string.mod_download_progress,
             mOptiFineVersion.versionName
         )
-        val downloadUrl = OFDownloadPageScraper.run(mOptiFineVersion.downloadUrl) ?: return null
-        DownloadUtils.downloadFileMonitored(
-            downloadUrl, mDestinationFile, ByteArray(8192),
-            this
-        )
-        ProgressLayout.clearProgress(ProgressLayout.INSTALL_RESOURCE)
-
-        return mDestinationFile
+        try {
+            val downloadUrl = OFDownloadPageScraper.run(mOptiFineVersion.downloadUrl) ?: return null
+            DownloadUtils.downloadFileMonitored(
+                downloadUrl, mDestinationFile, ByteArray(8192),
+                this
+            )
+            return mDestinationFile
+        } finally {
+            // A failed scrape or download used to leave the progress entry stuck forever.
+            ProgressLayout.clearProgress(ProgressLayout.INSTALL_RESOURCE)
+        }
     }
 
     override fun updateProgress(curr: Long, max: Long) {

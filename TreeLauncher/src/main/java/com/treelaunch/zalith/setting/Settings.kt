@@ -7,9 +7,9 @@ import com.google.gson.reflect.TypeToken
 import com.treelaunch.zalith.event.single.SettingsChangeEvent
 import com.treelaunch.zalith.feature.log.Logging
 import com.treelaunch.zalith.setting.unit.AbstractSettingUnit
+import com.treelaunch.zalith.utils.AtomicJson
 import com.treelaunch.zalith.utils.path.PathManager
 import net.kdt.pojavlaunch.Tools
-import org.apache.commons.io.FileUtils
 import org.greenrobot.eventbus.EventBus
 import java.lang.reflect.Type
 import java.util.concurrent.ConcurrentHashMap
@@ -22,17 +22,22 @@ class Settings {
         private var settingsMap = ConcurrentHashMap<String, SettingAttribute>()
 
         private fun refreshSettingsMap(): Map<String, SettingAttribute> {
-            return PathManager.FILE_SETTINGS.takeIf { it.exists() }?.let { file ->
-                try {
-                    val jsonString = Tools.read(file)
-                    val listType: Type = object : TypeToken<List<SettingAttribute>>() {}.type
-                    GSON.fromJson<List<SettingAttribute>>(jsonString, listType)
-                        .associateBy { it.key }
-                } catch (e: Exception) {
-                    Logging.e("Settings", "Failed to refresh settings: ${Tools.printToString(e)}")
-                    emptyMap()
-                }
-            } ?: emptyMap()
+            val file = PathManager.FILE_SETTINGS
+            if (!file.exists()) return settingsMap.toMap()
+            return try {
+                val jsonString = Tools.read(file)
+                val listType: Type = object : TypeToken<List<SettingAttribute>>() {}.type
+                val list = GSON.fromJson<List<SettingAttribute>>(jsonString, listType)
+                    ?: return settingsMap.toMap()
+                // Gson sets an explicit JSON null on the key field; ConcurrentHashMap rejects a
+                // null key and crashed startup before the launcher could recover.
+                list.filter { !it.key.isNullOrBlank() }.associateBy { it.key }
+            } catch (e: Exception) {
+                Logging.e("Settings", "Failed to refresh settings: ${Tools.printToString(e)}")
+                // Never wipe in-memory settings because a file got truncated.
+                AtomicJson.preserveUnreadable(file)
+                settingsMap.toMap()
+            }
         }
 
         /**
@@ -92,23 +97,19 @@ class Settings {
 
             fun save() {
                 val settingsFile = PathManager.FILE_SETTINGS
-                val newSettings = ConcurrentHashMap(settingsMap)
-
-                valueMap.forEach { (key, value) ->
-                    newSettings[key] = SettingAttribute(key, value.toString())
-                }
-
                 synchronized(settingsLock) {
-                    runCatching {
-                        if (!settingsFile.exists() && !settingsFile.createNewFile()) {
-                            throw IllegalStateException("Failed to create settings file")
-                        }
+                    // Snapshot INSIDE the lock. Doing it before the lock let two concurrent saves
+                    // overwrite each other's changes with a stale copy of the map.
+                    val newSettings = ConcurrentHashMap(settingsMap)
+                    valueMap.forEach { (key, value) ->
+                        newSettings[key] = SettingAttribute(key, value.toString())
+                    }
 
-                        val settingsList = newSettings.values.toList()
-                        val json = GSON.toJson(settingsList)
-                        FileUtils.write(settingsFile, json, Charsets.UTF_8)
-                        // The file was just written from `newSettings`, so publish that state
-                        // directly instead of reading the whole file back from disk.
+                    runCatching {
+                        val json = GSON.toJson(newSettings.values.toList())
+                        if (!AtomicJson.write(settingsFile, json)) {
+                            throw IllegalStateException("Failed to write settings atomically")
+                        }
                         settingsMap = newSettings
                         EventBus.getDefault().post(SettingsChangeEvent())
                     }.onFailure { e ->

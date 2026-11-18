@@ -43,7 +43,7 @@ class CurseForgeModPackInstallHelper {
                     Tools.read(ZipUtils.getEntryStream(modpackZipFile, "manifest.json")),
                     CurseManifest::class.java
                 )
-                if (!ModPackUtils.verifyManifest(curseManifest)) {
+                if (curseManifest == null || !ModPackUtils.verifyManifest(curseManifest)) {
                     Logging.i("CurseForgeModPackInstallHelper", "manifest verification failed")
                     return null
                 }

@@ -20,6 +20,9 @@ int (*vtest_main_p)(int argc, char **argv);
 void (*vtest_swap_buffers_p)(void);
 
 static OSMesaContext virgl_context;
+/** OSMesa renders into this buffer. It used to be passed libc's setbuffer() function address. */
+static void *virgl_framebuffer = NULL;
+static size_t virgl_framebuffer_size = 0;
 
 void *egl_make_current(void *window) {
     if (pojav_environ->config_renderer == RENDERER_VIRGL)
@@ -38,7 +41,8 @@ void *egl_make_current(void *window) {
     
         printf("VirGL: vtest_main = %p\n", vtest_main_p);
         printf("VirGL: Calling VTest server's main function\n");
-        vtest_main_p(3, (const char*[]){"vtest", "--no-loop-or-fork", "--use-gles", NULL, NULL});
+        if (vtest_main_p != NULL)
+            vtest_main_p(3, (const char*[]){"vtest", "--no-loop-or-fork", "--use-gles", NULL, NULL});
     } else {
         return NULL;
     }
@@ -49,12 +53,21 @@ bool loadSymbolsVirGL() {
     dlsym_EGL();
 
     char *fileName = calloc(1, 1024);
+    if (fileName == NULL) return false;
 
-    sprintf(fileName, "%s/libvirgl_test_server.so", getenv("POJAV_NATIVEDIR"));
+    const char *nativeDir = getenv("POJAV_NATIVEDIR");
+    if (nativeDir == NULL) nativeDir = "";
+    int written = snprintf(fileName, 1024, "%s/libvirgl_test_server.so", nativeDir);
+    if (written < 0 || written >= 1024) {
+        printf("VirGL: native directory path too long\n");
+        free(fileName);
+        return false;
+    }
     void *handle = dlopen(fileName, RTLD_LAZY);
     printf("VirGL: libvirgl_test_server = %p\n", handle);
     if (!handle) {
         printf("VirGL: %s\n", dlerror());
+        free(fileName);
         return false;
     }
     vtest_main_p = dlsym(handle, "vtest_main");
@@ -62,7 +75,7 @@ bool loadSymbolsVirGL() {
 
     free(fileName);
 
-    return true;
+    return vtest_main_p != NULL && vtest_swap_buffers_p != NULL;
 }
 
 int virglInit() {
@@ -190,7 +203,18 @@ void virglMakeCurrent(void *window) {
     if (!onMakeCurrent)
         printf("OSMDroid: making current\n");
 
-    OSMesaMakeCurrent_p(virgl_context, setbuffer, GL_UNSIGNED_BYTE, pojav_environ->savedWidth, pojav_environ->savedHeight);
+    if (virgl_context == NULL || OSMesaMakeCurrent_p == NULL) return;
+
+    int width = pojav_environ->savedWidth > 0 ? pojav_environ->savedWidth : 1;
+    int height = pojav_environ->savedHeight > 0 ? pojav_environ->savedHeight : 1;
+    size_t needed = (size_t)width * (size_t)height * 4;
+    if (needed > virgl_framebuffer_size) {
+        void *resized = realloc(virgl_framebuffer, needed);
+        if (resized == NULL) return; /* out of memory: skip this frame */
+        virgl_framebuffer = resized;
+        virgl_framebuffer_size = needed;
+    }
+    OSMesaMakeCurrent_p(virgl_context, virgl_framebuffer, GL_UNSIGNED_BYTE, width, height);
 
     glClear_p(GL_COLOR_BUFFER_BIT);
     glClearColor_p(0.4f, 0.4f, 0.4f, 1.0f);
@@ -210,7 +234,8 @@ void virglMakeCurrent(void *window) {
 
 void virglSwapBuffers() {
     glFinish_p();
-    vtest_swap_buffers_p();
+    if (vtest_swap_buffers_p != NULL)
+        vtest_swap_buffers_p();
 }
 
 void virglSwapInterval(int interval) {

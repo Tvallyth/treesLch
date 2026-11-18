@@ -653,8 +653,9 @@ public final class Tools {
                 return true; // fake match
             }
         }catch (IOException e) {
-            Logging.i("SHA1","Fake-matching a hash due to a read error",e);
-            return true;
+            // Fail closed: an unreadable/truncated artifact must never be accepted as valid.
+            Logging.i("SHA1", "Cannot verify SHA1 due to a read error", e);
+            return false;
         }
     }
 

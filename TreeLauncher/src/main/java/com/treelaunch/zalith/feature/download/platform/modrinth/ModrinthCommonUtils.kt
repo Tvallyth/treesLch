@@ -47,7 +47,7 @@ class ModrinthCommonUtils {
 
         internal fun getAllCategories(hit: JsonObject): Set<Category> {
             val list: MutableSet<Category> = TreeSet()
-            for (categories in hit["categories"].asJsonArray) {
+            for (categories in hit.getAsJsonArray("categories") ?: emptyList()) {
                 val name = categories.asString
                 CategoryUtils.getCategoryByModrinth(name)?.let { list.add(it) }
             }
@@ -121,7 +121,7 @@ class ModrinthCommonUtils {
         }
 
         private fun getInfoItem(hit: JsonObject, classify: Classify): InfoItem? {
-            val categories = hit.get("categories").asJsonArray
+            val categories = hit.getAsJsonArray("categories") ?: emptyList()
             for (category in categories) {
                 if (category.asString == "datapack") return null //没有数据包安装的需求，一律排除
             }

@@ -22,9 +22,12 @@ class SelfReferencingFuture(private val mFutureInterface: FutureInterface) {
     private fun run() {
         try {
             synchronized(mFutureLock) {
-                if (mMyFuture == null) mFutureLock.wait()
+                // wait() may return spuriously; a single if used to leave mMyFuture null and the
+                // !! below threw on the download executor thread.
+                while (mMyFuture == null) mFutureLock.wait()
             }
-            mFutureInterface.run(mMyFuture!!)
+            val future = mMyFuture ?: return
+            mFutureInterface.run(future)
         } catch (e: InterruptedException) {
             i("SelfReferencingFuture", "Interrupted while acquiring own Future")
         }

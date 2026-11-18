@@ -117,12 +117,20 @@ class Version(
         override fun createFromParcel(parcel: Parcel): Version {
             val stringList = ArrayList<String>()
             parcel.readStringList(stringList)
-            val versionConfig = parcel.readParcelable<VersionConfig>(VersionConfig::class.java.classLoader)!!
+            val versionConfig = parcel.readParcelable<VersionConfig>(VersionConfig::class.java.classLoader)
+                ?: VersionConfig(File(PathManager.DIR_GAME_HOME))
             val isValid = parcel.readInt().toBoolean()
             val offlineAccount = parcel.readInt().toBoolean()
             val modCheckResult = parcel.readParcelable<ModChecker.ModCheckResult>(ModChecker.ModCheckResult::class.java.classLoader)
 
-            return Version(stringList[0], stringList[1], versionConfig, isValid).apply {
+            // An old/stale parcel may carry fewer than two strings; indexing blindly crashed the
+            // launch before MainActivity could offer a safe fallback.
+            return Version(
+                stringList.getOrNull(0).orEmpty(),
+                stringList.getOrNull(1).orEmpty(),
+                versionConfig,
+                isValid
+            ).apply {
                 offlineAccountLogin = offlineAccount
                 this.modCheckResult = modCheckResult
             }

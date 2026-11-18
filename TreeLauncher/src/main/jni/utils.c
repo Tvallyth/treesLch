@@ -16,6 +16,7 @@ long shared_awt_surface;
 char** convert_to_char_array(JNIEnv *env, jobjectArray jstringArray) {
 	int num_rows = (*env)->GetArrayLength(env, jstringArray);
 	char **cArray = (char **) malloc(num_rows * sizeof(char*));
+	if (cArray == NULL) return NULL;
 	jstring row;
 	
 	for (int i = 0; i < num_rows; i++) {
@@ -44,8 +45,12 @@ void free_char_array(JNIEnv *env, jobjectArray jstringArray, const char **charAr
 	
 	for (int i = 0; i < num_rows; i++) {
 		row = (jstring) (*env)->GetObjectArrayElement(env, jstringArray, i);
-		(*env)->ReleaseStringUTFChars(env, row, charArray[i]);
+		if (charArray[i] != NULL)
+			(*env)->ReleaseStringUTFChars(env, row, charArray[i]);
 	}
+	/* convert_to_char_array malloc'd the pointer array; releasing the strings alone leaked it
+	   on every JVM launch and every executeBinary call. */
+	free((void*) charArray);
 }
 
 jstring convertStringJVM(JNIEnv* srcEnv, JNIEnv* dstEnv, jstring srcStr) {
@@ -98,10 +103,16 @@ JNIEXPORT void JNICALL Java_net_kdt_pojavlaunch_utils_JREUtils_setLdLibraryPath(
 		}
 	}
 	
-	android_update_LD_LIBRARY_PATH = (android_update_LD_LIBRARY_PATH_t) updateLdLibPath;
-	const char* ldLibPathUtf = (*env)->GetStringUTFChars(env, ldLibraryPath, 0);
-	android_update_LD_LIBRARY_PATH(ldLibPathUtf);
-	(*env)->ReleaseStringUTFChars(env, ldLibraryPath, ldLibPathUtf);
+	/* dlopen/dlsym can fail on hidden-symbol devices; calling a NULL function pointer here was a
+	   deterministic SIGSEGV reachable from Java's setLdLibraryPath. */
+	const char* ldLibPathUtf = NULL;
+	if (libdl_handle != NULL && updateLdLibPath != NULL) {
+		android_update_LD_LIBRARY_PATH = (android_update_LD_LIBRARY_PATH_t) updateLdLibPath;
+		ldLibPathUtf = (*env)->GetStringUTFChars(env, ldLibraryPath, 0);
+		if (ldLibPathUtf != NULL) android_update_LD_LIBRARY_PATH(ldLibPathUtf);
+	}
+	if (ldLibPathUtf != NULL) (*env)->ReleaseStringUTFChars(env, ldLibraryPath, ldLibPathUtf);
+	if (libdl_handle != NULL) dlclose(libdl_handle);
 }
 
 JNIEXPORT jboolean JNICALL Java_net_kdt_pojavlaunch_utils_JREUtils_dlopen(JNIEnv *env, jclass clazz, jstring name) {

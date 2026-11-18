@@ -65,7 +65,7 @@ class CurseForgeModHelper {
                             item.uploadDate,
                             item.iconUrl,
                             item.category,
-                            getModLoaders(dataElement.getAsJsonArray("latestFilesIndexes"))
+                            getModLoaders(dataElement.getAsJsonArray("latestFilesIndexes") ?: com.google.gson.JsonArray())
                         )
                     )
                 }

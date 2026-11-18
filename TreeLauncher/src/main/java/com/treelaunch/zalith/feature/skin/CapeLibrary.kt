@@ -3,6 +3,7 @@ package com.treelaunch.zalith.feature.skin
 import android.graphics.Bitmap
 import com.google.gson.reflect.TypeToken
 import com.treelaunch.zalith.feature.log.Logging
+import com.treelaunch.zalith.utils.AtomicJson
 import com.treelaunch.zalith.utils.path.PathManager
 import net.kdt.pojavlaunch.Tools
 import net.kdt.pojavlaunch.value.MinecraftAccount
@@ -48,6 +49,12 @@ object CapeLibrary {
 
     private val lock = Any()
     private var cache: MutableList<Entry>? = null
+    @Volatile
+    private var indexReadable = true
+
+    /** False when cape index.json is corrupt; writes are blocked to prevent silent data loss. */
+    @JvmStatic
+    fun isIndexReadable(): Boolean = indexReadable
 
     /** Directory that holds the imported capes. */
     val libraryDir: File
@@ -176,22 +183,31 @@ object CapeLibrary {
 
     private fun readIndex(): MutableList<Entry> {
         val index = File(libraryDir, INDEX_FILE)
-        if (!index.exists()) return mutableListOf()
+        if (!index.exists()) {
+            indexReadable = true
+            return mutableListOf()
+        }
         return try {
             val type = object : TypeToken<MutableList<Entry>>() {}.type
-            Tools.GLOBAL_GSON.fromJson<MutableList<Entry>>(Tools.read(index), type) ?: mutableListOf()
+            val parsed = Tools.GLOBAL_GSON.fromJson<MutableList<Entry>>(Tools.read(index), type)
+            indexReadable = parsed != null
+            if (parsed == null) Logging.e(TAG, "Cape index parsed to null; refusing to overwrite it")
+            parsed ?: mutableListOf()
         } catch (e: Exception) {
+            indexReadable = false
             Logging.e(TAG, "Failed to read the cape index", e)
+            AtomicJson.preserveUnreadable(index)
             mutableListOf()
         }
     }
 
     private fun writeIndex(entries: List<Entry>) {
-        try {
-            libraryDir.mkdirs()
-            Tools.write(File(libraryDir, INDEX_FILE).absolutePath, Tools.GLOBAL_GSON.toJson(entries))
-        } catch (e: IOException) {
-            Logging.e(TAG, "Failed to write the cape index", e)
+        if (!indexReadable) {
+            Logging.e(TAG, "Cape index is unreadable; refusing to overwrite it to avoid data loss")
+            return
+        }
+        if (!AtomicJson.write(File(libraryDir, INDEX_FILE), Tools.GLOBAL_GSON.toJson(entries))) {
+            Logging.e(TAG, "Failed to write the cape index")
         }
     }
 

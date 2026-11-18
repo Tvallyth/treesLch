@@ -127,7 +127,13 @@ class CleanUpCache {
                 }
             }
 
-            val knownSkins = SkinLibrary.list().map { it.fileName }.toSet()
+            // Never derive deletions from a list that may be empty because the index failed to
+            // parse: that would delete every real skin right after a transient read error.
+            if (!SkinLibrary.isIndexReadable()) {
+                Logging.w("CleanUpCache", "Skin index is unreadable; skipping orphan skin cleanup")
+                return
+            }
+            val knownSkins = SkinLibrary.list().mapNotNull { it.fileName }.toSet()
             PathManager.DIR_USER_SKIN_LIB.listFiles()?.forEach { file ->
                 // The capes have their own directory and their own index, so the skin check
                 // must not look inside it.

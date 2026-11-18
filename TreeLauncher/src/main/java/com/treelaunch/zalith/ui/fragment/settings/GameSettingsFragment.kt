@@ -34,7 +34,7 @@ class GameSettingsFragment : AbstractSettingsFragment(R.layout.settings_fragment
         OpenDocumentWithExtension("xz")
     ) { uris: List<Uri>? ->
         uris?.let { uriList ->
-            uriList[0].let { data ->
+            uriList.firstOrNull()?.let { data ->
                 Tools.installRuntimeFromUri(context, data)
             }
         }

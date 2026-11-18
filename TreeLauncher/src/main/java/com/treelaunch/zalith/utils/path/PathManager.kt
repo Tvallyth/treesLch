@@ -67,9 +67,17 @@ class PathManager {
             FILE_SETTINGS = File(DIR_FILE, "/launcher_settings.json")
 
             runCatching {
-                //此处的账号文件已不再使用，需要检查并清除
-                FileUtils.deleteQuietly(File("$DIR_DATA/accounts"))
-                FileUtils.deleteQuietly(File(DIR_DATA, "/user_skin"))
+                // Only delete the legacy directories when they are genuinely OUTSIDE the new
+                // locations. If parentFile was null, DIR_DATA == DIR_FILE and these paths are the
+                // LIVE account/skin directories — deleting them wiped every account on startup.
+                val legacyAccounts = File("$DIR_DATA/accounts").canonicalFile
+                val legacySkins = File(DIR_DATA, "/user_skin").canonicalFile
+                if (legacyAccounts != File(PathManager.DIR_ACCOUNT_NEW).canonicalFile) {
+                    FileUtils.deleteQuietly(legacyAccounts)
+                }
+                if (legacySkins != PathManager.DIR_USER_SKIN.canonicalFile) {
+                    FileUtils.deleteQuietly(legacySkins)
+                }
             }
         }
 

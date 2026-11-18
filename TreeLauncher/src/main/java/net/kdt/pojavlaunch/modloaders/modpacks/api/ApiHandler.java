@@ -76,6 +76,12 @@ public class ApiHandler {
         } catch(InterruptedIOException e) {
             Logging.d("ApiHandler", "The connection has been interrupted, or has been canceled.\n" + Tools.printToString(e));
             return null;
+        } catch (IOException e) {
+            // DNS/connect/timeout/TLS failures are expected on mobile networks. They must not
+            // escape as an unchecked RuntimeException into the mod search screen.
+            Logging.e("ApiHandler", "Network error: " + Tools.printToString(e));
+            if (conn != null) conn.disconnect();
+            return null;
         } catch (Exception e) {
             Logging.e("ApiHandler", Tools.printToString(e));
             if (conn != null) {

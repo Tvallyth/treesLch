@@ -56,6 +56,9 @@ public class DownloadUtils {
                 byte[] buffer = new byte[8192];
                 int read;
                 while ((read = is.read(buffer)) != -1) {
+                    if (Thread.currentThread().isInterrupted()) {
+                        throw new InterruptedIOException("Download cancelled");
+                    }
                     os.write(buffer, 0, read);
                     writtenThisAttempt += read;
                 }
@@ -197,6 +200,10 @@ public class DownloadUtils {
                     if (buffer == null) buffer = new byte[65535];
 
                     while ((current = readStr.read(buffer)) != -1) {
+                        // Cancel must stop the transfer mid-body, not after the whole file lands.
+                        if (Thread.currentThread().isInterrupted()) {
+                            throw new InterruptedIOException("Download cancelled");
+                        }
                         overall += current;
                         fos.write(buffer, 0, current);
                         monitor.updateProgress(overall, length);
@@ -238,6 +245,12 @@ public class DownloadUtils {
                 lastFailure = e;
                 Logging.w("DownloadUtils", "Attempt " + (attempt + 1) + "/" + MAX_NETWORK_RETRIES
                         + " failed for " + urlInput + ": " + e.getMessage());
+                // DNS/connect/TLS/5xx/truncated-body failures are just as much a reason to switch
+                // source as a timeout. Without this, failFastOnStall still paid 3 retries per
+                // source on those paths.
+                if (failFastOnStall || Thread.currentThread().isInterrupted()) {
+                    break;
+                }
                 // A short backoff gives a flaky DNS/network a chance to recover before retrying.
                 if (retryable && attempt < MAX_NETWORK_RETRIES - 1) {
                     try {
@@ -327,7 +340,7 @@ public class DownloadUtils {
         T result = null;
         while (attempts < 5 && !fileOkay){
             attempts++;
-            downloadFile(downloadFunction);
+            result = downloadFile(downloadFunction);
             fileOkay = verifyFile(outputFile, sha1);
         }
         if(!fileOkay) throw new SHA1VerificationException("SHA1 verifcation failed after 5 download attempts");

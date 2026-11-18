@@ -34,7 +34,7 @@ class ModPackDownloadFragment(parentFragment: Fragment? = null) : AbstractResour
         super.onCreate(savedInstanceState)
         openDocumentLauncher = registerForActivityResult(OpenDocumentWithExtension(null)) { uris: List<Uri>? ->
             uris?.let { uriList ->
-                uriList[0].let { result ->
+                uriList.firstOrNull()?.let { result ->
                     if (!isTaskRunning()) {
                         val dialog = ZHTools.showTaskRunningDialog(requireContext())
                         Task.runTask {

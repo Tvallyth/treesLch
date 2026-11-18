@@ -139,6 +139,7 @@ public class ModDownloader {
 
         @Override
         public void run() {
+            IOException lastFailure = null;
             for(String sourceUrl : mDownloadUrls) {
                 try {
                     DownloadUtils.ensureSha1(mDestination, mSha1, (Callable<Void>) () -> {
@@ -148,11 +149,15 @@ public class ModDownloader {
                         }
                         return null;
                     });
-
+                    // A later URL must not be tried after success: the old code kept looping and
+                    // let a trailing failing mirror poison an already complete download.
+                    return;
                 } catch (IOException e) {
-                    downloadFailed(e);
+                    lastFailure = e;
                 }
             }
+            // Report one failure only after every source for this file has been exhausted.
+            if (lastFailure != null) downloadFailed(lastFailure);
         }
 
         private IOException tryDownload(String sourceUrl) throws InterruptedIOException {
@@ -176,7 +181,9 @@ public class ModDownloader {
 
         @Override
         public void updateProgress(long curr, long max) {
-            long size = curr - last;
+            // A retry or mirror fallback restarts at zero; without the clamp the progress bar
+            // and speed meter run backwards.
+            long size = Math.max(0L, curr - last);
             mDownloadedSize.addAndGet(size);
             last = curr;
         }

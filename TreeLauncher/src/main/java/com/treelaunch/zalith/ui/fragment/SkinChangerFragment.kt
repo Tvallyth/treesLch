@@ -110,6 +110,9 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
     private fun currentAccount(): MinecraftAccount? = AccountsManager.currentAccount
 
     private fun refresh() {
+        // Import/apply/reset finish on a background task; their callback must not touch views
+        // after the user has navigated away.
+        if (!viewAlive) return
         val entries = SkinLibrary.list()
         adapter.submitList(entries)
         binding.skinEmptyView.visibility = if (entries.isEmpty()) View.VISIBLE else View.GONE

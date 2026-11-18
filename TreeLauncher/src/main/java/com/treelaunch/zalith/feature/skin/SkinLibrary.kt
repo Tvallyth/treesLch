@@ -2,6 +2,7 @@ package com.treelaunch.zalith.feature.skin
 
 import com.google.gson.reflect.TypeToken
 import com.treelaunch.zalith.feature.log.Logging
+import com.treelaunch.zalith.utils.AtomicJson
 import com.treelaunch.zalith.utils.path.PathManager
 import net.kdt.pojavlaunch.Tools
 import net.kdt.pojavlaunch.value.MinecraftAccount
@@ -55,6 +56,19 @@ object SkinLibrary {
 
     private val lock = Any()
     private var cache: MutableList<Entry>? = null
+    /** False when index.json was unreadable; writes are blocked until the user repairs it. */
+    @Volatile
+    private var indexReadable = true
+
+    /** False means the on-disk index is corrupt or unreadable and must not be overwritten. */
+    @JvmStatic
+    fun isIndexReadable(): Boolean = indexReadable
+
+    /** Strict validator for names read from index.json; blocks path traversal and escapes. */
+    @JvmStatic
+    fun isValidStoredName(name: String?): Boolean =
+        !name.isNullOrEmpty() && name.matches(Regex("[A-Za-z0-9._-]+")) &&
+            !name.contains("..") && !name.contains("/") && !name.contains("\\")
 
     /** Directory that holds the imported skins. */
     val libraryDir: File
@@ -122,7 +136,10 @@ object SkinLibrary {
     /** The PNG file holding [entry]'s texture, or null when the file no longer exists. */
     @JvmStatic
     fun fileOf(entry: Entry): File? {
-        val file = File(libraryDir, entry.fileName.orEmpty())
+        val name = entry.fileName
+        if (!isValidStoredName(name)) return null
+        val file = File(libraryDir, name!!)
+        if (!file.canonicalFile.path.startsWith(libraryDir.canonicalFile.path + File.separator)) return null
         return if (file.isFile) file else null
     }
 
@@ -170,7 +187,7 @@ object SkinLibrary {
             if (removeFromAccounts) {
                 entry.accounts().toList().forEach { detachFromAccount(it, entry) }
             }
-            runCatching { File(libraryDir, entry.fileName.orEmpty()).delete() }
+            fileOf(entry)?.delete() /* never trust a path from index.json */
             val current = entries()
             current.removeAll { it.id == entry.id }
             writeIndex(current)
@@ -185,9 +202,9 @@ object SkinLibrary {
      * which makes it show up immediately in the account list and in the main menu.
      */
     fun applyToAccount(entry: Entry, account: MinecraftAccount): Boolean {
-        val source = File(libraryDir, entry.fileName.orEmpty())
-        if (!source.exists()) {
-            Logging.e(TAG, "Skin file is missing: ${entry.fileName}")
+        val source = fileOf(entry)
+        if (source == null) {
+            Logging.e(TAG, "Skin file is missing or has an invalid name: ${entry.fileName}")
             return false
         }
         return try {
@@ -240,22 +257,38 @@ object SkinLibrary {
 
     private fun readIndex(): MutableList<Entry> {
         val index = File(libraryDir, INDEX_FILE)
-        if (!index.exists()) return mutableListOf()
+        if (!index.exists()) {
+            indexReadable = true
+            return mutableListOf()
+        }
         return try {
             val type = object : TypeToken<MutableList<Entry>>() {}.type
-            Tools.GLOBAL_GSON.fromJson<MutableList<Entry>>(Tools.read(index), type) ?: mutableListOf()
+            val parsed = Tools.GLOBAL_GSON.fromJson<MutableList<Entry>>(Tools.read(index), type)
+            if (parsed == null) {
+                indexReadable = false
+                Logging.e(TAG, "Skin index parsed to null; refusing to overwrite it")
+            } else {
+                indexReadable = true
+            }
+            parsed ?: mutableListOf()
         } catch (e: Exception) {
+            indexReadable = false
             Logging.e(TAG, "Failed to read the skin index", e)
+            // Keep the corrupt file on disk; CleanUpCache uses isIndexReadable() to avoid
+            // deleting every PNG as an "orphan" because this list happens to be empty.
+            AtomicJson.preserveUnreadable(index)
             mutableListOf()
         }
     }
 
     private fun writeIndex(entries: List<Entry>) {
-        try {
-            libraryDir.mkdirs()
-            Tools.write(File(libraryDir, INDEX_FILE).absolutePath, Tools.GLOBAL_GSON.toJson(entries))
-        } catch (e: IOException) {
-            Logging.e(TAG, "Failed to write the skin index", e)
+        if (!indexReadable) {
+            Logging.e(TAG, "Skin index is unreadable; refusing to overwrite it to avoid data loss")
+            return
+        }
+        val index = File(libraryDir, INDEX_FILE)
+        if (!AtomicJson.write(index, Tools.GLOBAL_GSON.toJson(entries))) {
+            Logging.e(TAG, "Failed to write the skin index")
         }
     }
 }

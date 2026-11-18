@@ -86,9 +86,11 @@ class VersionInfoUtils {
 
             //从minecraft库中获取
             json.getAsJsonArray("libraries")?.forEach { lib ->
-                val (group, artifact, version) = lib.asJsonObject["name"].asString.split(":").let {
-                    Triple(it[0], it[1], it.getOrNull(2) ?: "")
-                }
+                val name = lib.asJsonObject.get("name")?.asString.orEmpty()
+                val parts = name.split(":")
+                val group = parts.getOrNull(0).orEmpty()
+                val artifact = parts.getOrNull(1).orEmpty()
+                val version = parts.getOrNull(2).orEmpty()
                 if (group == "net.minecraft" && (artifact == "client" || artifact == "server")) {
                     return version
                 }

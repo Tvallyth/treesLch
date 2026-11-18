@@ -643,7 +643,7 @@
     <string name="skin_changer_apply_failed">The skin could not be applied.</string>
     <string name="skin_changer_reset_done">The original skin has been restored.</string>
     <string name="skin_changer_reset_message">Restore the original skin of this account? The skin you picked will be removed from the account.</string>
-    <string name="skin_changer_selected">Selected: %1$s</string>
+    <string name="skin_changer_selected">Selected</string>
     <string name="skin_changer_model_classic">Classic</string>
     <string name="skin_changer_model_slim">Slim</string>
     <string name="skin_changer_rename">Rename</string>

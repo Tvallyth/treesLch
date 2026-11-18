@@ -31,7 +31,14 @@ static void replaceLibPathInEnvBlock(JNIEnv *env, jbyteArray* envBlock, jint* en
         env_block_replacement_warning = true;
     }
     char envStr[1024];
-    jsize new_envl = snprintf(envStr, sizeof(envStr) / sizeof(char), "LD_LIBRARY_PATH=%s%cPATH=%s", directory, 0 ,directory) + 1;
+    int written = snprintf(envStr, sizeof(envStr), "LD_LIBRARY_PATH=%s%cPATH=%s", directory, 0, directory);
+    // snprintf returns the would-be length. Using it as a copy size when it was truncated reads
+    // past the stack buffer and hands stack bytes to Java.
+    if (written < 0 || (size_t)written + 1 > sizeof(envStr)) {
+        printf("exec_hooks WARN: environment block too large, keeping the original one\n");
+        return;
+    }
+    jsize new_envl = (jsize)written + 1;
     jbyteArray newBlock = (*env)->NewByteArray(env, new_envl);
     (*env)->SetByteArrayRegion(env, newBlock, 0, new_envl, (jbyte*) envStr);
     *envBlock = newBlock;
@@ -46,8 +53,10 @@ static jint hooked_ProcessImpl_forkAndExec(JNIEnv *env, jobject process, jint mo
     const char *pProg = (char *)((*env)->GetByteArrayElements(env, prog, NULL));
     const char* pProgBaseName = basename(pProg);
     const size_t basename_len = strlen(pProgBaseName);
-    char prog_basename[basename_len];
-    memcpy(&prog_basename, pProgBaseName, basename_len + 1);
+    // The NUL terminator needs a slot too: copying basename_len + 1 into a basename_len buffer
+    // smashed the stack on every Java subprocess launch.
+    char prog_basename[basename_len + 1];
+    memcpy(prog_basename, pProgBaseName, basename_len + 1);
     (*env)->ReleaseByteArrayElements(env, prog, (jbyte *)pProg, 0);
 
     if(strcmp(prog_basename, "xdg-open") == 0) {

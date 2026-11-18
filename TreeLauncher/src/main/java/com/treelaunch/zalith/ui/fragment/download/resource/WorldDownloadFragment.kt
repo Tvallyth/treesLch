@@ -31,7 +31,7 @@ class WorldDownloadFragment(parentFragment: Fragment? = null) : AbstractResource
         super.onCreate(savedInstanceState)
         openDocumentLauncher = registerForActivityResult(OpenDocumentWithExtension("zip")) { uris: List<Uri>? ->
             uris?.let { uriList ->
-                uriList[0].let { result ->
+                uriList.firstOrNull()?.let { result ->
                     val dialog = ZHTools.showTaskRunningDialog(requireContext())
                     Task.runTask {
                         val worldFile = FileTools.copyFileInBackground(requireContext(), result, getWorldPath().absolutePath)

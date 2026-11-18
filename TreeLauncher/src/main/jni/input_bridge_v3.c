@@ -175,8 +175,11 @@ void pojavStopPumping() {
 JNIEXPORT void JNICALL
 Java_org_lwjgl_glfw_GLFW_nglfwGetCursorPos(JNIEnv *env, __attribute__((unused)) jclass clazz, __attribute__((unused)) jlong window, jobject xpos,
                                           jobject ypos) {
-    *(double*)(*env)->GetDirectBufferAddress(env, xpos) = pojav_environ->cursorX;
-    *(double*)(*env)->GetDirectBufferAddress(env, ypos) = pojav_environ->cursorY;
+    double *x = (double*) (*env)->GetDirectBufferAddress(env, xpos);
+    double *y = (double*) (*env)->GetDirectBufferAddress(env, ypos);
+    /* Both parameters are @Nullable in GLFW.java; a null or non-direct buffer used to fault here. */
+    if (x != NULL) *x = pojav_environ->cursorX;
+    if (y != NULL) *y = pojav_environ->cursorY;
 }
 
 JNIEXPORT void JNICALL JavaCritical_org_lwjgl_glfw_GLFW_nglfwGetCursorPosA(__attribute__((unused)) jlong window, jint lengthx, jdouble* xpos, jint lengthy, jdouble* ypos) {
@@ -394,7 +397,11 @@ void noncritical_send_cursor_pos(__attribute__((unused)) JNIEnv* env, __attribut
      _a > _b ? _a : _b; })
 void critical_send_key(jint key, jint scancode, jint action, jint mods) {
     if (pojav_environ->GLFW_invoke_Key && pojav_environ->isInputReady) {
-        pojav_environ->keyDownBuffer[max(0, key-31)] = (jbyte) action;
+        /* keyDownBuffer is 317 entries (keys 31..347). Clamp both ends: an out-of-range keycode
+           from a mod used to write past the direct buffer into the native heap. */
+        int keyIndex = key - 31;
+        if (keyIndex >= 0 && keyIndex < 317)
+            pojav_environ->keyDownBuffer[keyIndex] = (jbyte) action;
         if (pojav_environ->isUseStackQueueCall) {
             sendData(EVENT_TYPE_KEY, key, scancode, action, mods);
         } else {

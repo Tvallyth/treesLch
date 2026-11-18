@@ -32,7 +32,7 @@ class ModrinthModPackInstallHelper {
                     Tools.read(ZipUtils.getEntryStream(modpackZipFile, "modrinth.index.json")),
                     ModrinthIndex::class.java
                 )
-                if (!verifyModrinthIndex(modrinthIndex)) {
+                if (modrinthIndex == null || !verifyModrinthIndex(modrinthIndex)) {
                     Logging.i("ModrinthModPackInstallHelper", "manifest verification failed")
                     return null
                 }
