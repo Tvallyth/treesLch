@@ -227,7 +227,11 @@ class CurseForgeCommonUtils {
         internal fun getPaginatedData(api: ApiHandler, projectId: String): List<JsonObject> {
             val dataList: MutableList<JsonObject> = ArrayList()
             var index = 0
+            var pages = 0
+            val maxPages = 20
             while (index != -1) {
+                // A broken endpoint returning a full page forever used to loop without end.
+                if (pages++ >= maxPages) throw IOException("Too many modpack file pages")
                 val params = HashMap<String, Any>()
                 params["index"] = index
                 params["pageSize"] = CURSEFORGE_PAGINATION_SIZE

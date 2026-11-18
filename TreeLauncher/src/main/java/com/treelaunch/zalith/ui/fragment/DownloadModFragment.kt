@@ -51,8 +51,8 @@ class DownloadModFragment : ModListFragment() {
         const val TAG: String = "DownloadModFragment"
     }
 
-    private lateinit var platformHelper: AbstractPlatformHelper
-    private lateinit var mInfoItem: InfoItem
+    private var platformHelper: AbstractPlatformHelper? = null
+    private var mInfoItem: InfoItem? = null
     private var linkGetSubmit: Future<*>? = null
 
     override fun init() {
@@ -62,16 +62,20 @@ class DownloadModFragment : ModListFragment() {
 
     @SuppressLint("CheckResult")
     override fun refreshCreatedView() {
+        // A stale ViewModel / process recreation can open this screen without data. lateinit
+        // used to throw UninitializedPropertyAccessException here.
+        val helper = platformHelper ?: return
+        val item = mInfoItem ?: return
         linkGetSubmit = TaskExecutors.getDefault().submit {
             runCatching {
-                val webUrl = platformHelper.getWebUrl(mInfoItem)
+                val webUrl = helper.getWebUrl(item)
                 fragmentActivity?.runOnUiThread { setLink(webUrl) }
             }.getOrElse { e ->
                 Logging.e("DownloadModFragment", "Failed to retrieve the website link, ${Tools.printToString(e)}")
             }
         }
 
-        mInfoItem.apply {
+        item.apply {
             val type = ModTranslations.getTranslationsByRepositoryType(classify)
             val mod = type.getModByCurseForgeId(slug)
 
@@ -119,7 +123,9 @@ class DownloadModFragment : ModListFragment() {
                     cancelFailedToLoad()
                     componentProcessing(true)
                 }
-                val versions = platformHelper.getVersions(mInfoItem, force)
+                val helper = platformHelper ?: return@runCatching
+                val item = mInfoItem ?: return@runCatching
+                val versions = helper.getVersions(item, force)
                 processDetails(versions)
             }.getOrElse { e ->
                 TaskExecutors.runInUIThread {
@@ -191,7 +197,7 @@ class DownloadModFragment : ModListFragment() {
             .forEachIndexed { index: Int, entry: Map.Entry<Pair<String, ModLoader?>, List<VersionItem>> ->
                 currentTask?.apply { if (isCancelled) return }
 
-                val isAdapt: Boolean = when (mInfoItem.classify) {
+                val isAdapt: Boolean = when (mInfoItem?.classify ?: Classify.MOD) {
                     Classify.MODPACK -> false
                     else -> currentVersion?.let { version ->
                         val itemVersion = VersionNumber.asVersion(entry.key.first).canonical
@@ -220,12 +226,14 @@ class DownloadModFragment : ModListFragment() {
                     }
                 }
 
+                val item = mInfoItem ?: return@forEachIndexed
+                val helper = platformHelper ?: return@forEachIndexed
                 mData.add(
                     ModListItemBean(
                         entry.key.first,
                         entry.key.second,
                         isAdapt,
-                        VersionAdapter(mInfoItem, platformHelper, entry.value)
+                        VersionAdapter(item, helper, entry.value)
                     )
                 )
             }
@@ -277,8 +285,10 @@ class DownloadModFragment : ModListFragment() {
         val progressBar = createProgressView(fragmentActivity!!)
         addMoreView(progressBar)
 
+        val item = mInfoItem ?: return
+        val helper = platformHelper ?: return
         Task.runTask {
-            platformHelper.getScreenshots(mInfoItem.projectId)
+            helper.getScreenshots(item.projectId)
         }.ended(TaskExecutors.getAndroidUI()) { screenshotItems ->
             screenshotItems?.let addButton@{ items ->
                 if (items.isEmpty()) return@addButton

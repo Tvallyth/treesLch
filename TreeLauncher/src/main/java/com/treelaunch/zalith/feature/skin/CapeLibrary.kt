@@ -116,7 +116,10 @@ object CapeLibrary {
      * be applied to one account at a time, the same rule [SkinLibrary] uses for skins.
      */
     fun applyToAccount(entry: Entry, account: MinecraftAccount): Boolean {
-        val source = File(libraryDir, entry.fileName.orEmpty())
+        val name = entry.fileName
+        if (!SkinLibrary.isValidStoredName(name)) return false
+        val source = File(libraryDir, name!!)
+        if (!source.canonicalFile.path.startsWith(libraryDir.canonicalFile.path + File.separator)) return false
         if (!source.exists()) {
             Logging.e(TAG, "Cape file is missing: ${entry.fileName}")
             return false
@@ -161,10 +164,12 @@ object CapeLibrary {
      */
     fun delete(entry: Entry) {
         synchronized(lock) {
-            entry.accounts().toList().forEach { uuid ->
+            entry.accounts().toList().filter { SkinLibrary.isValidStoredName(it) }.forEach { uuid ->
                 runCatching { File(File(PathManager.DIR_USER_SKIN, uuid), CAPE_FILE).delete() }
             }
-            runCatching { File(libraryDir, entry.fileName.orEmpty()).delete() }
+            if (SkinLibrary.isValidStoredName(entry.fileName)) {
+                runCatching { File(libraryDir, entry.fileName!!).delete() }
+            }
             val current = entries()
             current.removeAll { it.id == entry.id }
             writeIndex(current)

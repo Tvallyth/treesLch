@@ -113,9 +113,14 @@ class AccountUtils {
          * <br>原项目版权归原作者所有，遵循GPL v3协议
          */
         private fun addHttpsIfMissing(baseUrl: String): String {
-            return if (!baseUrl.startsWith("http://", true) && !baseUrl.startsWith("https://")) {
-                "https://$baseUrl".lowercase(Locale.ROOT)
-            } else baseUrl.lowercase(Locale.ROOT)
+            // Never send username/password over cleartext. An explicit http:// URL used to be
+            // left untouched and the login POST went out in the clear.
+            val normalized = baseUrl.lowercase(Locale.ROOT)
+            return when {
+                normalized.startsWith("https://") -> normalized
+                normalized.startsWith("http://") -> "https://" + normalized.removePrefix("http://")
+                else -> "https://$normalized"
+            }
         }
     }
 }

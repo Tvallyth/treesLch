@@ -282,8 +282,25 @@ public class FolderProvider extends DocumentsProvider {
     /**
      * Get the file given a document id (the reverse of {@link #getDocIdForFile(File)}).
      */
-    private static File getFileForDocId(String docId) throws FileNotFoundException {
-        final File f = new File(docId);
+    private File getFileForDocId(String docId) throws FileNotFoundException {
+        if (docId == null) throw new FileNotFoundException("null document id");
+        // The provider is exported and docIds are client-supplied. Without containment a caller
+        // can pass an absolute path and read/rename files outside the game directory.
+        if (BASE_DIR == null) throw new FileNotFoundException("Provider is not initialised");
+        String root;
+        String basePath;
+        File f;
+        try {
+            basePath = BASE_DIR.getCanonicalPath();
+            root = basePath + File.separator;
+            f = new File(docId).getCanonicalFile();
+        } catch (IOException e) {
+            throw new FileNotFoundException("Cannot resolve document path: " + e.getMessage());
+        }
+        boolean isRoot = f.getPath().equals(basePath);
+        if (!isRoot && !f.getPath().startsWith(root)) {
+            throw new FileNotFoundException("Document outside the game directory: " + docId);
+        }
         if (!f.exists()) throw new FileNotFoundException(f.getAbsolutePath() + " not found");
         return f;
     }

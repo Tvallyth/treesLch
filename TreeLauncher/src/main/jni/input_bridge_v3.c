@@ -272,10 +272,11 @@ JNIEXPORT jstring JNICALL Java_org_lwjgl_glfw_CallbackBridge_nativeClipboard(JNI
     LOGD("Debug: Clipboard access is going on\n", pojav_environ->isUseStackQueueCall);
 #endif
 
-    JNIEnv *dalvikEnv;
-    (*pojav_environ->dalvikJavaVMPtr)->AttachCurrentThread(pojav_environ->dalvikJavaVMPtr, &dalvikEnv, NULL);
-    assert(dalvikEnv != NULL);
-    assert(pojav_environ->bridgeClazz != NULL);
+    JNIEnv *dalvikEnv = NULL;
+    if ((*pojav_environ->dalvikJavaVMPtr)->AttachCurrentThread(pojav_environ->dalvikJavaVMPtr, &dalvikEnv, NULL) != JNI_OK
+            || dalvikEnv == NULL || pojav_environ->bridgeClazz == NULL || pojav_environ->method_accessAndroidClipboard == NULL) {
+        return NULL; /* asserts are compiled out in release builds */
+    }
     
     LOGD("Clipboard: Converting string\n");
     char *copySrcC;

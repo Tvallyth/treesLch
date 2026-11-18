@@ -55,7 +55,11 @@ JNIEXPORT void JNICALL Java_net_kdt_pojavlaunch_AWTInputBridge_nativeSendData(JN
         if (runtimeJavaVMPtr == NULL) {
             return;
         } else {
-            (*runtimeJavaVMPtr)->AttachCurrentThread(runtimeJavaVMPtr, &runtimeJNIEnvPtr_INPUT, NULL);
+            JNIEnv *attachedEnv = NULL;
+            if ((*runtimeJavaVMPtr)->AttachCurrentThread(runtimeJavaVMPtr, &attachedEnv, NULL) != JNI_OK || attachedEnv == NULL) {
+                return; /* no valid JNIEnv for this thread */
+            }
+            runtimeJNIEnvPtr_INPUT = attachedEnv;
         }
     }
 
@@ -65,10 +69,14 @@ JNIEXPORT void JNICALL Java_net_kdt_pojavlaunch_AWTInputBridge_nativeSendData(JN
             (*runtimeJNIEnvPtr_INPUT)->ExceptionClear(runtimeJNIEnvPtr_INPUT);
             class_CTCAndroidInput = (*runtimeJNIEnvPtr_INPUT)->FindClass(runtimeJNIEnvPtr_INPUT, "com/github/caciocavallosilano/cacio/ctc/CTCAndroidInput");
         }
-        assert(class_CTCAndroidInput != NULL);
+        if (class_CTCAndroidInput == NULL) return; /* assert() is compiled out in release */
         method_ReceiveInput = (*runtimeJNIEnvPtr_INPUT)->GetStaticMethodID(runtimeJNIEnvPtr_INPUT, class_CTCAndroidInput, "receiveData", "(IIIII)V");
-        assert(method_ReceiveInput != NULL);
+        if (method_ReceiveInput == NULL) {
+            (*runtimeJNIEnvPtr_INPUT)->ExceptionClear(runtimeJNIEnvPtr_INPUT);
+            return;
+        }
     }
+    if (runtimeJNIEnvPtr_INPUT == NULL || class_CTCAndroidInput == NULL || method_ReceiveInput == NULL) return;
     (*runtimeJNIEnvPtr_INPUT)->CallStaticVoidMethod(
         runtimeJNIEnvPtr_INPUT,
         class_CTCAndroidInput,

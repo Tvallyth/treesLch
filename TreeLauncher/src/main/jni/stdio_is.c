@@ -94,15 +94,19 @@ Java_net_kdt_pojavlaunch_Logger_begin(JNIEnv *env, __attribute((unused)) jclass 
 
     /* open latestlog.txt for writing */
     const char* logFilePath = (*env)->GetStringUTFChars(env, logPath, NULL);
-    latestlog_fd = open(logFilePath, O_WRONLY | O_TRUNC);
+    if (logFilePath == NULL) {
+        (*env)->ThrowNew(env, ioeClass, "Cannot pin log path");
+        return;
+    }
+    latestlog_fd = open(logFilePath, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    (*env)->ReleaseStringUTFChars(env, logPath, logFilePath);
 
     if (latestlog_fd == -1)
     {
-        latestlog_fd = 0;
+        /* -1 means "no log file". It used to become 0 (stdin), so later writes went to fd 0. */
         (*env)->ThrowNew(env, ioeClass, strerror(errno));
         return;
     }
-    (*env)->ReleaseStringUTFChars(env, logPath, logFilePath);
 
     /* spawn the logging thread */
     int result = pthread_create(&logger, 0, logger_thread, 0);
@@ -122,8 +126,11 @@ _Noreturn void nominal_exit(int code, bool is_signal) {
     if (errorCode == JNI_EDETACHED)
         errorCode = (*exitTrap_jvm)->AttachCurrentThread(exitTrap_jvm, &env, NULL);
 
-    if (errorCode != JNI_OK)
+    if (errorCode != JNI_OK) {
         killpg(getpgrp(), SIGTERM);
+        /* A failed GetEnv/AttachCurrentThread leaves env unusable; never call through it. */
+        _exit(code < 0 ? 1 : code);
+    }
 
     if (code != 0)
         (*env)->CallStaticVoidMethod(env, exitTrap_exitClass, exitTrap_staticMethod, exitTrap_ctx, code, is_signal);

@@ -56,6 +56,12 @@ public class MicrosoftLoginFragment extends BaseFragment {
     private void setWebViewSettings() {
         WebSettings settings = binding.webView.getSettings();
         settings.setJavaScriptEnabled(true);
+        // The WebView carries an OAuth session. Do not let a redirected page read local files or
+        // content providers, and do not allow cleartext navigation.
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setAllowFileAccessFromFileURLs(false);
+        settings.setAllowUniversalAccessFromFileURLs(false);
         binding.webView.setWebViewClient(new WebViewTrackClient());
         mBlankClient = false;
     }
@@ -139,6 +145,16 @@ public class MicrosoftLoginFragment extends BaseFragment {
             // Sometimes, the user just clicked cancel
             if (url.contains("res=cancel")) {
                 forceBack();
+                return true;
+            }
+
+            // Stay on the Microsoft login origin: a redirect to an arbitrary host would run in
+            // the same WebView with the OAuth session still live.
+            Uri parsed = Uri.parse(url);
+            if (!"https".equalsIgnoreCase(parsed.getScheme())) return true;
+            String host = parsed.getHost();
+            if (host == null || !(host.endsWith(".live.com") || host.equals("live.com")
+                    || host.endsWith(".microsoftonline.com") || host.endsWith(".microsoft.com"))) {
                 return true;
             }
 

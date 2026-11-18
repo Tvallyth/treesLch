@@ -54,9 +54,11 @@ android {
 
     signingConfigs {
         create("releaseBuild") {
-            // NOTE: an env var that is set but empty must not be used as a password.
+            // The release keystore password is NEVER committed. CI injects it as a secret;
+            // local release builds must set it explicitly. The placeholder is replaced by a
+            // hard failure below before any release task is allowed to run.
             val pwd = System.getenv("TREE_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
-                ?: "tree_launcher_2026"
+                ?: "SET_TREE_KEYSTORE_PASSWORD_ENV_VAR"
             storeFile = file("treelauncher.jks")
             storePassword = pwd
             keyAlias = "treelauncher"
@@ -93,8 +95,11 @@ android {
         }
         create("proguard") {
             initWith(getByName("debug"))
+            applicationIdSuffix = null
             isMinifyEnabled = true
             isShrinkResources = true
+            signingConfig = signingConfigs.getByName("releaseBuild")
+            resValue("string", "storageProviderAuthorities", storageProviderId)
         }
         create("proguardNoDebug") {
             initWith(getByName("proguard"))
@@ -292,4 +297,13 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("androidx.test:core:1.6.1")
     testImplementation("org.robolectric:robolectric:4.13")
+}
+
+// Fail loudly instead of producing a release signed with a publicly known password.
+tasks.matching { it.name.contains("Release", ignoreCase = true) }.configureEach {
+    doFirst {
+        if (System.getenv("TREE_KEYSTORE_PASSWORD").isNullOrBlank()) {
+            error("TREE_KEYSTORE_PASSWORD must be set to build a release APK")
+        }
+    }
 }

@@ -79,7 +79,7 @@ jobs:
       - name: Build Release ${{ matrix.arch }}
         if: steps.keystore.outputs.have_keystore == 'true'
         env:
-          TREE_KEYSTORE_PASSWORD: ${{ secrets.TREE_KEYSTORE_PASSWORD || 'tree_launcher_2026' }}
+          TREE_KEYSTORE_PASSWORD: ${{ secrets.TREE_KEYSTORE_PASSWORD }}
         run: ./gradlew :TreeLauncher:assembleRelease -Darch=${{ matrix.arch }} --no-daemon
 
       - name: Build Debug ${{ matrix.arch }}

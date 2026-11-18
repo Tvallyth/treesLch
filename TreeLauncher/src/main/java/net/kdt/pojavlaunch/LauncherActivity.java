@@ -104,7 +104,7 @@ import java.io.IOException;
 import java.lang.ref.WeakReference;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.Random;
+import java.security.SecureRandom;
 import java.util.concurrent.Future;
 
 public class LauncherActivity extends BaseActivity {
@@ -432,7 +432,7 @@ public class LauncherActivity extends BaseActivity {
         binding.appTitleText.setText(InfoDistributor.APP_NAME);
         binding.appTitleText.setOnClickListener(v -> {
             String shiftedString = StringUtils.shiftString(binding.appTitleText.getText().toString(), ShiftDirection.RIGHT, 1);
-            if (new Random().nextInt(100) < 20 && shiftedString.equals(InfoDistributor.APP_NAME)) {
+            if (new SecureRandom().nextInt(100) < 20 && shiftedString.equals(InfoDistributor.APP_NAME)) {
                 ErrorActivity.showEasterEgg(this);
                 return;
             }

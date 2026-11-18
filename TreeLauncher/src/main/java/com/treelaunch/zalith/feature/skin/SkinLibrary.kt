@@ -233,6 +233,10 @@ object SkinLibrary {
     /** Removes the custom skin of an account and restores the default one. */
     fun detachFromAccount(accountUuid: String, entry: Entry) {
         synchronized(lock) {
+            if (!isValidStoredName(accountUuid)) {
+                Logging.w(TAG, "Refusing to detach a skin for an invalid account id")
+                return
+            }
             entry.accounts().remove(accountUuid)
             runCatching { File(PathManager.DIR_USER_SKIN, "$accountUuid.png").delete() }
             writeIndex(entries())

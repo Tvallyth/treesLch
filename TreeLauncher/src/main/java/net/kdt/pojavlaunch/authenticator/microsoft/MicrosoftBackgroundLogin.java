@@ -290,7 +290,8 @@ public class MicrosoftBackgroundLogin {
             );
             doesOwnGame = true;
             Logging.i("MicrosoftLogin","UserName = " + name);
-            Logging.i("MicrosoftLogin","Uuid Minecraft = " + uuidDashes);
+            // Never persist an account identifier to logcat / the on-disk launcher log.
+            Logging.i("MicrosoftLogin", "Minecraft profile resolved");
             mcName=name;
             mcUuid=uuidDashes;
         }else{

@@ -519,12 +519,15 @@ object LocalSkinServer {
 
     private fun readLine(input: InputStream): String? {
         val builder = StringBuilder()
-        while (true) {
+        // A loopback client could send an endless line with no newline and OOM the launcher.
+        val maxLineLength = 8 * 1024
+        while (builder.length < maxLineLength) {
             val value = input.read()
             if (value == -1) return if (builder.isEmpty()) null else builder.toString()
             if (value == '\n'.code) return builder.toString()
             if (value != '\r'.code) builder.append(value.toChar())
         }
+        return null
     }
 
     private fun readFully(input: InputStream, length: Int): ByteArray {
