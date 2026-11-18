@@ -120,10 +120,16 @@ object SkinLibrary {
                 addedAt = System.currentTimeMillis(),
                 model = model ?: detectModel(target)
             )
-            synchronized(lock) {
+            val persisted = synchronized(lock) {
                 val current = entries()
                 current.add(entry)
                 writeIndex(current)
+            }
+            if (!persisted) {
+                // Do not report success when the index was not written; the file would become an
+                // orphan and the entry would vanish on the next launch.
+                runCatching { target.delete() }
+                return null
             }
             Logging.i(TAG, "Imported skin '${entry.name}'")
             entry
@@ -212,7 +218,7 @@ object SkinLibrary {
             target.parentFile?.mkdirs()
             FileUtils.copyFile(source, target)
 
-            synchronized(lock) {
+            val persisted = synchronized(lock) {
                 val current = entries()
                 // A skin can only be applied to one account at a time.
                 current.forEach { other ->
@@ -223,7 +229,7 @@ object SkinLibrary {
                 }
                 writeIndex(current)
             }
-            true
+            persisted
         } catch (e: Exception) {
             Logging.e(TAG, "Failed to apply skin to account", e)
             false
@@ -285,14 +291,12 @@ object SkinLibrary {
         }
     }
 
-    private fun writeIndex(entries: List<Entry>) {
+    private fun writeIndex(entries: List<Entry>): Boolean {
         if (!indexReadable) {
             Logging.e(TAG, "Skin index is unreadable; refusing to overwrite it to avoid data loss")
-            return
+            return false
         }
         val index = File(libraryDir, INDEX_FILE)
-        if (!AtomicJson.write(index, Tools.GLOBAL_GSON.toJson(entries))) {
-            Logging.e(TAG, "Failed to write the skin index")
-        }
+        return AtomicJson.write(index, Tools.GLOBAL_GSON.toJson(entries))
     }
 }
