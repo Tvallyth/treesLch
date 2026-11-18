@@ -3,9 +3,11 @@ package com.treelaunch.zalith
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.treelaunch.zalith.utils.path.PathManager
+import com.treelaunch.zalith.utils.path.UrlManager
 import net.kdt.pojavlaunch.mirrors.DownloadMirror
 import net.kdt.pojavlaunch.utils.DownloadUtils
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -234,5 +236,81 @@ class DownloadHardeningTest {
             "failure should be an IOException, was ${thrown!!.javaClass.name}: ${thrown.cause}",
             thrown is java.io.IOException
         )
+    }
+
+    /** First request stalls past the read timeout; every later request serves a full body. */
+    private class StallThenGoodServer : AutoCloseable {
+        private val socket = ServerSocket(0, 8, java.net.InetAddress.getByName("127.0.0.1"))
+        val hits = AtomicInteger(0)
+
+        init {
+            Thread {
+                while (!socket.isClosed) {
+                    try {
+                        socket.accept().use { client ->
+                            val n = hits.incrementAndGet()
+                            val head = StringBuilder()
+                            val input = client.getInputStream()
+                            while (!head.endsWith("\r\n\r\n") && head.length < 8192) {
+                                val c = input.read()
+                                if (c == -1) break
+                                head.append(c.toChar())
+                            }
+                            val out = client.getOutputStream()
+                            if (n == 1) {
+                                // Announce a body, then go silent: the exact mid-body stall from
+                                // the user's SocketTimeoutException -> "Socket closed" crash.
+                                out.write("HTTP/1.1 200 OK\r\nContent-Length: 64\r\nConnection: close\r\n\r\n".toByteArray())
+                                out.flush()
+                                Thread.sleep(800)
+                            } else {
+                                val payload = "all-good-bytes".toByteArray()
+                                out.write(("HTTP/1.1 200 OK\r\nContent-Length: ${payload.size}\r\nConnection: close\r\n\r\n").toByteArray())
+                                out.write(payload)
+                                out.flush()
+                            }
+                        }
+                    } catch (_: Exception) {
+                    }
+                }
+            }.apply { isDaemon = true }.start()
+        }
+
+        fun url(): String = "http://127.0.0.1:${socket.localPort}/file"
+        override fun close() = socket.close()
+    }
+
+    @Test
+    fun `a stalled host is retried by direct callers but failed fast for the mirror layer`() {
+        val originalTimeout = UrlManager.getReadTimeoutMs()
+        try {
+            UrlManager.setReadTimeoutMs(200) // reproduce an 8s/30s stall in milliseconds
+            StallThenGoodServer().use { server ->
+                // Direct callers (mod installers) have no second source: they must keep retrying
+                // and eventually succeed on the second request.
+                val retried = File(tempDir, "retried.bin")
+                DownloadUtils.downloadFileMonitored(server.url(), retried, ByteArray(1024)) { _, _ -> }
+                assertEquals("all-good-bytes", retried.readText())
+                assertTrue("direct caller should have retried, hits=${server.hits.get()}", server.hits.get() >= 2)
+            }
+
+            // DownloadMirror has a fallback: one stalled request must be enough to hand the
+            // failure back immediately, not burn three read timeouts per file. Fresh server so
+            // its first (stalling) request is the one under test.
+            StallThenGoodServer().use { server ->
+                val fast = File(tempDir, "fast.bin")
+                var thrown: Throwable? = null
+                try {
+                    DownloadUtils.downloadFileMonitored(server.url(), fast, ByteArray(1024), { _, _ -> }, true)
+                } catch (e: Throwable) {
+                    thrown = e
+                }
+                assertNotNull("fail-fast must report the stall", thrown)
+                assertFalse("fail-fast must not leave a partial file", fast.exists())
+                assertEquals("fail-fast must not retry the same host, hits=${server.hits.get()}", 1, server.hits.get())
+            }
+        } finally {
+            UrlManager.setReadTimeoutMs(originalTimeout)
+        }
     }
 }

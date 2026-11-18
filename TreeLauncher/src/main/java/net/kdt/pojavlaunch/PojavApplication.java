@@ -21,6 +21,7 @@ import com.treelaunch.zalith.context.ContextExecutor;
 import com.treelaunch.zalith.context.LocaleHelper;
 import com.treelaunch.zalith.feature.log.LaunchWatchdog;
 import com.treelaunch.zalith.feature.log.Logging;
+import com.treelaunch.zalith.feature.performance.LowEndProfile;
 import com.treelaunch.zalith.setting.AllSettings;
 import com.treelaunch.zalith.ui.activity.ErrorActivity;
 import com.treelaunch.zalith.utils.path.PathManager;
@@ -106,6 +107,9 @@ public class PojavApplication extends Application {
 			ferrorIntent.setFlags(FLAG_ACTIVITY_NEW_TASK);
 			startActivity(ferrorIntent);
 		}
+
+		// Apply the low-end profile once, before any settings screen reads these values.
+		LowEndProfile.applyOnce(this);
 
 		// Apply the launcher theme. "system" follows the Android theme explicitly so that a
 		// user returning from a forced light/dark choice gets the system behaviour back.

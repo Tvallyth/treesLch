@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.appcompat.app.AppCompatDelegate
 import com.movtery.anim.AnimPlayer
 import com.movtery.anim.animations.Animations
 import com.treelaunch.zalith.R
@@ -97,7 +98,17 @@ class LauncherSettingsFragment() : AbstractSettingsFragment(R.layout.settings_fr
             binding.launcherThemeTitle,
             binding.launcherThemeValue,
             R.array.launcher_theme_names, R.array.launcher_theme_values
-        ).setRequiresReboot()
+        ) { theme ->
+            // The theme follows the choice immediately; no full app restart is needed.
+            AppCompatDelegate.setDefaultNightMode(
+                when (theme) {
+                    "light" -> AppCompatDelegate.MODE_NIGHT_NO
+                    "dark" -> AppCompatDelegate.MODE_NIGHT_YES
+                    else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+                }
+            )
+            activity?.recreate()
+        }
 
         BaseSettingsWrapper(
             context,

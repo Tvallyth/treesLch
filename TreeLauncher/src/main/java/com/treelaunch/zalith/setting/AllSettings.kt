@@ -28,6 +28,10 @@ class AllSettings {
         @JvmStatic
         val resolutionRatio = IntSettingUnit("resolutionRatio", 100)
 
+        /** 0 = leave Minecraft's own frame-rate setting untouched. */
+        @JvmStatic
+        val maxFps = IntSettingUnit("maxFps", 0)
+
         @JvmStatic
         val sustainedPerformance = BooleanSettingUnit("sustainedPerformance", false)
 

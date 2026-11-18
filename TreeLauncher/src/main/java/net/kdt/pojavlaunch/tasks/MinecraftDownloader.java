@@ -91,6 +91,9 @@ public class MinecraftDownloader {
         mDownloaderThreadException = new AtomicReference<>(null);
         mUseFileCounter = false;
 
+        // Per-host cooldowns from a previous install (or a different settings session) must not
+        // make this install skip the only reachable source.
+        DownloadMirror.resetHostHealth();
         downloadAndProcessMetadata(verInfo, versionName);
 
         ThreadPoolExecutor downloaderPool = createThreadPoolExecutor();

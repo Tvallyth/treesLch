@@ -9,6 +9,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.result.ActivityResultLauncher
+import androidx.appcompat.app.AlertDialog
 import com.movtery.anim.AnimPlayer
 import com.movtery.anim.animations.Animations
 import com.treelaunch.zalith.R
@@ -180,6 +181,9 @@ class VideoSettingsFragment : AbstractSettingsFragment(R.layout.settings_fragmen
             changeResolutionRatioPreview(progress)
         }
 
+        BaseSettingsWrapper(context, binding.maxFpsLayout) { showMaxFpsDialog() }
+        updateMaxFpsValue()
+
         SwitchSettingsWrapper(
             context,
             AllSettings.sustainedPerformance,
@@ -239,6 +243,30 @@ class VideoSettingsFragment : AbstractSettingsFragment(R.layout.settings_fragmen
 
     private fun changeResolutionRatioPreview(progress: Int) {
         binding.resolutionRatioPreview.text = getResolutionRatioPreview(resources, progress)
+    }
+
+    private fun showMaxFpsDialog() {
+        val values = intArrayOf(0, 20, 30, 45, 60, 90, 120)
+        val labels = values.map {
+            if (it == 0) getString(R.string.setting_max_fps_unlimited) else "$it FPS"
+        }.toTypedArray()
+        val current = values.indexOf(AllSettings.maxFps.getValue()).coerceAtLeast(0)
+        AlertDialog.Builder(requireContext(), R.style.CustomAlertDialogTheme)
+            .setTitle(R.string.setting_max_fps_title)
+            .setSingleChoiceItems(labels, current) { dialog, which ->
+                AllSettings.maxFps.put(values[which]).save()
+                updateMaxFpsValue()
+                dialog.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun updateMaxFpsValue() {
+        val value = AllSettings.maxFps.getValue()
+        binding.maxFpsValue.text = if (value == 0) {
+            getString(R.string.setting_max_fps_unlimited)
+        } else "$value FPS"
     }
 
     override fun onChange() {

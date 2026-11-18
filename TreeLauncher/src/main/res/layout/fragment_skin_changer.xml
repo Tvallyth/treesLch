@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Lightweight skin changer. There is deliberately no preview surface here: decoding and drawing
-  a skin live on the UI thread was one of the heaviest things in the old Skin Manager. The list,
-  import/apply/reset controls are all it takes to manage the custom skin used in game.
+  Skin manager with a flat, cached Canvas preview. No 3D surface and no blur: a full 3D preview
+  was one of the heaviest things in the old Skin Manager on low-end phones.
 -->
 <androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@android:color/transparent"
@@ -51,19 +51,71 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/skin_title" />
 
-    <!-- The skin list. No preview, just names. -->
+    <!-- Selected skin preview: a flat, cached Canvas render (no 3D, no blur). -->
+    <com.treelaunch.zalith.ui.layout.AnimRelativeLayout
+        android:id="@+id/skin_preview_card"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="@dimen/padding_heavy"
+        android:layout_marginTop="@dimen/padding_medium"
+        android:background="@drawable/background_card"
+        android:minHeight="150dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/skin_status">
+
+        <ImageView
+            android:id="@+id/skin_preview"
+            android:layout_width="64dp"
+            android:layout_height="128dp"
+            android:layout_alignParentStart="true"
+            android:layout_centerVertical="true"
+            android:layout_margin="@dimen/padding_medium"
+            android:contentDescription="@string/skin_changer_title"
+            android:scaleType="fitCenter" />
+
+        <TextView
+            android:id="@+id/skin_preview_name"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_alignParentTop="true"
+            android:layout_marginTop="@dimen/padding_medium"
+            android:layout_marginEnd="@dimen/padding_medium"
+            android:layout_toEndOf="@id/skin_preview"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:textColor="@color/primary_text"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            tools:text="Skin name" />
+
+        <TextView
+            android:id="@+id/skin_preview_meta"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_below="@id/skin_preview_name"
+            android:layout_marginTop="@dimen/padding_small"
+            android:layout_marginEnd="@dimen/padding_medium"
+            android:layout_toEndOf="@id/skin_preview"
+            android:textColor="@color/secondary_text"
+            android:textSize="12sp"
+            tools:text="Classic" />
+
+    </com.treelaunch.zalith.ui.layout.AnimRelativeLayout>
+
+    <!-- The skin list. -->
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/skin_list"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        android:layout_marginTop="@dimen/padding_heavy"
+        android:layout_marginTop="@dimen/padding_medium"
         android:clipToPadding="false"
         android:paddingHorizontal="@dimen/padding_heavy"
         android:paddingBottom="@dimen/padding_heavy"
         app:layout_constraintBottom_toTopOf="@id/skin_actions"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/skin_status" />
+        app:layout_constraintTop_toBottomOf="@id/skin_preview_card" />
 
     <TextView
         android:id="@+id/skin_empty_view"

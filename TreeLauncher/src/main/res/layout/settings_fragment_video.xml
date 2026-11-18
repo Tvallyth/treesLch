@@ -276,6 +276,41 @@
             </com.treelaunch.zalith.ui.layout.AnimRelativeLayout>
 
             <com.treelaunch.zalith.ui.layout.AnimRelativeLayout
+                android:id="@+id/maxFps_layout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?android:attr/selectableItemBackground"
+                android:padding="@dimen/_12sdp">
+
+                <TextView
+                    android:id="@+id/maxFps_title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_alignParentStart="true"
+                    android:layout_alignParentEnd="true"
+                    android:text="@string/setting_max_fps_title"
+                    android:textColor="@color/black_or_white" />
+
+                <TextView
+                    android:id="@+id/maxFps_summary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_below="@id/maxFps_title"
+                    android:text="@string/setting_max_fps_desc" />
+
+                <TextView
+                    android:id="@+id/maxFps_value"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_alignParentEnd="true"
+                    android:layout_below="@id/maxFps_summary"
+                    android:layout_marginTop="@dimen/_8sdp"
+                    android:background="@drawable/background_text"
+                    tools:text="30 FPS" />
+
+            </com.treelaunch.zalith.ui.layout.AnimRelativeLayout>
+
+            <com.treelaunch.zalith.ui.layout.AnimRelativeLayout
                 android:id="@+id/sustainedPerformance_layout"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

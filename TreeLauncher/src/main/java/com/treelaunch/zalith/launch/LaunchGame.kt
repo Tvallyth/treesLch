@@ -245,6 +245,7 @@ class LaunchGame {
 
             //预处理
             Tools.disableSplash(gameDirPath)
+            applyFrameRateCap(gameDirPath)
             val launchClassPath = Tools.generateLaunchClassPath(versionInfo, minecraftVersion)
 
             copyCustomSkinToGameDir(account, gameDirPath)
@@ -263,6 +264,35 @@ class LaunchGame {
             FFmpegPlugin.discover(activity)
 
             JREUtils.launchWithUtils(activity, runtime, minecraftVersion, launchArgs, customArgs)
+        }
+
+        /**
+         * Writes the launcher's frame-rate cap into options.txt BEFORE the JVM starts. Only adds
+         * the key when it is missing, so a value the user changed in-game is never overwritten.
+         * Both key spellings are written because Mojang renamed maxFps to frameRate in 1.21.
+         */
+        @JvmStatic
+        internal fun frameRateEntries(lines: List<String>, cap: Int): List<String> {
+            if (cap <= 0) return lines
+            val result = lines.toMutableList()
+            for (key in arrayOf("maxFps", "frameRate")) {
+                if (result.none { it.startsWith("$key:") }) result.add("$key:$cap")
+            }
+            return result
+        }
+
+        private fun applyFrameRateCap(gameDirPath: File) {
+            val cap = AllSettings.maxFps.getValue()
+            if (cap <= 0) return
+            runCatching {
+                val options = File(gameDirPath, "options.txt")
+                val lines = if (options.isFile) options.readLines() else emptyList()
+                val updated = frameRateEntries(lines, cap)
+                if (updated != lines) options.writeText(updated.joinToString("\n") + "\n")
+            }.onFailure {
+                // A bad options.txt must never block a launch.
+                Logging.w("LaunchGame", "Could not write the frame-rate cap", it)
+            }
         }
 
         /**

@@ -119,6 +119,13 @@ object SkinLibrary {
         }
     }
 
+    /** The PNG file holding [entry]'s texture, or null when the file no longer exists. */
+    @JvmStatic
+    fun fileOf(entry: Entry): File? {
+        val file = File(libraryDir, entry.fileName.orEmpty())
+        return if (file.isFile) file else null
+    }
+
     /** Changes the model used for a skin in game. */
     fun setModel(entry: Entry, model: String) {
         synchronized(lock) {

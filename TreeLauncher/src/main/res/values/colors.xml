@@ -46,6 +46,7 @@
     <color name="icon_color">#151515</color>
 
     <color name="primary_text">#0E0E0E</color>
+    <color name="secondary_text">#8A8A8A</color>
 
     <!-- Liquid glass surfaces.
          A pane only reads as glass when it refracts something. The tint therefore stays barely

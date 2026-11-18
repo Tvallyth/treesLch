@@ -24,8 +24,10 @@ class CleanUpCache {
     companion object {
         private var isCleaning = false
 
-        /** Folders that are only a cache and can be removed safely. */
-        private val CACHE_FOLDER_NAMES = setOf("shader_cache", "webcache", ".cache")
+        /** Folders that are only a cache and can be removed safely. shader_cache is NOT here:
+         * deleting it forces Mesa to recompile every shader on the next launch, which is exactly
+         * the stutter this profile is trying to remove. */
+        private val CACHE_FOLDER_NAMES = setOf("webcache", ".cache")
 
         @JvmStatic
         fun start(context: Context) {

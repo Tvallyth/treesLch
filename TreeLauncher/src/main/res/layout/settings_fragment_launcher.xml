@@ -241,7 +241,7 @@
                     android:layout_alignBottom="@+id/maxDownloadThreads_value"
                     android:layout_alignParentStart="true"
                     android:layout_toStartOf="@id/maxDownloadThreads_value"
-                    android:max="128"
+                    android:max="32"
                     android:min="1" />
 
                 <TextView

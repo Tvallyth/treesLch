@@ -425,6 +425,9 @@
     <string name="setting_launcher_ignore_notch_desc">On non-game interfaces, ignore the notch and extend the screen content to fullscreen</string>
     <string name="setting_resolution_scaler_title">Resolution Scaling</string>
     <string name="setting_resolution_scaler_desc">Allows adjusting the game\'s resolution, with native resolution set to 100%</string>
+    <string name="setting_max_fps_title">Frame rate limit</string>
+    <string name="setting_max_fps_desc">Caps the game FPS. Lower values save battery and keep frame times steadier on low-end phones. Unlimited keeps the in-game setting.</string>
+    <string name="setting_max_fps_unlimited">Unlimited</string>
     <string name="setting_use_surface_view_title">Use Alternative Surface Rendering</string>
     <string name="setting_use_surface_view_desc">May help improve performance on devices limited by GPU capabilities</string>
     <string name="setting_sustained_performance_title">Enable Sustained Performance Mode</string>

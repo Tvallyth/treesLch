@@ -1,5 +1,6 @@
 package com.treelaunch.zalith.ui.fragment
 
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -20,8 +21,10 @@ import com.treelaunch.zalith.databinding.FragmentSkinChangerBinding
 import com.treelaunch.zalith.databinding.ItemSkinSimpleBinding
 import com.treelaunch.zalith.event.single.AccountUpdateEvent
 import com.treelaunch.zalith.feature.accounts.AccountsManager
+import com.treelaunch.zalith.feature.log.Logging
 import com.treelaunch.zalith.feature.skin.SkinDecoder
 import com.treelaunch.zalith.feature.skin.SkinLibrary
+import com.treelaunch.zalith.feature.skin.SkinPreview
 import com.treelaunch.zalith.feature.skin.SkinTexture
 import com.treelaunch.zalith.task.Task
 import com.treelaunch.zalith.task.TaskExecutors
@@ -34,18 +37,22 @@ import org.greenrobot.eventbus.EventBus
 import java.io.File
 
 /**
- * Lightweight skin changer.
+ * Skin manager screen.
  *
- * This replaces the old Skin Manager, which decoded and drew a live texture preview. Here a row
- * is only text: the name, the model and whether it is applied. Import/apply/reset still run off
- * the UI thread so the list never freezes, but nothing in this screen renders a texture or runs a
- * blur effect.
+ * The library backend (SkinLibrary, CapeLibrary, LocalSkinServer) is mature; the UI used to be
+ * stripped down to plain text rows. This screen brings back a real preview, but deliberately as
+ * a small flat Canvas render from cached textures instead of the old live 3D view: it answers
+ * "is this the right skin?" without the GPU cost that hurt 4/64 devices.
+ *
+ * Import/apply/reset still run off the UI thread and list selection only rebinds the affected
+ * rows, so a large library stays smooth.
  */
 class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
 
     companion object {
         const val TAG = "SkinChangerFragment"
         private const val MIME_PNG = "image/png"
+        private const val PAYLOAD_SELECTION = "selection"
     }
 
     private var _binding: FragmentSkinChangerBinding? = null
@@ -57,7 +64,8 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
 
     private val adapter = SkinAdapter(
         onClick = { select(it) },
-        onLongClick = { showActions(it) }
+        onLongClick = { showActions(it) },
+        isSelected = { id -> id != null && id == selectedId }
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -107,6 +115,8 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
         binding.skinEmptyView.visibility = if (entries.isEmpty()) View.VISIBLE else View.GONE
         binding.skinList.visibility = if (entries.isEmpty()) View.GONE else View.VISIBLE
         updateStatus()
+        selectedEntry()?.let { updatePreview(it) }
+            ?: run { binding.skinPreview.setImageBitmap(null); binding.skinPreviewName.text = ""; binding.skinPreviewMeta.text = "" }
     }
 
     private fun updateStatus() {
@@ -127,9 +137,48 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
     }
 
     private fun select(entry: SkinLibrary.Entry) {
+        val previousId = selectedId
         selectedId = entry.id
-        adapter.notifyDataSetChanged()
+        // Rebind only the two affected rows instead of the whole list.
+        if (previousId != null && previousId != entry.id) notifySelectionChanged(previousId)
+        notifySelectionChanged(entry.id)
         updateStatus()
+        updatePreview(entry)
+    }
+
+    private fun notifySelectionChanged(id: String?) {
+        if (id == null) return
+        val index = adapter.currentList.indexOfFirst { it.id == id }
+        if (index >= 0) adapter.notifyItemChanged(index, PAYLOAD_SELECTION)
+    }
+
+    /**
+     * Decodes and renders the flat preview off the UI thread. A cancelled/stale result is ignored
+     * by checking the selected id again, so fast scrolling or tapping cannot show the wrong skin.
+     */
+    private fun updatePreview(entry: SkinLibrary.Entry) {
+        if (!viewAlive) return
+        binding.skinPreviewName.text = entry.name.orEmpty()
+        val model = if (SkinLibrary.modelOf(entry) == SkinTexture.MODEL_SLIM) {
+            getString(R.string.skin_changer_model_slim)
+        } else {
+            getString(R.string.skin_changer_model_classic)
+        }
+        val appliedCount = entry.appliedTo().size
+        binding.skinPreviewMeta.text = if (appliedCount > 0) {
+            "$model • ${getString(R.string.skin_changer_selected)} $appliedCount"
+        } else model
+        binding.skinPreview.setImageBitmap(null)
+
+        Task.runTask {
+            val file = SkinLibrary.fileOf(entry)
+            val source: Bitmap? = file?.let { SkinDecoder.decode(it) }
+            if (source != null) SkinPreview.render(source, 64, 128) else null
+        }.ended(TaskExecutors.getAndroidUI()) { preview ->
+            if (viewAlive && selectedId == entry.id) binding.skinPreview.setImageBitmap(preview)
+        }.onThrowable { e ->
+            Logging.w(TAG, "Could not render the skin preview", e)
+        }.execute()
     }
 
     private fun selectedEntry(): SkinLibrary.Entry? =
@@ -285,7 +334,8 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
 
     private class SkinAdapter(
         private val onClick: (SkinLibrary.Entry) -> Unit,
-        private val onLongClick: (SkinLibrary.Entry) -> Unit
+        private val onLongClick: (SkinLibrary.Entry) -> Unit,
+        private val isSelected: (String?) -> Boolean
     ) : ListAdapter<SkinLibrary.Entry, SkinAdapter.Row>(Diff) {
 
         object Diff : DiffUtil.ItemCallback<SkinLibrary.Entry>() {
@@ -304,16 +354,26 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
 
         override fun onBindViewHolder(holder: Row, position: Int) = holder.bind(getItem(position))
 
+        override fun onBindViewHolder(holder: Row, position: Int, payloads: MutableList<Any>) {
+            // Selection changes only rebind one row; there is no need to re-run DiffUtil.
+            holder.bind(getItem(position))
+        }
+
         inner class Row(private val binding: ItemSkinSimpleBinding) : RecyclerView.ViewHolder(binding.root) {
             fun bind(entry: SkinLibrary.Entry) {
+                val context = binding.root.context
                 val model = if (SkinLibrary.modelOf(entry) == SkinTexture.MODEL_SLIM) {
-                    binding.root.context.getString(R.string.skin_changer_model_slim)
+                    context.getString(R.string.skin_changer_model_slim)
                 } else {
-                    binding.root.context.getString(R.string.skin_changer_model_classic)
+                    context.getString(R.string.skin_changer_model_classic)
                 }
-                val applied = entry.appliedTo().isNotEmpty()
-                val mark = if (applied) " • " + binding.root.context.getString(R.string.skin_changer_selected) else " • $model"
+                val mark = if (isSelected(entry.id)) {
+                    " • " + context.getString(R.string.skin_changer_selected)
+                } else {
+                    " • $model"
+                }
                 binding.skinItemName.text = "${entry.name.orEmpty()}$mark"
+                binding.root.alpha = if (isSelected(entry.id)) 1f else 0.82f
                 binding.root.setOnClickListener { onClick(entry) }
                 binding.root.setOnLongClickListener {
                     onLongClick(entry)

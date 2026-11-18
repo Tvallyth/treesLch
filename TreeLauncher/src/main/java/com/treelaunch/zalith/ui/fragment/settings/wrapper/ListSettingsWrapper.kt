@@ -16,7 +16,8 @@ class ListSettingsWrapper(
     val titleView: TextView,
     val valueView: TextView,
     val entries: Array<String>,
-    val entryValues: Array<String>
+    val entryValues: Array<String>,
+    val onChanged: ((String) -> Unit)? = null
 ) : AbstractSettingsWrapper(mainView) {
 
     constructor(
@@ -26,11 +27,13 @@ class ListSettingsWrapper(
         titleView: TextView,
         valueView: TextView,
         itemsId: Int,
-        itemValuesId: Int
+        itemValuesId: Int,
+        onChanged: ((String) -> Unit)? = null
     ) : this(
         context, unit, mainView, titleView, valueView,
         context.resources.getStringArray(itemsId),
-        context.resources.getStringArray(itemValuesId)
+        context.resources.getStringArray(itemValuesId),
+        onChanged
     )
 
     init {
@@ -47,6 +50,7 @@ class ListSettingsWrapper(
                     val selectedValue = entryValues[which]
                     unit.put(selectedValue).save()
                     updateListViewValue()
+                    onChanged?.invoke(selectedValue)
                     checkShowRebootDialog(context)
                 }
                 dialog.dismiss()

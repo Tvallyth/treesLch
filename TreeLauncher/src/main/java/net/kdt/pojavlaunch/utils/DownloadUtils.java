@@ -22,6 +22,7 @@ import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ThreadLocalRandom;
 
 @SuppressWarnings("IOStreamConstructor")
 public class DownloadUtils {
@@ -76,7 +77,7 @@ public class DownloadUtils {
                 }
                 if (attempt < MAX_NETWORK_RETRIES - 1) {
                     try {
-                        Thread.sleep(1500L * (attempt + 1));
+                        Thread.sleep(backoffMillis(attempt));
                     } catch (InterruptedException interrupted) {
                         Thread.currentThread().interrupt();
                         break;
@@ -93,7 +94,7 @@ public class DownloadUtils {
                 }
                 if (retryable && attempt < MAX_NETWORK_RETRIES - 1) {
                     try {
-                        Thread.sleep(1500L * (attempt + 1));
+                        Thread.sleep(backoffMillis(attempt));
                     } catch (InterruptedException interrupted) {
                         Thread.currentThread().interrupt();
                         break;
@@ -139,8 +140,31 @@ public class DownloadUtils {
     /** Number of times a single URL is retried when DNS resolution or the connection fails. */
     private static final int MAX_NETWORK_RETRIES = 3;
 
+    /**
+     * Exponential-ish backoff WITH jitter. When a CDN stalls, dozens of download threads used to
+     * wake up at exactly the same instant (1.5s / 3s) and hammer the recovered host together,
+     * immediately re-stalling it. A small random offset spreads the retries out.
+     */
+    static long backoffMillis(int attempt) {
+        long base = 1500L * (attempt + 1);
+        return base + ThreadLocalRandom.current().nextInt(750);
+    }
+
     public static void downloadFileMonitored(String urlInput, File outputFile, @Nullable byte[] buffer,
                                              Tools.DownloaderFeedback monitor) throws IOException {
+        // Mod installers call this overload directly and have no mirror layer to fall back to,
+        // so they keep all internal retries. DownloadMirror opts into fail-fast on a stall.
+        downloadFileMonitored(urlInput, outputFile, buffer, monitor, false);
+    }
+
+    /**
+     * @param failFastOnStall when true, a socket read stall is reported immediately instead of
+     *                        retrying the same host three times. Only safe when the caller has a
+     *                        second source to try (DownloadMirror).
+     */
+    public static void downloadFileMonitored(String urlInput, File outputFile, @Nullable byte[] buffer,
+                                             Tools.DownloaderFeedback monitor,
+                                             boolean failFastOnStall) throws IOException {
         FileUtils.ensureParentDirectory(outputFile);
 
         IOException lastFailure = null;
@@ -194,9 +218,17 @@ public class DownloadUtils {
                 lastFailure = e;
                 Logging.w("DownloadUtils", "Attempt " + (attempt + 1) + "/" + MAX_NETWORK_RETRIES
                         + " timed out for " + urlInput + ": " + e.getMessage());
+                // A read stall on an already-connected host is a strong signal this host is bad
+                // from this network. Retrying the SAME host twice more costs ~60s per file and
+                // is what turns one flaky CDN into an install that takes hours. The mirror layer
+                // is the right place to switch source, so hand the failure back immediately.
+                // Direct callers (mod installers) keep the full retry loop.
+                if (failFastOnStall || Thread.currentThread().isInterrupted()) {
+                    break;
+                }
                 if (retryable && attempt < MAX_NETWORK_RETRIES - 1) {
                     try {
-                        Thread.sleep(1500L * (attempt + 1));
+                        Thread.sleep(backoffMillis(attempt));
                     } catch (InterruptedException interrupted) {
                         Thread.currentThread().interrupt();
                         break;
@@ -209,7 +241,7 @@ public class DownloadUtils {
                 // A short backoff gives a flaky DNS/network a chance to recover before retrying.
                 if (retryable && attempt < MAX_NETWORK_RETRIES - 1) {
                     try {
-                        Thread.sleep(1500L * (attempt + 1));
+                        Thread.sleep(backoffMillis(attempt));
                     } catch (InterruptedException interrupted) {
                         Thread.currentThread().interrupt();
                         break;

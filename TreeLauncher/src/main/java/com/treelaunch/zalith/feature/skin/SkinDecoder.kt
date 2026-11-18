@@ -25,8 +25,10 @@ object SkinDecoder {
      * The list of skins decodes the same files again and again while scrolling, a cache keeps
      * that cheap. Only a handful of skins are kept, the memory usage stays negligible.
      */
-    private val cache = object : android.util.LruCache<String, Bitmap>(8) {
-        override fun sizeOf(key: String, value: Bitmap): Int = 1
+    private val cache = object : android.util.LruCache<String, Bitmap>(6 * 1024) {
+        // sizeOf must count real bytes. Counting entries as 1 meant 8 full 1024^2 ARGB bitmaps
+        // (~32 MB) could stay resident on a 4 GB phone. Cap the cache at ~6 MB instead.
+        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount / 1024
     }
 
     /**

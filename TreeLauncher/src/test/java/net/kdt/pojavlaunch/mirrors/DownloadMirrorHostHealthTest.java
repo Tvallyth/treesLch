@@ -3,6 +3,7 @@ package net.kdt.pojavlaunch.mirrors;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import org.junit.Before;
 import org.junit.Test;
 
 /**
@@ -14,6 +15,11 @@ public class DownloadMirrorHostHealthTest {
 
     private static final String HOST_A = "https://a.example.test/assets/1";
     private static final String HOST_B = "https://b.example.test/assets/1";
+
+    @Before
+    public void resetHealth() {
+        DownloadMirror.resetHostHealth();
+    }
 
     @Test
     public void failuresBelowThresholdDoNotCoolDown() {
@@ -67,5 +73,28 @@ public class DownloadMirrorHostHealthTest {
         } finally {
             DownloadMirror.HOST_COOLDOWN_MS = original;
         }
+    }
+
+    @Test
+    public void flappingHostStillTripsAfterEnoughFailuresInWindow() {
+        // A success clears the CONSECUTIVE counter, so the old breaker never tripped on a host
+        // that fails every other file. The rolling-window trigger must catch it.
+        for (int i = 0; i < 3; i++) {
+            DownloadMirror.recordHostFailure(HOST_A);
+            DownloadMirror.recordHostSuccess(HOST_A);
+        }
+        // End on a failure so the cooldown is still active when we check it.
+        DownloadMirror.recordHostFailure(HOST_A);
+        assertTrue("four failures in a minute must cool the host down even with successes between",
+                DownloadMirror.isHostCoolingDown(HOST_A));
+    }
+
+    @Test
+    public void resetClearsAllHealthState() {
+        DownloadMirror.recordHostFailure(HOST_A);
+        DownloadMirror.recordHostFailure(HOST_A);
+        assertTrue(DownloadMirror.isHostCoolingDown(HOST_A));
+        DownloadMirror.resetHostHealth();
+        assertFalse(DownloadMirror.isHostCoolingDown(HOST_A));
     }
 }

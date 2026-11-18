@@ -17,6 +17,8 @@ import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.UnknownHostException;
 import javax.net.ssl.SSLException;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -42,6 +44,13 @@ public class DownloadMirror {
     private static final int HOST_FAILURE_THRESHOLD = 2;
     private static final ConcurrentHashMap<String, Integer> sHostFailures = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<String, Long> sHostCooldownUntil = new ConcurrentHashMap<>();
+    // A host that alternates success and failure never reaches two CONSECUTIVE failures, yet is
+    // still unhealthy. Count failures in a rolling window as a second trigger. A success clears
+    // the consecutive counter (so one good file trusts the host again) but does NOT erase this
+    // history: four failures in a minute trips the breaker even when successes are interleaved.
+    static volatile long HOST_FAILURE_WINDOW_MS = 60_000L;
+    private static final int HOST_WINDOW_FAILURE_LIMIT = 4;
+    private static final ConcurrentHashMap<String, Deque<Long>> sRecentFailures = new ConcurrentHashMap<>();
 
     /** Called when a download from the URL's host failed; may put the host on cooldown. */
     static void recordHostFailure(String url) {
@@ -50,14 +59,32 @@ public class DownloadMirror {
         if (sHostFailures.merge(host, 1, Integer::sum) >= HOST_FAILURE_THRESHOLD) {
             sHostCooldownUntil.put(host, System.currentTimeMillis() + HOST_COOLDOWN_MS);
         }
+        long now = System.currentTimeMillis();
+        Deque<Long> recent = sRecentFailures.computeIfAbsent(host, h -> new ArrayDeque<>());
+        synchronized (recent) {
+            while (!recent.isEmpty() && now - recent.peekFirst() > HOST_FAILURE_WINDOW_MS) {
+                recent.removeFirst();
+            }
+            recent.addLast(now);
+            if (recent.size() >= HOST_WINDOW_FAILURE_LIMIT) {
+                sHostCooldownUntil.put(host, now + HOST_COOLDOWN_MS);
+            }
+        }
     }
 
-    /** Called when a download from the URL's host succeeded; clears its failure state. */
+    /** Called when a download from the URL's host succeeded; clears its consecutive failure state. */
     static void recordHostSuccess(String url) {
         String host = hostOf(url);
         if (host == null) return;
         sHostFailures.remove(host);
         sHostCooldownUntil.remove(host);
+    }
+
+    /** Clear all per-host health state. Call at the start of a fresh install session. */
+    public static void resetHostHealth() {
+        sHostFailures.clear();
+        sHostCooldownUntil.clear();
+        sRecentFailures.clear();
     }
 
     /** True when the host recently failed repeatedly and other downloads must skip it. */
@@ -70,6 +97,8 @@ public class DownloadMirror {
             // Cooldown expired: reset the state so failures have to accumulate again.
             sHostCooldownUntil.remove(host, until);
             sHostFailures.remove(host);
+            Deque<Long> recent = sRecentFailures.remove(host);
+            if (recent != null) synchronized (recent) { recent.clear(); }
             return false;
         }
         return true;
@@ -151,7 +180,7 @@ public class DownloadMirror {
         String mirrorUrl = getMirrorMapping(downloadClass, urlInput);
         if (!mirrorUrl.equals(urlInput) && !isHostCoolingDown(mirrorUrl)) {
             try {
-                DownloadUtils.downloadFileMonitored(mirrorUrl, outputFile, buffer, monitor);
+                DownloadUtils.downloadFileMonitored(mirrorUrl, outputFile, buffer, monitor, true);
                 recordHostSuccess(mirrorUrl);
                 return;
             } catch (IOException e) {
@@ -167,7 +196,7 @@ public class DownloadMirror {
         // 3x-timeout cascade against it helps nobody, the fallback mirror below is tried instead.
         if (!isHostCoolingDown(urlInput)) {
             try {
-                DownloadUtils.downloadFileMonitored(urlInput, outputFile, buffer, monitor);
+                DownloadUtils.downloadFileMonitored(urlInput, outputFile, buffer, monitor, true);
                 recordHostSuccess(urlInput);
                 return;
             } catch (IOException e) {
@@ -202,7 +231,7 @@ public class DownloadMirror {
         }
         Logging.w("DownloadMirror", "Official host unreachable, trying mirror " + fallbackUrl);
         try {
-            DownloadUtils.downloadFileMonitored(fallbackUrl, outputFile, buffer, monitor);
+            DownloadUtils.downloadFileMonitored(fallbackUrl, outputFile, buffer, monitor, true);
             recordHostSuccess(fallbackUrl);
         } catch (IOException fallbackFailure) {
             recordHostFailure(fallbackUrl);

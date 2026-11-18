@@ -42,6 +42,7 @@
     <color name="icon_color">#FFFFFF</color>
 
     <color name="primary_text">#FFFFFF</color>
+    <color name="secondary_text">#B0B0B0</color>
 
     <!-- Liquid glass surfaces. Same recipe as the light theme: near-transparent tint, dark outer
          rim to separate the pane from the backdrop, bright inner rim for the edge highlight. -->

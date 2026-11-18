@@ -10,6 +10,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLConnection
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 class UrlManager {
     companion object {
@@ -23,6 +24,18 @@ class UrlManager {
          */
         @JvmField
         val READ_TIME_OUT = 30000
+        // Test seam: a stalled socket cannot be reproduced in milliseconds with the production
+        // 30s idle timeout. Tests can shorten it; production never writes it.
+        private val readTimeoutMs = AtomicInteger(READ_TIME_OUT)
+
+        @JvmStatic
+        fun getReadTimeoutMs(): Int = readTimeoutMs.get()
+
+        @JvmStatic
+        fun setReadTimeoutMs(ms: Int) {
+            readTimeoutMs.set(ms.coerceIn(1, 300_000))
+        }
+
         const val URL_GITHUB_HOME: String = "https://api.github.com/repos/Tvallyth/treesLch/contents/"
         const val URL_MCMOD: String = "https://www.mcmod.cn/"
         const val URL_MINECRAFT: String = "https://www.minecraft.net/"
@@ -37,7 +50,7 @@ class UrlManager {
             val connection = url.openConnection()
             connection.setRequestProperty("User-Agent", URL_USER_AGENT)
             connection.setConnectTimeout(TIME_OUT.first)
-            connection.setReadTimeout(READ_TIME_OUT)
+            connection.setReadTimeout(readTimeoutMs.get())
 
             return connection
         }
@@ -73,7 +86,7 @@ class UrlManager {
             // call gets a generous ceiling instead.
             return OkHttpClient.Builder()
                 .connectTimeout(TIME_OUT.first.toLong(), TIME_OUT.second)
-                .readTimeout(READ_TIME_OUT.toLong(), TimeUnit.MILLISECONDS)
+                .readTimeout(getReadTimeoutMs().toLong(), TimeUnit.MILLISECONDS)
                 .callTimeout(60, TimeUnit.SECONDS)
                 .apply(action)
         }
