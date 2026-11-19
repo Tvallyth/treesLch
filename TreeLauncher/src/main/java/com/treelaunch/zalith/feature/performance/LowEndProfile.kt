@@ -55,9 +55,6 @@ object LowEndProfile {
             if (!AllSettings.bigCoreAffinity.getValue()) {
                 AllSettings.bigCoreAffinity.put(true).save()
             }
-            if (AllSettings.maxDownloadThreads.getValue() == 16) {
-                AllSettings.maxDownloadThreads.put(8).save()
-            }
             if (AllSettings.maxFps.getValue() == 0) {
                 AllSettings.maxFps.put(30).save()
             }
