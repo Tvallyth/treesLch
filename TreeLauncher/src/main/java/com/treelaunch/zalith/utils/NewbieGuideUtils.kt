@@ -26,11 +26,15 @@ class NewbieGuideUtils {
                 runCatching {
                     if (!exists()) createNewFile()
 
-                    val read = Tools.read(this)
-                    val jsonArray = JsonParser.parseString(read).asJsonArray
+                    val read = Tools.read(this).trim()
                     val tags: MutableList<String> = ArrayList()
-                    for (jsonElement in jsonArray) {
-                        tags.add(jsonElement.asString)
+                    if (read.isNotEmpty() && read != "null") {
+                        val parsed = JsonParser.parseString(read)
+                        if (parsed.isJsonArray) {
+                            for (jsonElement in parsed.asJsonArray) {
+                                if (jsonElement.isJsonPrimitive) tags.add(jsonElement.asString)
+                            }
+                        }
                     }
                     if (tags.isNotEmpty()) NEWBIE_TAGS.addAll(tags)
                 }.getOrElse { e ->
@@ -41,7 +45,6 @@ class NewbieGuideUtils {
 
         @JvmStatic
         fun showOnlyOne(tag: String): Boolean {
-            println(tag)
             if (!NEWBIE_TAGS.contains(tag)) {
                 NEWBIE_TAGS.add(tag)
                 saveTags()
@@ -53,12 +56,10 @@ class NewbieGuideUtils {
         private fun saveTags() {
             val jsonArray = JsonArray()
             for (tag in NEWBIE_TAGS) {
-                println(tag)
-                jsonArray.add(tag)
+                    jsonArray.add(tag)
             }
             runCatching {
                 FileWriter(PathManager.FILE_NEWBIE_GUIDE).use { fileWriter ->
-                    println(jsonArray)
                     Gson().toJson(jsonArray, fileWriter)
                 }
             }.getOrElse { e -> e("Write Newbie Guide Tags", Tools.printToString(e)) }

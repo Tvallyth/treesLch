@@ -287,7 +287,12 @@ public class MultiRTUtils {
             ProgressLayout.setProgress(ProgressLayout.UNPACK_RUNTIME, 100, R.string.generic_unpacking, tarEntryName);
 
             File destPath = new File(dest, tarEntry.getName());
-            if (!destPath.getCanonicalPath().startsWith(destinationPrefix)) {
+            String canonicalEntryPath = destPath.getCanonicalPath();
+            // A "./" entry resolves to the root itself, which is inside the destination even
+            // though it does not start with "root/". Treating it as an escape logged a false
+            // ERROR for every runtime unpack.
+            if (!canonicalEntryPath.equals(destinationRoot)
+                    && !canonicalEntryPath.startsWith(destinationPrefix)) {
                 Logging.e("MultiRT", "Skipping runtime entry outside of the destination: " + tarEntryName);
                 tarEntry = tarIn.getNextTarEntry();
                 continue;
