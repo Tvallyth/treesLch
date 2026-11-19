@@ -78,4 +78,13 @@ class CriticalFixRegressionTest {
             }
         }
     }
+
+    @Test
+    fun shareUriMustUseFileProviderForCache() {
+        val paths = File("src/main/res/xml/provider_paths.xml").readText()
+        assertTrue(paths.contains("<external-cache-path"))
+        assertTrue(paths.contains("<cache-path"))
+        val share = File("src/main/java/com/treelaunch/zalith/utils/file/FileTools.kt").readText()
+        assertTrue(share.contains("FileProvider.getUriForFile"))
+    }
 }

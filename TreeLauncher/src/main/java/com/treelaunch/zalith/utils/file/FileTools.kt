@@ -4,8 +4,8 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.provider.DocumentsContract
 import android.widget.EditText
+import androidx.core.content.FileProvider
 import com.treelaunch.zalith.R
 import com.treelaunch.zalith.task.Task
 import com.treelaunch.zalith.ui.dialog.EditTextDialog
@@ -162,9 +162,13 @@ class FileTools {
 
         @JvmStatic
         fun shareFile(context: Context, fileName: String, filePath: String) {
-            val contentUri = DocumentsContract.buildDocumentUri(
-                context.getString(R.string.storageProviderAuthorities),
-                filePath
+            // The scoped FolderProvider only exposes the game directory, so logs.zip in the app
+            // cache could not be opened by the receiving app. FileProvider is declared for both
+            // cache and external storage and is the correct source for share URIs.
+            val contentUri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.provider",
+                File(filePath)
             )
 
             val shareIntent = Intent(Intent.ACTION_SEND)
