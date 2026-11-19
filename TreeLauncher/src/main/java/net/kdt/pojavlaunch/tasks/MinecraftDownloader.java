@@ -9,6 +9,7 @@ import com.treelaunch.zalith.feature.customprofilepath.ProfilePathHome;
 import com.treelaunch.zalith.feature.log.Logging;
 import com.treelaunch.zalith.setting.AllSettings;
 import com.treelaunch.zalith.task.Task;
+import com.treelaunch.zalith.utils.MetadataPathGuard;
 import com.treelaunch.zalith.utils.path.PathManager;
 
 import net.kdt.pojavlaunch.JAssetInfo;
@@ -248,18 +249,10 @@ public class MinecraftDownloader {
         return targetFile;
     }
 
-    /** Version/asset metadata is untrusted (custom versions, modpacks, cached JSON). */
-    private static void requireSafeName(String value, String what) throws IOException {
-        if (value == null || value.isEmpty() || value.contains("/") || value.contains("\\")
-                || value.contains("..")) {
-            throw new IOException("Unsafe " + what + " in version metadata: " + value);
-        }
-    }
-
     private JAssets downloadAssetsIndex(JMinecraftVersionList.Version verInfo) throws IOException{
         JMinecraftVersionList.AssetIndex assetIndex = verInfo.assetIndex;
         if(assetIndex == null || verInfo.assets == null) return null;
-        requireSafeName(verInfo.assets, "asset index name");
+        MetadataPathGuard.INSTANCE.requireSafeName(verInfo.assets, "asset index name");
         File targetFile = new File(ProfilePathHome.getAssetsHome(), "indexes"+ File.separator + verInfo.assets + ".json");
         FileUtils.ensureParentDirectory(targetFile);
         DownloadUtils.ensureSha1(targetFile, assetIndex.sha1, ()-> {
@@ -431,7 +424,7 @@ public class MinecraftDownloader {
                 Logging.w("MinecraftDownloader", "Skipping asset with an invalid hash: " + asset);
                 continue;
             }
-            requireSafeName(asset, "asset name");
+            MetadataPathGuard.INSTANCE.requireSafeName(asset, "asset name");
             File targetFile;
             String hashedPath = assetInfo.hash.substring(0, 2) + File.separator + assetInfo.hash;
             String basePath = assets.mapToResources ? ProfilePathHome.getResourcesHome() : ProfilePathHome.getAssetsHome();

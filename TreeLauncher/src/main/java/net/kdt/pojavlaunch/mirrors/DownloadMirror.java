@@ -4,6 +4,7 @@ import androidx.annotation.Nullable;
 
 import com.treelaunch.zalith.feature.log.Logging;
 import com.treelaunch.zalith.setting.AllSettings;
+import com.treelaunch.zalith.utils.DownloadHealth;
 
 import net.kdt.pojavlaunch.Tools;
 import net.kdt.pojavlaunch.utils.DownloadUtils;
@@ -119,12 +120,7 @@ public class DownloadMirror {
      */
     /** A 4xx means "this file is not on this host", not "the host is unhealthy". */
     private static boolean isClientError(Throwable failure) {
-        for (Throwable t = failure; t != null; t = t.getCause()) {
-            String message = t.getMessage();
-            if (message != null && message.contains("HTTP 4")
-                    && !message.contains("HTTP 408") && !message.contains("HTTP 429")) return true;
-        }
-        return false;
+        return DownloadHealth.INSTANCE.isClientError(failure);
     }
 
     /**
