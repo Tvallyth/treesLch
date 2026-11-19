@@ -19,6 +19,7 @@ import com.treelaunch.zalith.ui.fragment.settings.wrapper.ListSettingsWrapper
 import com.treelaunch.zalith.ui.fragment.settings.wrapper.SeekBarSettingsWrapper
 import com.treelaunch.zalith.ui.fragment.settings.wrapper.SwitchSettingsWrapper
 import com.treelaunch.zalith.utils.CleanUpCache.Companion.start
+import com.treelaunch.zalith.ui.fragment.SettingsFragment
 import com.treelaunch.zalith.utils.ZHTools
 import net.kdt.pojavlaunch.LauncherActivity
 import org.greenrobot.eventbus.EventBus
@@ -30,6 +31,11 @@ class LauncherSettingsFragment() : AbstractSettingsFragment(R.layout.settings_fr
     constructor(parentFragment: FragmentWithAnim?) : this() {
         this.parentFragment = parentFragment
     }
+
+    /** The injected parent is lost after Activity recreation; resolve it from the Activity. */
+    private fun settingsParent(): FragmentWithAnim? = parentFragment
+        ?: ((activity as? androidx.fragment.app.FragmentActivity)?.supportFragmentManager
+            ?.findFragmentByTag(SettingsFragment.TAG) as? FragmentWithAnim)
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -114,7 +120,7 @@ class LauncherSettingsFragment() : AbstractSettingsFragment(R.layout.settings_fr
             context,
             binding.customBackgroundLayout
         ) {
-            parentFragment?.apply {
+            settingsParent()?.apply {
                 ZHTools.swapFragmentWithAnim(
                     this,
                     CustomBackgroundFragment::class.java,

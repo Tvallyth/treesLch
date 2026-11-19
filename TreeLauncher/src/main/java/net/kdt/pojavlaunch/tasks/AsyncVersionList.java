@@ -41,7 +41,9 @@ public class AsyncVersionList {
             // Fallback when no network or not needed
             if (versionList == null) {
                 try {
-                    versionList = Tools.GLOBAL_GSON.fromJson(new JsonReader(new FileReader(versionFile)), JMinecraftVersionList.class);
+                    try (FileReader reader = new FileReader(versionFile)) {
+                        versionList = Tools.GLOBAL_GSON.fromJson(new JsonReader(reader), JMinecraftVersionList.class);
+                    }
                 } catch (FileNotFoundException e) {
                     Logging.e("File Not Found", Tools.printToString(e));
                 } catch (JsonIOException | JsonSyntaxException e) {
@@ -70,9 +72,9 @@ public class AsyncVersionList {
 
             // Then save the version list
             //TODO make it not save at times ?
-            FileOutputStream fos = new FileOutputStream(PathManager.FILE_VERSION_LIST);
-            fos.write(jsonString.getBytes());
-            fos.close();
+            try (FileOutputStream fos = new FileOutputStream(PathManager.FILE_VERSION_LIST)) {
+                fos.write(jsonString.getBytes());
+            }
         } catch (IOException e) {
             Logging.e("AsyncVersionList", Tools.printToString(e));
         }

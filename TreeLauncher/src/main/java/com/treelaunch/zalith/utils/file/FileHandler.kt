@@ -2,6 +2,7 @@ package com.treelaunch.zalith.utils.file
 
 import android.content.Context
 import com.treelaunch.zalith.R
+import com.treelaunch.zalith.feature.log.Logging
 import com.treelaunch.zalith.task.TaskExecutors
 import com.treelaunch.zalith.ui.dialog.ProgressDialog
 import com.treelaunch.zalith.utils.ZHTools
@@ -62,13 +63,19 @@ abstract class FileHandler(
                     }
                 }, 0, 100)
 
-                searchFilesToProcess()
-                currentTask?.let { task -> if (task.isCancelled) return@submit }
-                processFile()
-
-                TaskExecutors.runInUIThread { dialog.dismiss() }
-                timer?.cancel()
-                onEnd()
+                try {
+                    searchFilesToProcess()
+                    currentTask?.let { task -> if (task.isCancelled) return@submit }
+                    processFile()
+                } catch (e: Exception) {
+                    Logging.e("FileHandler", "File operation failed", e)
+                } finally {
+                    // Without this, a failed copy on a full 64 GB disk leaves a 100 ms timer
+                    // running forever and holds the Activity/dialog.
+                    TaskExecutors.runInUIThread { dialog.dismiss() }
+                    timer?.cancel()
+                    onEnd()
+                }
             }
         }
     }

@@ -149,12 +149,36 @@ public class FolderProvider extends DocumentsProvider {
         return true;
     }
 
+    /** Mutating SAF calls must stay inside the game directory too, not just reads. */
+    private File resolveInsideBase(String path) throws FileNotFoundException {
+        if (BASE_DIR == null) throw new FileNotFoundException("Provider is not initialised");
+        try {
+            File file = new File(path).getCanonicalFile();
+            String base = BASE_DIR.getCanonicalPath();
+            if (!file.getPath().equals(base) && !file.getPath().startsWith(base + File.separator)) {
+                throw new FileNotFoundException("Path outside the game directory: " + path);
+            }
+            return file;
+        } catch (IOException e) {
+            throw new FileNotFoundException("Cannot resolve path: " + e.getMessage());
+        }
+    }
+
+    private static String requireSafeDisplayName(String name) throws FileNotFoundException {
+        if (name == null || name.isEmpty() || name.contains("/") || name.contains("\\")
+                || name.contains("..")) {
+            throw new FileNotFoundException("Invalid document name");
+        }
+        return name;
+    }
+
     @Override
     public String createDocument(String parentDocumentId, String mimeType, String displayName) throws FileNotFoundException {
-        File newFile = new File(parentDocumentId, displayName);
+        File newFile = new File(resolveInsideBase(parentDocumentId), requireSafeDisplayName(displayName));
         int noConflictId = 2;
         while (newFile.exists()) {
-            newFile = new File(parentDocumentId, displayName + " (" + noConflictId++ + ")");
+            newFile = new File(resolveInsideBase(parentDocumentId),
+                    requireSafeDisplayName(displayName) + " (" + noConflictId++ + ")");
         }
         try {
             boolean succeeded;
@@ -179,7 +203,8 @@ public class FolderProvider extends DocumentsProvider {
         File sourceFile = getFileForDocId(documentId);
         File sourceParent = sourceFile.getParentFile();
         if(sourceParent == null) throw new FileNotFoundException("Cannot rename root");
-        File targetFile = new File(getDocIdForFile(sourceParent) + "/" + displayName);
+        File targetFile = resolveInsideBase(
+                new File(sourceParent, requireSafeDisplayName(displayName)).getPath());
         if(!sourceFile.renameTo(targetFile)){
             throw new FileNotFoundException("Couldn't rename the document with id" + documentId);
         }
@@ -188,8 +213,10 @@ public class FolderProvider extends DocumentsProvider {
 
     @Override
     public String moveDocument(String sourceDocumentId, String sourceParentDocumentId, String targetParentDocumentId) throws FileNotFoundException {
-        File sourceFile = getFileForDocId(sourceParentDocumentId + sourceDocumentId);
-        File targetFile = new File(targetParentDocumentId + sourceDocumentId);
+        resolveInsideBase(sourceParentDocumentId);
+        File sourceFile = getFileForDocId(sourceDocumentId);
+        File targetFile = resolveInsideBase(
+                new File(resolveInsideBase(targetParentDocumentId), sourceFile.getName()).getPath());
         if(!sourceFile.renameTo(targetFile)){
             throw new FileNotFoundException("Failed to move the document with id " + sourceFile.getPath());
         }

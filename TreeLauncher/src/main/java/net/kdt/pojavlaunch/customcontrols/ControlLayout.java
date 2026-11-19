@@ -23,6 +23,7 @@ import com.treelaunch.zalith.ui.dialog.EditControlInfoDialog;
 import com.treelaunch.zalith.ui.dialog.SelectControlsDialog;
 import com.treelaunch.zalith.ui.dialog.TipDialog;
 import com.treelaunch.zalith.ui.subassembly.customcontrols.ControlInfoData;
+import com.treelaunch.zalith.utils.MetadataPathGuard;
 import com.treelaunch.zalith.utils.path.PathManager;
 import com.treelaunch.zalith.utils.stringutils.StringUtilsKt;
 
@@ -417,7 +418,7 @@ public class ControlLayout extends FrameLayout {
 	@SuppressLint("ClickableViewAccessibility")
 	@Override
 	public boolean onTouchEvent(MotionEvent event) {
-		if (mModifiable && event.getActionMasked() != MotionEvent.ACTION_UP || mControlPopup == null)
+		if ((mModifiable && event.getActionMasked() != MotionEvent.ACTION_UP) || mControlPopup == null)
 			return true;
 
 		InputMethodManager imm = (InputMethodManager) getContext().getSystemService(INPUT_METHOD_SERVICE);
@@ -426,7 +427,7 @@ public class ControlLayout extends FrameLayout {
 		if(!imm.hideSoftInputFromWindow(getWindowToken(), 0)){
 			if(mControlPopup.disappearLayer()){
 				mActionRow.setFollowedButton(null);
-				mHandleView.hide();
+				if (mHandleView != null) mHandleView.hide();
 			}
 		}
 		return true;
@@ -488,6 +489,7 @@ public class ControlLayout extends FrameLayout {
 	}
 
 	public String saveToDirectory(String name) throws Exception{
+		MetadataPathGuard.INSTANCE.requireSafeName(name, "control layout name");
 		String jsonPath = PathManager.DIR_CTRLMAP_PATH + "/" + name + ".json";
 		saveLayout(jsonPath);
 		return jsonPath;

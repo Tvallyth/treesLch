@@ -73,8 +73,6 @@ class ControlMenu(
                         shareIntent.putExtra(Intent.EXTRA_STREAM, contentUri)
                         shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         shareIntent.setType("application/json")
-                        activity.startActivity(shareIntent)
-
                         val sendIntent = Intent.createChooser(shareIntent, controlLayout.mLayoutFileName)
                         activity.startActivity(sendIntent)
                     } catch (e: Exception) {

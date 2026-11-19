@@ -93,7 +93,9 @@ class AccountUtils {
                 conn.getHeaderField("x-authlib-injector-api-location")?.let { ali ->
                     val absoluteAli = URL(conn.url, ali)
                     url = url.addSlashIfMissing()
-                    val absoluteUrl = absoluteAli.toString().addSlashIfMissing()
+                    // The injector can answer with an absolute http:// URL. Normalize it again,
+                    // otherwise the login POST would carry the password in cleartext.
+                    val absoluteUrl = addHttpsIfMissing(absoluteAli.toString()).addSlashIfMissing()
                     if (url != absoluteUrl) {
                         conn.disconnect()
                         url = absoluteUrl

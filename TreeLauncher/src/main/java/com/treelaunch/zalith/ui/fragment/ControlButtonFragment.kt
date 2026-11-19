@@ -14,6 +14,7 @@ import com.getkeepsafe.taptargetview.TapTargetSequence
 import com.movtery.anim.AnimPlayer
 import com.movtery.anim.animations.Animations
 import com.treelaunch.zalith.R
+import com.treelaunch.zalith.utils.MetadataPathGuard
 import com.treelaunch.zalith.databinding.FragmentControlManagerBinding
 import com.treelaunch.zalith.event.sticky.FileSelectorEvent
 import com.treelaunch.zalith.setting.AllSettings
@@ -142,6 +143,11 @@ class ControlButtonFragment : FragmentWithAnim(R.layout.fragment_control_manager
                 val editControlInfoDialog = EditControlInfoDialog(requireContext(), true, null, ControlInfoData())
                 editControlInfoDialog.setTitle(getString(R.string.controls_create_new))
                 editControlInfoDialog.setOnConfirmClickListener { fileName: String, controlInfoData: ControlInfoData ->
+                    if (!MetadataPathGuard.isSafeName(fileName)) {
+                        editControlInfoDialog.fileNameEditBox.error =
+                            getString(R.string.file_rename_exitis)
+                        return@setOnConfirmClickListener
+                    }
                     val file = File(File(PathManager.DIR_CTRLMAP_PATH).absolutePath, "$fileName.json")
                     if (file.exists()) { //检查文件是否已经存在
                         editControlInfoDialog.fileNameEditBox.error =
