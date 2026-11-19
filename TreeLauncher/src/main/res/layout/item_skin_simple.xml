@@ -1,17 +1,57 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  A skin row without any texture preview. Rendering a skin preview inside a scrolling list is
-  expensive on low-end devices, so a row is just text: the name, its model and whether it is
-  currently applied. That keeps the list cheap to scroll and easy to read.
+  Skin row. A tiny flat preview is rendered off the UI thread and cached, so the list shows the
+  actual skin without paying for a live 3D view. The row stays a glass pane: no filled slab, no
+  shadow, just a hairline rim and a top sheen.
 -->
-<TextView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/skin_item_name"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/skin_item_root"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@drawable/background_item_2"
-    android:ellipsize="end"
-    android:maxLines="2"
-    android:paddingHorizontal="@dimen/padding_large"
-    android:paddingVertical="@dimen/padding_heavy"
-    android:textColor="@color/primary_text"
-    android:textSize="14sp" />
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="@dimen/padding_medium"
+    android:paddingEnd="@dimen/padding_large"
+    android:paddingVertical="@dimen/padding_medium">
+
+    <ImageView
+        android:id="@+id/skin_item_preview"
+        android:layout_width="32dp"
+        android:layout_height="64dp"
+        android:layout_marginEnd="@dimen/padding_medium"
+        android:contentDescription="@string/skin_changer_title"
+        android:scaleType="fitCenter"
+        tools:ignore="ImageContrastCheck" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/skin_item_name"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/primary_text"
+            android:textSize="14sp"
+            tools:text="Skin name" />
+
+        <TextView
+            android:id="@+id/skin_item_meta"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/padding_small"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/secondary_text"
+            android:textSize="12sp"
+            tools:text="Classic" />
+
+    </LinearLayout>
+
+</LinearLayout>

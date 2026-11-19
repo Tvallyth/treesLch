@@ -650,6 +650,7 @@
     <string name="skin_changer_rename">Rename</string>
     <string name="skin_changer_delete">Delete</string>
     <string name="skin_changer_current_account">Account: %1$s</string>
+    <string name="skin_changer_library_count">%1$d skins in library</string>
     <!-- Check Update -->
     <string name="update">Check for Updates</string>
     <string name="update_dialog_title">New Version Detected</string>

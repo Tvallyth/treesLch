@@ -3,6 +3,8 @@ package com.treelaunch.zalith.ui.fragment
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
+import android.util.LruCache
+import android.widget.ImageView
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -35,6 +37,8 @@ import net.kdt.pojavlaunch.Tools
 import net.kdt.pojavlaunch.value.MinecraftAccount
 import org.greenrobot.eventbus.EventBus
 import java.io.File
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 /**
  * Skin manager screen.
@@ -53,6 +57,11 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
         const val TAG = "SkinChangerFragment"
         private const val MIME_PNG = "image/png"
         private const val PAYLOAD_SELECTION = "selection"
+        // One daemon thread for the whole app. Thumbnails are tiny and cached; a per-row thread
+        // made fast scrolling spawn dozens of decoders on low-end devices.
+        private val THUMB_EXECUTOR: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "skin-thumbnails").apply { isDaemon = true }
+        }
     }
 
     private var _binding: FragmentSkinChangerBinding? = null
@@ -62,10 +71,12 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
     private var picker: ActivityResultLauncher<Array<String>>? = null
     private var viewAlive = false
 
+    private val thumbnails = SkinThumbnails()
     private val adapter = SkinAdapter(
         onClick = { select(it) },
         onLongClick = { showActions(it) },
-        isSelected = { id -> id != null && id == selectedId }
+        isSelected = { id -> id != null && id == selectedId },
+        thumbnails = thumbnails
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -125,11 +136,14 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
     private fun updateStatus() {
         if (!viewAlive) return
         val account = currentAccount()
-        binding.skinStatus.text = if (account == null) {
+        val base = if (account == null) {
             getString(R.string.skin_changer_no_account)
         } else {
             getString(R.string.skin_changer_current_account, account.username)
         }
+        binding.skinStatus.text = "$base • ${
+            getString(R.string.skin_changer_library_count, adapter.itemCount)
+        }"
         binding.skinApplyButton.isEnabled = account != null && selectedId != null
         binding.skinResetButton.isEnabled = account != null
     }
@@ -338,7 +352,8 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
     private class SkinAdapter(
         private val onClick: (SkinLibrary.Entry) -> Unit,
         private val onLongClick: (SkinLibrary.Entry) -> Unit,
-        private val isSelected: (String?) -> Boolean
+        private val isSelected: (String?) -> Boolean,
+        private val thumbnails: SkinThumbnails
     ) : ListAdapter<SkinLibrary.Entry, SkinAdapter.Row>(Diff) {
 
         object Diff : DiffUtil.ItemCallback<SkinLibrary.Entry>() {
@@ -358,31 +373,71 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
         override fun onBindViewHolder(holder: Row, position: Int) = holder.bind(getItem(position))
 
         override fun onBindViewHolder(holder: Row, position: Int, payloads: MutableList<Any>) {
-            // Selection changes only rebind one row; there is no need to re-run DiffUtil.
-            holder.bind(getItem(position))
+            // Selection changes only rebind one row and only its text/alpha; no image work.
+            if (PAYLOAD_SELECTION in payloads) {
+                holder.bindSelection()
+            } else {
+                holder.bind(getItem(position))
+            }
         }
 
         inner class Row(private val binding: ItemSkinSimpleBinding) : RecyclerView.ViewHolder(binding.root) {
-            fun bind(entry: SkinLibrary.Entry) {
+            private var entry: SkinLibrary.Entry? = null
+
+            fun bind(value: SkinLibrary.Entry) {
+                entry = value
                 val context = binding.root.context
-                val model = if (SkinLibrary.modelOf(entry) == SkinTexture.MODEL_SLIM) {
+                binding.skinItemName.text = value.name.orEmpty()
+                binding.skinItemMeta.text = if (SkinLibrary.modelOf(value) == SkinTexture.MODEL_SLIM) {
                     context.getString(R.string.skin_changer_model_slim)
                 } else {
                     context.getString(R.string.skin_changer_model_classic)
                 }
-                val mark = if (isSelected(entry.id)) {
-                    " • " + context.getString(R.string.skin_changer_selected)
-                } else {
-                    " • $model"
-                }
-                binding.skinItemName.text = "${entry.name.orEmpty()}$mark"
-                binding.root.alpha = if (isSelected(entry.id)) 1f else 0.82f
-                binding.root.setOnClickListener { onClick(entry) }
+                binding.root.setOnClickListener { onClick(value) }
                 binding.root.setOnLongClickListener {
-                    onLongClick(entry)
+                    onLongClick(value)
                     true
                 }
+                bindSelection()
+                thumbnails.load(value, binding.skinItemPreview)
             }
+
+            fun bindSelection() {
+                val value = entry ?: return
+                val selected = isSelected(value.id)
+                binding.skinItemMeta.text = if (selected) {
+                    binding.root.context.getString(R.string.skin_changer_selected)
+                } else if (SkinLibrary.modelOf(value) == SkinTexture.MODEL_SLIM) {
+                    binding.root.context.getString(R.string.skin_changer_model_slim)
+                } else {
+                    binding.root.context.getString(R.string.skin_changer_model_classic)
+                }
+                binding.root.alpha = if (selected) 1f else 0.82f
+            }
+        }
+    }
+
+    /** Cached, off-UI-thread thumbnails for the skin list. */
+    private class SkinThumbnails {
+        private val cache = LruCache<String, Bitmap>(256)
+
+        fun load(entry: SkinLibrary.Entry, view: ImageView) {
+            view.tag = entry.id
+            cache.get(entry.id)?.let { view.setImageBitmap(it); return }
+            view.setImageBitmap(null)
+            THUMB_EXECUTOR.execute {
+                val thumb = render(entry) ?: return@execute
+                cache.put(entry.id, thumb)
+                view.post {
+                    if (view.isAttachedToWindow && view.tag == entry.id) view.setImageBitmap(thumb)
+                }
+            }
+        }
+
+        private fun render(entry: SkinLibrary.Entry): Bitmap? {
+            val file = SkinLibrary.fileOf(entry) ?: return null
+            val source = SkinDecoder.decode(file) ?: return null
+            return runCatching { SkinPreview.render(source, 32, 64) }.getOrNull()
         }
     }
 }

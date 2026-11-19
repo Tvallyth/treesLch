@@ -14,7 +14,7 @@
     <!-- Buttons are glass, not flat grey pills. Kept nearly transparent so the wallpaper shows through. -->
     <color name="button_background">#0DFFFFFF</color>
     <color name="button_background_selected">#2EFFFFFF</color>
-    <color name="dialog_background">#1E1E1E</color>
+    <color name="dialog_background">#F211151D</color>
 
     <color name="menu_bar">#3A3A3A</color>
     <color name="menu_bar_text">#F5F5F5</color>
