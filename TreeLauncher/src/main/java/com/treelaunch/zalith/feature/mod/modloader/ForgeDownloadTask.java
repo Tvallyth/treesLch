@@ -34,12 +34,16 @@ public class ForgeDownloadTask implements InstallTask, Tools.DownloaderFeedback 
 
     @Override
     public File run(@NonNull String customName) throws Exception {
-        File outputFile = null;
-        if (determineDownloadUrl()) {
-            outputFile = downloadForge();
+        try {
+            File outputFile = null;
+            if (determineDownloadUrl()) {
+                outputFile = downloadForge();
+            }
+            return outputFile;
+        } finally {
+            // A failed lookup/download must not leak the shared progress key.
+            ProgressLayout.clearProgress(ProgressLayout.INSTALL_RESOURCE);
         }
-        ProgressLayout.clearProgress(ProgressLayout.INSTALL_RESOURCE);
-        return outputFile;
     }
 
     @Override

@@ -275,9 +275,9 @@ class VideoSettingsFragment : AbstractSettingsFragment(R.layout.settings_fragmen
     }
 
     private fun computeVisibility() {
-        binding.apply {
-            binding.forceVsyncLayout.visibility = if (AllSettings.alternateSurface.getValue()) View.VISIBLE else View.GONE
-        }
+        // Force V-Sync is useful with the default TextureView too (GL4ES honours it), so it must
+        // not be hidden behind the alternative-surface switch.
+        binding.forceVsyncLayout.visibility = View.VISIBLE
     }
 
     override fun slideIn(animPlayer: AnimPlayer) {

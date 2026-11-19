@@ -124,8 +124,9 @@ public class PojavApplication extends Application {
 	}
 
 	@Override
-	public void onTerminate() {
+    public void onTerminate() {
 		super.onTerminate();
+		LaunchWatchdog.stop();
 		ContextExecutor.clearApplication();
 	}
 

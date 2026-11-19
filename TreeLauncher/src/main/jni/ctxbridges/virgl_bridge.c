@@ -239,5 +239,6 @@ void virglSwapBuffers() {
 }
 
 void virglSwapInterval(int interval) {
+    if (pojav_environ && pojav_environ->force_vsync) interval = 1;
     eglSwapInterval_p(potatoBridge.eglDisplay, interval);
 }

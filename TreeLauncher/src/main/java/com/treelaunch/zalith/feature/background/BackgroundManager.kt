@@ -30,27 +30,27 @@ object BackgroundManager {
             return properties
         }
 
+    /** Parsed once and reused until the file changes; the old getter re-read it on every call. */
+    private var cachedProperties: Properties? = null
+    private var cachedStamp = -1L
+
     val properties: Properties
         get() {
-            FILE_BACKGROUND_PROPERTIES.apply {
-                if (!exists()) {
-                    return@apply
-                }
+            val file = FILE_BACKGROUND_PROPERTIES
+            if (!file.exists()) return defaultProperties
+            val stamp = file.lastModified()
+            cachedProperties?.let { if (cachedStamp == stamp) return it }
 
-                val properties = Properties()
-                runCatching {
-                    FileReader(this).use { fileReader ->
-                        properties.load(fileReader)
-                    }
-                }.getOrElse { e ->
-                    Logging.e("BackgroundManager", Tools.printToString(e))
-                    return@apply
-                }
-
-                return properties
+            val properties = Properties()
+            runCatching {
+                FileReader(file).use { fileReader -> properties.load(fileReader) }
+            }.getOrElse { e ->
+                Logging.e("BackgroundManager", Tools.printToString(e))
+                return defaultProperties
             }
-
-            return defaultProperties
+            cachedProperties = properties
+            cachedStamp = stamp
+            return properties
         }
 
     @JvmStatic
@@ -73,6 +73,17 @@ object BackgroundManager {
             return
         }
 
+        // Loading before layout hands Glide override(0, 0), which decodes the wallpaper at full
+        // resolution on the main thread. Wait for real dimensions and skip unchanged reloads.
+        if (backgroundView.width <= 0 || backgroundView.height <= 0) {
+            backgroundView.post { setBackgroundImage(context, backgroundType, backgroundView, callback) }
+            return
+        }
+        if (backgroundView.tag == backgroundImage.absolutePath) {
+            callback?.callback(true)
+            return
+        }
+        backgroundView.tag = backgroundImage.absolutePath
         Glide.with(context).load(backgroundImage)
             .override(backgroundView.width, backgroundView.height)
             .centerCrop()
@@ -96,6 +107,7 @@ object BackgroundManager {
     ) {
         backgroundView.background = null
         backgroundView.setImageDrawable(null)
+        backgroundView.tag = null
     }
 
     @JvmStatic
@@ -124,6 +136,8 @@ object BackgroundManager {
                 FileWriter(FILE_BACKGROUND_PROPERTIES),
                 "${InfoDistributor.APP_NAME} Background Properties File"
             )
+            cachedProperties = null
+            cachedStamp = -1L
         }.getOrElse { e -> Logging.e("saveProperties", Tools.printToString(e)) }
     }
 

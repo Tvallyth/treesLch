@@ -33,16 +33,19 @@ public class FabricLikeDownloadTask implements InstallTask, Tools.DownloaderFeed
     @Override
     public File run(@NonNull String customName) throws Exception {
         ProgressKeeper.submitProgress(ProgressLayout.INSTALL_RESOURCE, 0, R.string.mod_download_progress, mUtils.getName());
-        File outputFile;
-        if (mGameVersion == null && mLoaderVersion == null) {
-            outputFile = downloadInstaller();
+        try {
+            File outputFile;
+            if (mGameVersion == null && mLoaderVersion == null) {
+                outputFile = downloadInstaller();
+            }
+            else {
+                legacyInstall(customName);
+                outputFile = null;
+            }
+            return outputFile;
+        } finally {
+            ProgressLayout.clearProgress(ProgressLayout.INSTALL_RESOURCE);
         }
-        else {
-            legacyInstall(customName);
-            outputFile = null;
-        }
-        ProgressLayout.clearProgress(ProgressLayout.INSTALL_RESOURCE);
-        return outputFile;
     }
 
     private File downloadInstaller() throws Exception {

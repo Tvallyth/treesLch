@@ -159,37 +159,37 @@ object Logging {
 
     @JvmStatic
     fun v(mark: String, verbose: String) {
-        Log.v(mark, verbose)
+        if (BuildConfig.DEBUG) Log.v(mark, verbose)
         writeToFile(verbose, Tag.VERBOSE, mark)
     }
 
     @JvmStatic
     fun v(mark: String, verbose: String, throwable: Throwable) {
-        Log.v(mark, verbose, throwable)
+        if (BuildConfig.DEBUG) Log.v(mark, verbose, throwable)
         writeToFile("$verbose\n${Tools.printToString(throwable)}", Tag.VERBOSE, mark)
     }
 
     @JvmStatic
     fun d(mark: String, debug: String) {
-        Log.d(mark, debug)
+        if (BuildConfig.DEBUG) Log.d(mark, debug)
         writeToFile(debug, Tag.DEBUG, mark)
     }
 
     @JvmStatic
     fun d(mark: String, debug: String, throwable: Throwable) {
-        Log.d(mark, debug, throwable)
+        if (BuildConfig.DEBUG) Log.d(mark, debug, throwable)
         writeToFile("$debug\n${Tools.printToString(throwable)}", Tag.DEBUG, mark)
     }
 
     @JvmStatic
     fun i(mark: String, info: String) {
-        Log.i(mark, info)
+        if (BuildConfig.DEBUG) Log.i(mark, info)
         writeToFile(info, Tag.INFO, mark)
     }
 
     @JvmStatic
     fun i(mark: String, info: String, throwable: Throwable) {
-        Log.i(mark, info, throwable)
+        if (BuildConfig.DEBUG) Log.i(mark, info, throwable)
         writeToFile("$info\n${Tools.printToString(throwable)}", Tag.INFO, mark)
     }
 

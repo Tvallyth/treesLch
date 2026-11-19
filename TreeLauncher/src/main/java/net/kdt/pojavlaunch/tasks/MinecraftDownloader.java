@@ -69,7 +69,10 @@ public class MinecraftDownloader {
                 // A throwing listener must not turn a successful install into "download failed".
                 listener.onDownloadDone();
             } catch (Throwable listenerFailure) {
+                // The listener IS the launch chain. Swallowing its failure silently reported a
+                // successful install while the game never started.
                 Logging.e("MinecraftDownloader", "Post-download listener failed", listenerFailure);
+                listener.onDownloadFailed(listenerFailure);
             }
             return null;
         }).onThrowable(listener::onDownloadFailed)
@@ -288,6 +291,9 @@ public class MinecraftDownloader {
             verInfo = Tools.GLOBAL_GSON.fromJson(Tools.read(versionJsonFile), JMinecraftVersionList.Version.class);
         } else {
             throw new IOException("Unable to read Version JSON for version " + versionName);
+        }
+        if (verInfo == null || verInfo.id == null) {
+            throw new IOException("Invalid version JSON for " + versionName);
         }
 
         JAssets assets = downloadAssetsIndex(verInfo);

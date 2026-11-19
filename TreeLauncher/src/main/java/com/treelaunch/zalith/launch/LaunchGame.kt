@@ -276,9 +276,19 @@ class LaunchGame {
         @JvmStatic
         internal fun frameRateEntries(lines: List<String>, cap: Int): List<String> {
             if (cap <= 0) return lines
+            val keys = arrayOf("maxFps", "frameRate")
             val result = lines.toMutableList()
-            for (key in arrayOf("maxFps", "frameRate")) {
-                if (result.none { it.startsWith("$key:") }) result.add("$key:$cap")
+            val values = keys.associateWith { key ->
+                result.firstOrNull { it.startsWith("$key:") }?.substringAfter(":")
+            }
+            // options.txt ships with maxFps:260. Keeping that key meant the launcher cap was
+            // silently ignored on every MC version below 1.21. Treat 260 as "unset", and keep
+            // both spellings in sync so the cap cannot differ by game version.
+            val preferred = values.values.firstOrNull { it != null && it != "260" } ?: cap.toString()
+            for (key in keys) {
+                val index = result.indexOfFirst { it.startsWith("$key:") }
+                if (index < 0) result.add("$key:$preferred")
+                else if (values[key] == "260") result[index] = "$key:$preferred"
             }
             return result
         }

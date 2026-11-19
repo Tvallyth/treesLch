@@ -82,7 +82,7 @@ public class ProgressKeeper {
     /**
      * @return 当前任务集合内是否存在任务key
      */
-    public static boolean containsProgress(String progressKey) {
+    public static synchronized boolean containsProgress(String progressKey) {
         return sProgressStates.containsKey(progressKey);
     }
 
@@ -125,7 +125,7 @@ public class ProgressKeeper {
         return sProgressStates.size();
     }
 
-    public static boolean hasOngoingTasks() {
+    public static synchronized boolean hasOngoingTasks() {
         return getTaskCount() > 0;
     }
 }

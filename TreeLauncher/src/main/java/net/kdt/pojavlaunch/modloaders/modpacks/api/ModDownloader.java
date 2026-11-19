@@ -85,6 +85,10 @@ public class ModDownloader {
             }
         }catch (InterruptedException e) {
             Logging.e("ModDownloader", Tools.printToString(e));
+            Thread.currentThread().interrupt();
+            IOException failure = mFirstIOException;
+            throw new IOException(failure != null ? "Mod download cancelled: " + failure.getMessage()
+                    : "Mod download cancelled", e);
         }
     }
 

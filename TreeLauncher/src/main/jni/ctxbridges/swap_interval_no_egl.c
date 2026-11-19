@@ -7,6 +7,7 @@
 #include <string.h>
 #include <android/log.h>
 #include <android/native_window.h>
+#include <environ/environ.h>
 
 // Taken from https://android.googlesource.com/platform/frameworks/native/+/41abd67/include/ui/egl/android_natives.h
 // Might be outdated, if you can find a more recent version please add it there
@@ -222,7 +223,8 @@ struct ANativeWindow_real
 // endregion
 
 void setNativeWindowSwapInterval(struct ANativeWindow* nativeWindow, int swapInterval) {
-    if(!getenv("POJAV_VSYNC_IN_ZINK")) {
+    // Force V-Sync must also work without the legacy vsync_in_zink toggle.
+    if(!getenv("POJAV_VSYNC_IN_ZINK") && !(pojav_environ && pojav_environ->force_vsync)) {
         return;
     }
     struct ANativeWindow_real* nativeWindowReal = (struct ANativeWindow_real*) nativeWindow;

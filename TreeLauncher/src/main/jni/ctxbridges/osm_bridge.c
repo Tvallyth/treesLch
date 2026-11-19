@@ -142,6 +142,7 @@ void osm_setup_window() {
 }
 
 void osm_swap_interval(int swapInterval) {
+    if (pojav_environ && pojav_environ->force_vsync) swapInterval = 1;
     if(pojav_environ->mainWindowBundle != NULL && pojav_environ->mainWindowBundle->nativeSurface != NULL) {
         setNativeWindowSwapInterval(pojav_environ->mainWindowBundle->nativeSurface, swapInterval);
     }

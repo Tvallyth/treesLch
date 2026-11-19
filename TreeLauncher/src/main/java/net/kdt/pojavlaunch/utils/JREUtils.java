@@ -132,8 +132,8 @@ public final class JREUtils {
                         logcatPb = new ProcessBuilder().command("logcat", /* "-G", "1mb", */ "-v", "brief", "-s", "jrelog:I", "LIBGL:I", "NativeInput").redirectErrorStream(true);
                     }
 
-                    Logging.i("jrelog-logcat","Clearing logcat");
-                    new ProcessBuilder().command("logcat", "-c").redirectErrorStream(true).start();
+                    // Do NOT run a global `logcat -c`: it destroys other apps' diagnostics and
+                    // gives this launcher no performance benefit. Only our own tagged stream is read.
                     Logging.i("jrelog-logcat","Starting logcat");
                     Process p = logcatPb.start();
 
@@ -270,7 +270,7 @@ public final class JREUtils {
             envMap.put("MESA_GLSL_CACHE_DIR", shaderCache.getAbsolutePath());
             // Keep the shaders on disk between launches instead of in memory only.
             envMap.put("MESA_GLSL_CACHE_DISABLE", "false");
-            envMap.put("force_glsl_extensions_warn", "true");
+            envMap.put("force_glsl_extensions_warn", "false");
             envMap.put("allow_higher_compat_version", "true");
             envMap.put("allow_glsl_extension_directive_midshader", "true");
             envMap.put("LIB_MESA_NAME", loadGraphicsLibrary());
@@ -301,11 +301,13 @@ public final class JREUtils {
     }
 
     private static void checkAndUsedJSPH(Map<String, String> envMap, final Runtime runtime) {
-        boolean onUseJSPH = runtime.javaVersion > 11;
-        if (!onUseJSPH) return;
+        // Only these two versions have a matching bundled hook. Injecting libjsph21 into
+        // Java 12-16/18-20/25 could silently fail or crash the JVM during launch.
+        String jsphName = runtime.javaVersion == 17 ? "libjsph17"
+                : runtime.javaVersion == 21 ? "libjsph21" : null;
+        if (jsphName == null) return;
         File dir = new File(DIR_NATIVE_LIB);
         if (!dir.isDirectory()) return;
-        String jsphName = runtime.javaVersion == 17 ? "libjsph17" : "libjsph21";
         File[] files = dir.listFiles((dir1, name) -> name.startsWith(jsphName));
         if (files != null && files.length > 0) {
             String libName = DIR_NATIVE_LIB + "/" + jsphName + ".so";

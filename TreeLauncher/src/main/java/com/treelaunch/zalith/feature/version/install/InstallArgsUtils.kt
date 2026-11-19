@@ -96,12 +96,13 @@ class InstallArgsUtils(private val mcVersion: String, private val loaderVersion:
      */
     @Throws(Throwable::class)
     private fun extractInstallProfile(jarFile: File, profileJson: File) {
-        val zipFile = ZipFile(jarFile)
-        val entry = zipFile.getEntry("install_profile.json")
-            ?: throw IOException("File \"install_profile.json\" not found in the Installer")
-        profileJson.outputStream().use { outputStream ->
-            zipFile.getInputStream(entry).use { inputStream ->
-                inputStream.copyTo(outputStream)
+        ZipFile(jarFile).use { zipFile ->
+            val entry = zipFile.getEntry("install_profile.json")
+                ?: throw IOException("File \"install_profile.json\" not found in the Installer")
+            profileJson.outputStream().use { outputStream ->
+                zipFile.getInputStream(entry).use { inputStream ->
+                    inputStream.copyTo(outputStream)
+                }
             }
         }
     }

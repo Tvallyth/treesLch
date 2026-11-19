@@ -15,9 +15,12 @@ class FabricLikeApiModDownloadTask(private val fileName: String, private val ver
     override fun run(customName: String): File {
         ProgressKeeper.submitProgress(ProgressLayout.INSTALL_RESOURCE, 0, R.string.mod_download_progress, versionItem.fileName)
         val destinationFile = File(PathManager.DIR_CACHE, "$fileName.jar")
-        DownloadUtils.downloadFileMonitored(versionItem.fileUrl, destinationFile, ByteArray(8192), this)
-        ProgressLayout.clearProgress(ProgressLayout.INSTALL_RESOURCE)
-        return destinationFile
+        try {
+            DownloadUtils.downloadFileMonitored(versionItem.fileUrl, destinationFile, ByteArray(8192), this)
+            return destinationFile
+        } finally {
+            ProgressLayout.clearProgress(ProgressLayout.INSTALL_RESOURCE)
+        }
     }
 
     override fun updateProgress(curr: Long, max: Long) {
