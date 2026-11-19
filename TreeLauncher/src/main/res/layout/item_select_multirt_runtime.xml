@@ -1,49 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.treelaunch.zalith.ui.layout.AnimConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<!-- Runtime row: a horizontal flow with bounded widths. The old three wrap_content TextViews in a
+     ConstraintLayout could overlap when a runtime name or version string was long. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginVertical="@dimen/_4sdp"
     android:background="@drawable/background_item"
-    android:padding="@dimen/_8sdp"
-    app:ripple_for_constraint="true">
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:padding="@dimen/_8sdp">
 
     <TextView
         android:id="@+id/multirt_view_java_version"
         style="@style/TextAppearance.AppCompat.Body1"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_margin="@dimen/_8sdp"
+        android:ellipsize="end"
+        android:maxLines="1"
         android:textColor="@color/primary_text"
         android:textSize="@dimen/_14ssp"
         android:textStyle="bold"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
         tools:text="Java 8" />
 
     <TextView
         android:id="@+id/multirt_view_java_version_full"
-        android:layout_width="wrap_content"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/_16sdp"
+        android:layout_marginStart="@dimen/_8sdp"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@color/secondary_text"
         android:textSize="@dimen/_12ssp"
-        app:layout_constraintBottom_toBottomOf="@+id/multirt_view_java_version"
-        app:layout_constraintStart_toEndOf="@+id/multirt_view_java_version"
-        app:layout_constraintTop_toTopOf="@+id/multirt_view_java_version"
         tools:text="1.8.0_422" />
 
     <TextView
         android:id="@+id/multirt_provided_by_launcher"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/_12sdp"
-        android:textSize="@dimen/_12ssp"
+        android:layout_marginStart="@dimen/_8sdp"
+        android:ellipsize="end"
+        android:maxLines="1"
         android:text="@string/multirt_provided_by_launcher"
+        android:textColor="@color/secondary_text"
+        android:textSize="@dimen/_12ssp"
         android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="@+id/multirt_view_java_version_full"
-        app:layout_constraintStart_toEndOf="@+id/multirt_view_java_version_full"
-        app:layout_constraintTop_toTopOf="@+id/multirt_view_java_version_full" />
+        tools:visibility="visible" />
 
-</com.treelaunch.zalith.ui.layout.AnimConstraintLayout>
+</LinearLayout>

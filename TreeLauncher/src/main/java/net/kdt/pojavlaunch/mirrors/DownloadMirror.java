@@ -151,7 +151,7 @@ public class DownloadMirror {
             // host is not usable from this network right now, so the mirror is worth a try too.
             if (current instanceof UnknownHostException || current instanceof ConnectException
                     || current instanceof SocketTimeoutException || current instanceof SocketException
-                    || current instanceof SSLException) {
+                    || current instanceof SSLException || DownloadHealth.INSTANCE.isTruncated(current)) {
                 return true;
             }
             Throwable next = current.getCause();

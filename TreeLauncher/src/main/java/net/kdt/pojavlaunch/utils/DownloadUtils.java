@@ -3,6 +3,7 @@ package net.kdt.pojavlaunch.utils;
 import androidx.annotation.Nullable;
 
 import com.treelaunch.zalith.feature.log.Logging;
+import com.treelaunch.zalith.utils.DownloadHealth;
 import com.treelaunch.zalith.utils.path.PathManager;
 import com.treelaunch.zalith.utils.ZHTools;
 import com.treelaunch.zalith.utils.path.UrlManager;
@@ -245,10 +246,11 @@ public class DownloadUtils {
                 lastFailure = e;
                 Logging.w("DownloadUtils", "Attempt " + (attempt + 1) + "/" + MAX_NETWORK_RETRIES
                         + " failed for " + urlInput + ": " + e.getMessage());
-                // DNS/connect/TLS/5xx/truncated-body failures are just as much a reason to switch
-                // source as a timeout. Without this, failFastOnStall still paid 3 retries per
-                // source on those paths.
-                if (failFastOnStall || Thread.currentThread().isInterrupted()) {
+                // A truncated body is transient and a fresh request often succeeds; give it one
+                // more attempt even when the mirror layer asked for fail-fast on stalls.
+                boolean truncated = DownloadHealth.INSTANCE.isTruncated(e);
+                if (truncated) org.apache.commons.io.FileUtils.deleteQuietly(outputFile);
+                if ((failFastOnStall && !truncated) || Thread.currentThread().isInterrupted()) {
                     break;
                 }
                 // A short backoff gives a flaky DNS/network a chance to recover before retrying.

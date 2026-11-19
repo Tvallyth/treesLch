@@ -80,6 +80,15 @@ class CriticalFixRegressionTest {
     }
 
     @Test
+    fun truncatedStreamIsRecognisedAsRetryableHostFailure() {
+        assertTrue(DownloadHealth.isTruncated(
+            java.net.ProtocolException("unexpected end of stream")))
+        assertTrue(DownloadHealth.isTruncated(
+            IOException("Incomplete download: received 10 of 20 bytes")))
+        assertFalse(DownloadHealth.isTruncated(IOException("Server returned HTTP 404")))
+    }
+
+    @Test
     fun shareUriMustUseFileProviderForCache() {
         val paths = File("src/main/res/xml/provider_paths.xml").readText()
         assertTrue(paths.contains("<external-cache-path"))

@@ -17,4 +17,17 @@ object DownloadHealth {
         }
         return false
     }
+
+    /** OkHttp throws this when a CDN closes the body before Content-Length is satisfied. */
+    @JvmStatic
+    fun isTruncated(failure: Throwable?): Boolean {
+        var cause = failure
+        while (cause != null) {
+            val message = cause.message
+            if (message != null && (message.contains("unexpected end of stream")
+                    || message.contains("Incomplete download"))) return true
+            cause = cause.cause
+        }
+        return false
+    }
 }

@@ -10,13 +10,14 @@
 
     <TextView
         android:id="@+id/titleView"
-        android:layout_width="wrap_content"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_gravity="center"
+        android:ellipsize="end"
+        android:maxLines="1"
         android:text="@string/generic_load"
         android:textSize="@dimen/_14ssp"
         android:textStyle="bold"
-        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/closeButton"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
@@ -53,8 +54,8 @@
         android:background="?android:attr/selectableItemBackgroundBorderless"
         android:contentDescription="@string/generic_close"
         android:src="@drawable/ic_close"
-        app:layout_constraintBottom_toTopOf="@+id/messageView"
+        app:layout_constraintBottom_toBottomOf="@id/titleView"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="@+id/titleView" />
+        app:layout_constraintTop_toTopOf="@id/titleView" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>
