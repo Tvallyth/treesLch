@@ -8,6 +8,7 @@ import com.treelaunch.zalith.feature.customprofilepath.ProfilePathHome.Companion
 import com.treelaunch.zalith.feature.skin.CapeLibrary
 import com.treelaunch.zalith.feature.skin.LocalSkinServer
 import com.treelaunch.zalith.feature.version.Version
+import com.treelaunch.zalith.setting.AllSettings
 import com.treelaunch.zalith.utils.ZHTools
 import com.treelaunch.zalith.utils.path.LibPath
 import com.treelaunch.zalith.utils.path.PathManager
@@ -27,6 +28,23 @@ internal fun launchMainClassArgs(mainClass: String?, javaVersion: Int): List<Str
     // Minecraft is on the classpath, not in a module. Passing the package as a module name
     // produced "Unknown module" warnings on Java 17 and can be rejected by stricter JVMs.
     args.add(mainClass)
+    return args
+}
+
+/** Pure, testable form of the low-end JVM tuning. */
+internal fun lowPauseGcArgs(javaVersion: Int, allocationMb: Int): List<String> {
+    if (javaVersion < 8) return emptyList()
+    val args = mutableListOf(
+        "-XX:+UseG1GC",
+        "-XX:+ParallelRefProcEnabled",
+        "-XX:MaxGCPauseMillis=100",
+        "-XX:+UnlockExperimentalVMOptions",
+        "-XX:+DisableExplicitGC",
+        "-XX:G1NewSizePercent=20",
+        "-XX:G1ReservePercent=15"
+    )
+    if (allocationMb >= 1024) args.add("-XX:G1HeapRegionSize=16M")
+    if (javaVersion >= 9) args.add("-XX:+CompactStrings")
     return args
 }
 
@@ -75,6 +93,10 @@ class LaunchArgs(
         }
 
         argsList.addAll(getCacioJavaArgs(runtime.javaVersion == 8))
+
+        // Low-pause GC tuning from the project's own low-end device spec. All of these flags are
+        // available on Java 8+, but the region size only makes sense with a large enough heap.
+        argsList.addAll(lowPauseGcArgs(runtime.javaVersion, AllSettings.ramAllocation.value.getValue()))
 
         val is7 = VersionNumber.compare(VersionNumber.asVersion(versionInfo.id ?: "0.0").canonical, "1.12") < 0
         val configFilePath = if (is7) LibPath.LOG4J_XML_1_7 else LibPath.LOG4J_XML_1_12

@@ -393,8 +393,12 @@ public final class JREUtils {
         userArgs.add("-javaagent:" + LibPath.MIO_LIB_PATCHER.getAbsolutePath());
 
         //Add automatically generated args
-        userArgs.add("-Xms" + AllSettings.getRamAllocation().getValue().getValue() + "M");
-        userArgs.add("-Xmx" + AllSettings.getRamAllocation().getValue().getValue() + "M");
+        int heapCap = AllSettings.getRamAllocation().getValue().getValue();
+        // Committing the whole heap at VM start left too little room for the renderer's native
+        // buffers on 4 GB devices. Keep the cap, but grow the heap on demand.
+        int initialHeap = heapCap >= 1024 ? Math.max(256, heapCap / 2) : heapCap;
+        userArgs.add("-Xms" + initialHeap + "M");
+        userArgs.add("-Xmx" + heapCap + "M");
         if (Renderers.INSTANCE.isCurrentRendererValid()) userArgs.add("-Dorg.lwjgl.opengl.libname=" + loadGraphicsLibrary());
 
         // Force LWJGL to use the Freetype library intended for it, instead of using the one

@@ -1,13 +1,17 @@
 package com.treelaunch.zalith.feature.mod.parser
 
+import android.app.Activity
+import android.app.Application
 import android.content.Context
 import android.os.Parcel
+import android.os.Bundle
 import android.os.Parcelable
 import com.mio.util.AndroidUtil
 import com.treelaunch.zalith.R
 import com.treelaunch.zalith.feature.log.Logging
 import com.treelaunch.zalith.task.TaskExecutors
 import com.treelaunch.zalith.ui.dialog.TipDialog
+import java.util.concurrent.atomic.AtomicBoolean
 import net.kdt.pojavlaunch.Architecture
 import net.kdt.pojavlaunch.Logger
 import net.kdt.pojavlaunch.plugins.FFmpegPlugin
@@ -212,6 +216,30 @@ class ModChecker {
             return
         }
 
+        // If the dialog host dies before the user taps Confirm, the game was never launched and
+        // no timeout applied. Fire the launch once when that Activity is destroyed.
+        val fired = AtomicBoolean(false)
+        fun launchOnce() { if (fired.compareAndSet(false, true)) executeTask() }
+        val activity = context as? Activity
+        var callbacks: Application.ActivityLifecycleCallbacks? = null
+        if (activity != null) {
+            callbacks = object : Application.ActivityLifecycleCallbacks {
+                override fun onActivityDestroyed(destroyed: Activity) {
+                    if (destroyed === activity) {
+                        activity.application.unregisterActivityLifecycleCallbacks(this)
+                        launchOnce()
+                    }
+                }
+                override fun onActivityCreated(a: Activity, b: Bundle?) = Unit
+                override fun onActivityStarted(a: Activity) = Unit
+                override fun onActivityResumed(a: Activity) = Unit
+                override fun onActivityPaused(a: Activity) = Unit
+                override fun onActivityStopped(a: Activity) = Unit
+                override fun onActivitySaveInstanceState(a: Activity, b: Bundle) = Unit
+            }
+            activity.application.registerActivityLifecycleCallbacks(callbacks)
+        }
+
         TaskExecutors.runInUIThread {
             TipDialog.Builder(context)
                 .setTitle(R.string.mod_check_dialog_title)
@@ -227,7 +255,8 @@ class ModChecker {
                             setting.unit.put(valuePair.first).save()
                         }
                     }
-                    executeTask()
+                    callbacks?.let { activity?.application?.unregisterActivityLifecycleCallbacks(it) }
+                    launchOnce()
                 }.showDialog()
         }
     }
