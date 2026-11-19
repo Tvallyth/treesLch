@@ -608,6 +608,9 @@ public final class Tools {
                     Field fieldB = targetVer.getClass().getDeclaredField(key);
                     fieldB.set(targetVer, value);
                 }
+            } catch (NoSuchFieldException ignored) {
+                // Custom/older versions can legitimately lack a field. Silently skip it: these
+                // warnings used to flood the log on every launch and hide real errors.
             } catch (Throwable th) {
                 Logging.w(InfoDistributor.LAUNCHER_NAME, "Unable to insert " + key + "=" + value, th);
             }

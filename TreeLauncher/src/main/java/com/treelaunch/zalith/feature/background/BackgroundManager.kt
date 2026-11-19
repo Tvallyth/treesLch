@@ -79,15 +79,22 @@ object BackgroundManager {
             backgroundView.post { setBackgroundImage(context, backgroundType, backgroundView, callback) }
             return
         }
-        if (backgroundView.tag == backgroundImage.absolutePath) {
+        // Include the file timestamp: replacing a wallpaper at the same path must reload it.
+        val tag = backgroundImage.absolutePath + "|" + backgroundImage.lastModified()
+        if (backgroundView.tag == tag) {
             callback?.callback(true)
             return
         }
-        backgroundView.tag = backgroundImage.absolutePath
+        backgroundView.tag = tag
         Glide.with(context).load(backgroundImage)
             .override(backgroundView.width, backgroundView.height)
             .centerCrop()
-            .into(CallbackDrawableImageViewTarget(backgroundView, callback))
+            .into(CallbackDrawableImageViewTarget(backgroundView) { loaded ->
+                // A failed decode must not poison the cache tag; otherwise the same broken image
+                // is considered "already applied" forever.
+                if (!loaded) backgroundView.tag = null
+                callback?.callback(loaded)
+            })
     }
 
     /**

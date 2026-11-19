@@ -12,7 +12,7 @@
     <color name="background_ripple_effect">#18FFFFFF</color>
 
     <!-- Buttons are glass, not flat grey pills. Kept nearly transparent so the wallpaper shows through. -->
-    <color name="button_background">#0DFFFFFF</color>
+    <color name="button_background">#1AFFFFFF</color>
     <color name="button_background_selected">#2EFFFFFF</color>
     <color name="dialog_background">#F211151D</color>
 
@@ -22,14 +22,14 @@
     <color name="menu_progress">#B0B0B0</color>
 
     <!-- List rows: low-alpha glass tint, same language as the home cards. -->
-    <color name="background_item">#0DFFFFFF</color>
+    <color name="background_item">#1FFFFFFF</color>
     <color name="background_item_selected">#26FFFFFF</color>
     <color name="background_item_disabled">#08FFFFFF</color>
     <color name="background_sponsor_intermediate">#80606060</color>
     <color name="background_sponsor_advanced">#80505050</color>
 
     <!-- Text fields: a light glass wash with a hairline rim instead of an opaque grey slab. -->
-    <color name="edit_box_fill">#1AFFFFFF</color>
+    <color name="edit_box_fill">#2EFFFFFF</color>
     <color name="edit_box_fill_selected">#2EFFFFFF</color>
 
     <color name="mod_category_fill">#1FFFFFFF</color>
@@ -46,7 +46,7 @@
 
     <!-- Liquid glass surfaces. Same recipe as the light theme: near-transparent tint, dark outer
          rim to separate the pane from the backdrop, bright inner rim for the edge highlight. -->
-    <color name="glass_surface_top">#1AFFFFFF</color>
+    <color name="glass_surface_top">#2EFFFFFF</color>
     <color name="glass_surface_bottom">#0AFFFFFF</color>
     <color name="glass_surface_selected_top">#2EFFFFFF</color>
     <color name="glass_surface_selected_bottom">#1AFFFFFF</color>
@@ -58,7 +58,7 @@
     <color name="glass_selected_stroke">#99FFFFFF</color>
     <color name="glass_rim_outer">#4DFFFFFF</color>
     <color name="glass_rim_inner">#29FFFFFF</color>
-    <color name="glass_sheen">#0DFFFFFF</color>
+    <color name="glass_sheen">#1AFFFFFF</color>
     <color name="glass_shade">#1A000000</color>
 
     <!-- Ambient backdrop: a dark field with a real falloff so the panes have light to refract
