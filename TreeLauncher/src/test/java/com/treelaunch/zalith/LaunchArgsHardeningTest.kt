@@ -24,9 +24,9 @@ class LaunchArgsHardeningTest {
     }
 
     @Test
-    fun qualifiedMainClassAddsModuleExportOnlyForJavaNineAndLater() {
+    fun qualifiedMainClassNeverGetsAFakeModuleExport() {
         assertEquals(
-            listOf("--add-exports", "net.minecraft.client/net.minecraft.client=ALL-UNNAMED", "net.minecraft.client.Main"),
+            listOf("net.minecraft.client.Main"),
             launchMainClassArgs("net.minecraft.client.Main", 17)
         )
         assertEquals(

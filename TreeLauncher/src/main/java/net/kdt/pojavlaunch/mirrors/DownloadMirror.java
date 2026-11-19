@@ -149,8 +149,7 @@ public class DownloadMirror {
                 case DOWNLOAD_CLASS_METADATA:
                     return MIRROR_BMCLAPI[downloadClass] + path;
                 case DOWNLOAD_CLASS_LIBRARIES:
-                    if (!baseUrl.endsWith("libraries.minecraft.net")) return null;
-                    return MIRROR_BMCLAPI[downloadClass] + path;
+                    return mirrorLibraryUrl(baseUrl, path);
                 default:
                     return null;
             }
@@ -402,11 +401,25 @@ public class DownloadMirror {
                 baseUrl = mirrorSettings[downloadClass];
                 break;
             case DOWNLOAD_CLASS_LIBRARIES:
-                if(!baseUrl.endsWith("libraries.minecraft.net")) break;
-                baseUrl = mirrorSettings[downloadClass];
-                break;
+                String mapped = mirrorLibraryUrl(baseUrl, path);
+                return mapped != null ? mapped : mojangUrl;
         }
         return baseUrl + path;
+    }
+
+    /**
+     * Maps the three hosts that 1.20.1 actually downloads libraries from onto BMCLAPI.
+     * Without this, piston-data.mojang.com (client jar) and repo1.maven.org (JNA AAR) had no
+     * fallback at all and a blocked host failed the whole install.
+     */
+    private static String mirrorLibraryUrl(String baseUrl, String path) {
+        if (baseUrl.endsWith("libraries.minecraft.net")) return MIRROR_BMCLAPI[DOWNLOAD_CLASS_LIBRARIES] + path;
+        if (baseUrl.endsWith("piston-data.mojang.com")) return "https://bmclapi2.bangbang93.com" + path;
+        if (baseUrl.endsWith("repo1.maven.org")) {
+            String mavenPath = path.startsWith("/maven2") ? path.substring("/maven2".length()) : path;
+            return "https://bmclapi2.bangbang93.com/maven" + mavenPath;
+        }
+        return null;
     }
 
     private static int getBaseUrlTail(String wholeUrl) throws MalformedURLException{

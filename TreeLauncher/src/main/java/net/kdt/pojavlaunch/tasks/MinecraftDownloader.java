@@ -65,7 +65,12 @@ public class MinecraftDownloader {
                       @NonNull AsyncMinecraftDownloader.DoneListener listener) {
         Task.runTask(() -> {
             downloadGame(version, realVersion);
-            listener.onDownloadDone();
+            try {
+                // A throwing listener must not turn a successful install into "download failed".
+                listener.onDownloadDone();
+            } catch (Throwable listenerFailure) {
+                Logging.e("MinecraftDownloader", "Post-download listener failed", listenerFailure);
+            }
             return null;
         }).onThrowable(listener::onDownloadFailed)
                 .finallyTask(() -> ProgressLayout.clearProgress(ProgressLayout.DOWNLOAD_MINECRAFT))
@@ -115,6 +120,11 @@ public class MinecraftDownloader {
             }
             Exception thrownException = mDownloaderThreadException.get();
             if(thrownException != null) {
+                // Stop in-flight workers before reporting failure; otherwise a retry or launch can
+                // overlap files that are still being written by this failed run.
+                downloaderPool.shutdownNow();
+                try { downloaderPool.awaitTermination(5, TimeUnit.SECONDS); }
+                catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
                 throw thrownException;
             } else {
                 ensureJarFileCopy();
@@ -122,8 +132,9 @@ public class MinecraftDownloader {
             }
         }catch (InterruptedException e) {
             // Interrupted while waiting, which means that the download was cancelled.
-            // Kill all downloading threads immediately, and ignore any exceptions thrown by them
             downloaderPool.shutdownNow();
+            Thread.currentThread().interrupt();
+            throw new IOException("Download cancelled", e);
         }
     }
 
@@ -198,7 +209,17 @@ public class MinecraftDownloader {
         NativesExtractor nativesExtractor = new NativesExtractor(targetDirectory);
         int extractedCount = 0;
         for(File source : mDeclaredNatives) {
-            nativesExtractor.extractFromAar(source);
+            // Optional native AARs are declared even when their download is skipped.
+            // Extracting a file that was never written used to fail the entire install.
+            if (source == null || !source.isFile()) {
+                Logging.w("MinecraftDownloader", "Skipping missing native archive: " + source);
+                continue;
+            }
+            try {
+                nativesExtractor.extractFromAar(source);
+            } catch (Exception e) {
+                Logging.w("MinecraftDownloader", "Failed to extract " + source, e);
+            }
             extractedCount++;
             ProgressLayout.setProgress(ProgressLayout.DOWNLOAD_MINECRAFT, extractedCount * 100 / totalCount,
                     R.string.newdl_extracting_native_libraries, extractedCount, totalCount);
@@ -252,8 +273,8 @@ public class MinecraftDownloader {
      * @throws IOException if the download of any of the metadata files fails
      */
     private void downloadAndProcessMetadata(JMinecraftVersionList.Version verInfo, String versionName) throws IOException, MirrorTamperedException {
-        if (verInfo == null || versionName == null) {
-            throw new IOException("Version metadata is missing for " + versionName);
+        if (versionName == null) {
+            throw new IOException("Version id is missing");
         }
         if (!mProcessedVersions.add(versionName)) {
             // A self-referencing inheritsFrom chain used to recurse until StackOverflowError.
@@ -294,7 +315,9 @@ public class MinecraftDownloader {
         FileUtils.ensureParentDirectory(targetFile);
         mTotalFileCount++;
         // Only attempt to check size if we still use the size counter and didn't switch to file counter.
-        if(size <= 0 && !mUseFileCounter) {
+        // A cached file needs no HEAD probe; the size is only used for progress reporting.
+        // The JNA AAR probe used to block a fully cached install on repo1.maven.org for ~38s.
+        if(size <= 0 && !mUseFileCounter && !targetFile.isFile()) {
             try {
                 size = DownloadMirror.getContentLengthMirrored(downloadClass, url);
             } catch (Exception e) {

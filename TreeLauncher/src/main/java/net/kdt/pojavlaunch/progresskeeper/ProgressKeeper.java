@@ -1,10 +1,16 @@
 package net.kdt.pojavlaunch.progresskeeper;
 
+import android.os.Handler;
+import android.os.Looper;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class ProgressKeeper {
+    private static final long WAIT_TIMEOUT_MS = 15_000L;
+    private static final Handler sMainHandler = new Handler(Looper.getMainLooper());
     private static final HashMap<String, List<ProgressListener>> sProgressListeners = new HashMap<>();
     private static final HashMap<String, ProgressState> sProgressStates = new HashMap<>();
     private static final List<TaskCountListener> sTaskCountListeners = new ArrayList<>();
@@ -38,7 +44,8 @@ public class ProgressKeeper {
 
     private static synchronized void updateTaskCount() {
         int count = sProgressStates.size();
-        for(TaskCountListener listener : sTaskCountListeners) {
+        // Callbacks remove themselves; iterate a copy or that invalidates the iterator.
+        for(TaskCountListener listener : new ArrayList<>(sTaskCountListeners)) {
             listener.onUpdateTaskCount(count);
         }
     }
@@ -91,16 +98,27 @@ public class ProgressKeeper {
             runnable.run();
             return;
         }
-        TaskCountListener listener = new TaskCountListener() {
+        // One stale progress key (a cancelled mod check, an abandoned dialog) used to keep this
+        // listener forever, so the game was never launched and no error was shown. Bound the wait
+        // and always remove the listener.
+        final AtomicBoolean fired = new AtomicBoolean(false);
+        final TaskCountListener[] holder = new TaskCountListener[1];
+        holder[0] = new TaskCountListener() {
             @Override
             public void onUpdateTaskCount(int taskCount) {
-                if(taskCount == 0) {
-                    runnable.run();
+                if(taskCount == 0 && fired.compareAndSet(false, true)) {
                     removeTaskCountListener(this);
+                    runnable.run();
                 }
             }
         };
-        addTaskCountListener(listener);
+        addTaskCountListener(holder[0]);
+        sMainHandler.postDelayed(() -> {
+            if (fired.compareAndSet(false, true)) {
+                removeTaskCountListener(holder[0]);
+                runnable.run();
+            }
+        }, WAIT_TIMEOUT_MS);
     }
 
     public static synchronized int getTaskCount() {

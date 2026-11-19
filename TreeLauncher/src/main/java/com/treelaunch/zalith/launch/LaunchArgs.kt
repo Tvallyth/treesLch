@@ -24,14 +24,8 @@ internal fun launchMainClassArgs(mainClass: String?, javaVersion: Int): List<Str
     require(!mainClass.isNullOrBlank()) { "Version metadata is missing mainClass" }
 
     val args = ArrayList<String>()
-    if (javaVersion > 8) {
-        val dotIndex = mainClass.lastIndexOf('.')
-        if (dotIndex > 0) {
-            val pkg = mainClass.substring(0, dotIndex)
-            args.add("--add-exports")
-            args.add("$pkg/$pkg=ALL-UNNAMED")
-        }
-    }
+    // Minecraft is on the classpath, not in a module. Passing the package as a module name
+    // produced "Unknown module" warnings on Java 17 and can be rejected by stricter JVMs.
     args.add(mainClass)
     return args
 }

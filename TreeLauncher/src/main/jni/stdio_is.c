@@ -132,12 +132,12 @@ _Noreturn void nominal_exit(int code, bool is_signal) {
         _exit(code < 0 ? 1 : code);
     }
 
-    if (code != 0)
+    if (code != 0 && exitTrap_exitClass != NULL && exitTrap_staticMethod != NULL && exitTrap_ctx != NULL)
         (*env)->CallStaticVoidMethod(env, exitTrap_exitClass, exitTrap_staticMethod, exitTrap_ctx, code, is_signal);
 
     // Delete the reference, not gonna need 'em later anyway
-    (*env)->DeleteGlobalRef(env, exitTrap_ctx);
-    (*env)->DeleteGlobalRef(env, exitTrap_exitClass);
+    if (exitTrap_ctx != NULL) (*env)->DeleteGlobalRef(env, exitTrap_ctx);
+    if (exitTrap_exitClass != NULL) (*env)->DeleteGlobalRef(env, exitTrap_exitClass);
 
     // A hat trick, if you will
     // Call the Android System.exit() to perform Android's shutdown hooks and do a
@@ -181,6 +181,13 @@ Java_net_kdt_pojavlaunch_utils_JREUtils_setupExitMethod(JNIEnv *env, jclass claz
                                                         jobject context) {
     exitTrap_ctx = (*env)->NewGlobalRef(env,context);
     (*env)->GetJavaVM(env,&exitTrap_jvm);
-    exitTrap_exitClass = (*env)->NewGlobalRef(env,(*env)->FindClass(env,"com/movtery/zalithlauncher/ui/activity/ErrorActivity"));
-    exitTrap_staticMethod = (*env)->GetStaticMethodID(env,exitTrap_exitClass,"showExitMessage","(Landroid/content/Context;IZ)V");
+    jclass errorClass = (*env)->FindClass(env, "com/treelaunch/zalith/ui/activity/ErrorActivity");
+    if (errorClass == NULL) { /* stale package name used to abort every launch before the JVM started */
+        (*env)->ExceptionClear(env);
+        return;
+    }
+    exitTrap_exitClass = (*env)->NewGlobalRef(env, errorClass);
+    if (exitTrap_exitClass == NULL) return;
+    exitTrap_staticMethod = (*env)->GetStaticMethodID(env, exitTrap_exitClass, "showExitMessage", "(Landroid/content/Context;IZ)V");
+    if (exitTrap_staticMethod == NULL) (*env)->ExceptionClear(env);
 }

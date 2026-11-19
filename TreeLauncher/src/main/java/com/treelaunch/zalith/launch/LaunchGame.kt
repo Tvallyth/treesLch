@@ -185,18 +185,20 @@ class LaunchGame {
                 ?.removePrefix(Tools.LAUNCHERPROFILES_RTPREFIX)
                 ?: ""
 
-            if (versionRuntime.isNotEmpty()) return versionRuntime
+            // A per-version runtime must also be capable. 1.20.1 handed to Java 8 dies with
+            // UnsupportedClassVersionError right after the install finishes.
+            if (versionRuntime.isNotEmpty()) {
+                val picked = runCatching { MultiRTUtils.read(versionRuntime) }.getOrNull()
+                if (picked != null && picked.javaVersion >= targetJavaVersion) return versionRuntime
+                Logging.w("LaunchGame", "Version runtime $versionRuntime is too old or unreadable for Java $targetJavaVersion")
+            }
 
             //如果版本未选择Java环境，则自动选择合适的环境
             var runtime = AllSettings.defaultRuntime.getValue()
             val pickedRuntime = MultiRTUtils.read(runtime)
-            if (pickedRuntime.javaVersion == 0 || pickedRuntime.javaVersion < targetJavaVersion) {
-                runtime = MultiRTUtils.getNearestJreName(targetJavaVersion) ?: run {
-                    activity.runOnUiThread {
-                        Toast.makeText(activity, activity.getString(R.string.game_autopick_runtime_failed), Toast.LENGTH_SHORT).show()
-                    }
-                    return runtime
-                }
+            if (pickedRuntime.javaVersion < targetJavaVersion) {
+                runtime = MultiRTUtils.getNearestJreName(targetJavaVersion)
+                    ?: throw IllegalStateException(activity.getString(R.string.game_autopick_runtime_failed))
             }
             return runtime
         }
