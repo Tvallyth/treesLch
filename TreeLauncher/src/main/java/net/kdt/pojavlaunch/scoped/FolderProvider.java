@@ -166,7 +166,7 @@ public class FolderProvider extends DocumentsProvider {
 
     private static String requireSafeDisplayName(String name) throws FileNotFoundException {
         if (name == null || name.isEmpty() || name.contains("/") || name.contains("\\")
-                || name.contains("..")) {
+                || name.equals("..") || name.equals(".")) {
             throw new FileNotFoundException("Invalid document name");
         }
         return name;

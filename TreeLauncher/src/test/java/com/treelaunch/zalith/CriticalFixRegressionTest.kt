@@ -5,11 +5,17 @@ import com.treelaunch.zalith.utils.MetadataPathGuard
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
 import java.io.IOException
 
 /** Regression tests for the critical files found in the 0.12.25 scan. */
 class CriticalFixRegressionTest {
+    @get:Rule
+    val temp = TemporaryFolder()
+
     @Test
     fun pathTraversalIsRejected() {
         for (bad in listOf("../secret", "a/b", "a\\b", "..", "")) {
@@ -27,7 +33,9 @@ class CriticalFixRegressionTest {
     fun normalNamesAreAccepted() {
         assertTrue(MetadataPathGuard.isSafeName("1.20.1"))
         assertTrue(MetadataPathGuard.isSafeName("objects"))
+        assertTrue(MetadataPathGuard.isSafeName("my..layout"))
         MetadataPathGuard.requireSafeName("1.20.1", "asset index name")
+        MetadataPathGuard.requireSafeName("my..layout", "control layout name")
     }
 
     @Test
@@ -46,5 +54,28 @@ class CriticalFixRegressionTest {
         assertFalse(DownloadHealth.isClientError(IOException("Server returned HTTP 408")))
         assertFalse(DownloadHealth.isClientError(IOException("Server returned HTTP 429")))
         assertFalse(DownloadHealth.isClientError(null))
+    }
+
+    @Test
+    fun relativeAssetPathsWithSubdirectoriesAreAllowed() {
+        val base = temp.newFolder("assets")
+        val resolved = MetadataPathGuard.resolveUnder(base, "icons/icon_128x128.png", "asset name")
+        assertTrue(resolved.path.startsWith(base.canonicalPath + File.separator))
+        assertTrue(MetadataPathGuard.isSafeRelativePath("icons/icon_128x128.png"))
+        assertTrue(MetadataPathGuard.isSafeRelativePath("minecraft/sounds/step/stone.ogg"))
+    }
+
+    @Test
+    fun relativeAssetPathCannotEscapeTheBase() {
+        val base = temp.newFolder("assets")
+        for (bad in listOf("../secret", "icons/../../secret", "/etc/passwd", "..\\secret")) {
+            assertFalse("must reject <$bad>", MetadataPathGuard.isSafeRelativePath(bad))
+            try {
+                MetadataPathGuard.resolveUnder(base, bad, "asset name")
+                fail("expected IOException for <$bad>")
+            } catch (_: IOException) {
+                // expected
+            }
+        }
     }
 }

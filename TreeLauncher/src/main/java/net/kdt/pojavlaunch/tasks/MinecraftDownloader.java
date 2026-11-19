@@ -252,8 +252,11 @@ public class MinecraftDownloader {
     private JAssets downloadAssetsIndex(JMinecraftVersionList.Version verInfo) throws IOException{
         JMinecraftVersionList.AssetIndex assetIndex = verInfo.assetIndex;
         if(assetIndex == null || verInfo.assets == null) return null;
-        MetadataPathGuard.INSTANCE.requireSafeName(verInfo.assets, "asset index name");
-        File targetFile = new File(ProfilePathHome.getAssetsHome(), "indexes"+ File.separator + verInfo.assets + ".json");
+        File indexesDir = new File(ProfilePathHome.getAssetsHome(), "indexes");
+        // Asset names are relative paths ("icons/icon_128x128.png" is valid), so use containment
+        // instead of rejecting every separator.
+        File targetFile = MetadataPathGuard.INSTANCE.resolveUnder(indexesDir,
+                verInfo.assets + ".json", "asset index name");
         FileUtils.ensureParentDirectory(targetFile);
         DownloadUtils.ensureSha1(targetFile, assetIndex.sha1, ()-> {
             ProgressLayout.setProgress(ProgressLayout.DOWNLOAD_MINECRAFT, 0,
@@ -424,14 +427,15 @@ public class MinecraftDownloader {
                 Logging.w("MinecraftDownloader", "Skipping asset with an invalid hash: " + asset);
                 continue;
             }
-            MetadataPathGuard.INSTANCE.requireSafeName(asset, "asset name");
-            File targetFile;
-            String hashedPath = assetInfo.hash.substring(0, 2) + File.separator + assetInfo.hash;
             String basePath = assets.mapToResources ? ProfilePathHome.getResourcesHome() : ProfilePathHome.getAssetsHome();
+            File baseDir = new File(basePath);
+            String hashedPath = assetInfo.hash.substring(0, 2) + File.separator + assetInfo.hash;
+            File targetFile;
             if(assets.virtual || assets.mapToResources) {
-                targetFile = new File(basePath, asset);
+                targetFile = MetadataPathGuard.INSTANCE.resolveUnder(baseDir, asset, "asset name");
             } else {
-                targetFile = new File(basePath, "objects" + File.separator + hashedPath);
+                targetFile = MetadataPathGuard.INSTANCE.resolveUnder(
+                        new File(baseDir, "objects"), hashedPath, "asset hash");
             }
             String sha1 = AllSettings.getCheckLibraries().getValue() ? assetInfo.hash : null;
             scheduleDownload(targetFile,
