@@ -29,6 +29,9 @@ abstract class FragmentWithAnim : BaseFragment, SlideAnimation {
             animPlayer.clearEntries()
             animPlayer.apply {
                 animationAction(this)
+                // Page transitions are UI feedback, not a showpiece. 600 ms of bounce made every
+                // menu change feel slow and kept the GPU busy right before the game launched.
+                duration(AllSettings.animationSpeed.getValue().toLong().coerceAtMost(220L))
                 start()
             }
         }

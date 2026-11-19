@@ -31,6 +31,7 @@ import com.treelaunch.zalith.feature.skin.SkinTexture
 import com.treelaunch.zalith.task.Task
 import com.treelaunch.zalith.task.TaskExecutors
 import com.treelaunch.zalith.ui.dialog.EditTextDialog
+import com.treelaunch.zalith.utils.anim.RecyclerViewPerf
 import com.treelaunch.zalith.utils.ZHTools
 import com.treelaunch.zalith.utils.file.FileTools
 import net.kdt.pojavlaunch.Tools
@@ -98,6 +99,7 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         viewAlive = true
         binding.skinList.layoutManager = LinearLayoutManager(requireContext())
+        RecyclerViewPerf.optimize(binding.skinList)
         binding.skinList.adapter = adapter
 
         binding.skinBackButton.setOnClickListener { parentFragmentManager.popBackStack() }

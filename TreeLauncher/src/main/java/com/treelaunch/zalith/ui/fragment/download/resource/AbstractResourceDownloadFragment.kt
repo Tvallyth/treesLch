@@ -38,6 +38,7 @@ import com.treelaunch.zalith.ui.subassembly.adapter.ObjectSpinnerAdapter
 import com.treelaunch.zalith.ui.subassembly.versionlist.VersionSelectedListener
 import com.treelaunch.zalith.utils.ZHTools
 import com.treelaunch.zalith.utils.anim.AnimUtils.Companion.setVisibilityAnim
+import com.treelaunch.zalith.utils.anim.RecyclerViewPerf
 import com.skydoves.powerspinner.PowerSpinnerView
 import net.kdt.pojavlaunch.Tools
 import org.greenrobot.eventbus.EventBus
@@ -99,6 +100,7 @@ abstract class AbstractResourceDownloadFragment(
         binding.apply {
             recyclerView.apply {
                 layoutManager = LinearLayoutManager(requireContext())
+                RecyclerViewPerf.optimize(this)
                 layoutAnimation = LayoutAnimationController(
                     AnimationUtils.loadAnimation(requireContext(), R.anim.fade_downwards)
                 )

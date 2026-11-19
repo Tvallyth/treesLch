@@ -31,8 +31,10 @@ import com.movtery.anim.animations.BaseAnimator
 
 class BounceInDownAnimator: BaseAnimator() {
     override fun getAnimators(target: View): Array<Animator> {
+        // Keep the familiar "drop in" direction but remove the bounce: three extra keyframes per
+        // view made menu transitions stutter on low-end devices. Ease-out translate + alpha only.
         return arrayOf(
-            ObjectAnimator.ofFloat(target, "alpha", 0f, 1f, 1f, 1f),
-            ObjectAnimator.ofFloat(target, "translationY", -60f, 12f, -6f, 0f))
+            ObjectAnimator.ofFloat(target, "alpha", 0f, 1f),
+            ObjectAnimator.ofFloat(target, "translationY", -24f, 0f))
     }
 }

@@ -53,6 +53,7 @@ import com.treelaunch.zalith.ui.subassembly.account.AccountAdapter
 import com.treelaunch.zalith.ui.subassembly.account.AccountAdapter.AccountUpdateListener
 import com.treelaunch.zalith.ui.subassembly.account.AccountViewWrapper
 import com.treelaunch.zalith.ui.subassembly.account.SelectAccountListener
+import com.treelaunch.zalith.utils.anim.RecyclerViewPerf
 import com.treelaunch.zalith.utils.ZHTools
 import com.treelaunch.zalith.utils.http.NetworkUtils
 import com.treelaunch.zalith.utils.path.PathManager
@@ -159,6 +160,7 @@ class AccountFragment : FragmentWithAnim(R.layout.fragment_account), View.OnClic
 
         binding.apply {
             accountsRecycler.layoutManager = LinearLayoutManager(context)
+            RecyclerViewPerf.optimize(accountsRecycler)
             accountsRecycler.setLayoutAnimation(
                 LayoutAnimationController(
                     AnimationUtils.loadAnimation(
