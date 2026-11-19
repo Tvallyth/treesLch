@@ -47,7 +47,7 @@ abstract class LifecycleAwareTipDialog: LifecycleEventObserver {
     protected abstract fun dialogHidden(lifecycleEnded: Boolean)
 
     private fun dispatchDialogHidden() {
-        Exception().printStackTrace()
+        com.treelaunch.zalith.feature.log.Logging.w("LifecycleAwareTipDialog", "Dialog host is gone")
         dialogHidden(mLifecycleEnded)
         mLifecycle!!.removeObserver(this)
     }

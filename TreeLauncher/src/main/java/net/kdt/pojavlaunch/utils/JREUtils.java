@@ -410,7 +410,6 @@ public final class JREUtils {
 
         userArgs.addAll(JVMArgs);
         activity.runOnUiThread(() -> Toast.makeText(activity, activity.getString(R.string.autoram_info_msg, AllSettings.getRamAllocation().getValue().getValue()), Toast.LENGTH_SHORT).show());
-        System.out.println(JVMArgs);
         for (int i = 0; i < userArgs.size(); i++) {
             String arg = userArgs.get(i);
             if (arg.startsWith("--accessToken")) {

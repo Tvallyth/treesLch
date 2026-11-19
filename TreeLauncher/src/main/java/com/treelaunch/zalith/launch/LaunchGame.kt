@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Build
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import com.bumptech.glide.Glide
 import com.kdt.mcgui.ProgressLayout
 import com.treelaunch.zalith.R
 import com.treelaunch.zalith.event.single.AccountUpdateEvent
@@ -164,6 +165,11 @@ class LaunchGame {
                 }
             }
 
+            // Drop the launcher's image cache before the JVM claims the remaining memory.
+            activity.runOnUiThread {
+                runCatching { Glide.get(activity).clearMemory() }
+                    .onFailure { Logging.w("LaunchGame", "Could not clear the image cache", it) }
+            }
             JREUtils.redirectAndPrintJRELog()
 
             try {
