@@ -2,6 +2,7 @@ package com.treelaunch.zalith
 
 import com.treelaunch.zalith.utils.DownloadHealth
 import com.treelaunch.zalith.utils.MetadataPathGuard
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -86,6 +87,14 @@ class CriticalFixRegressionTest {
         assertTrue(DownloadHealth.isTruncated(
             IOException("Incomplete download: received 10 of 20 bytes")))
         assertFalse(DownloadHealth.isTruncated(IOException("Server returned HTTP 404")))
+    }
+
+    @Test
+    fun storedAuthServerUrlsAreForcedToHttps() {
+        assertEquals("https://ely.by/api/authlib-injector/",
+            com.treelaunch.zalith.feature.accounts.AccountUtils.normalizeServerUrl("http://ely.by/api/authlib-injector/"))
+        assertEquals("https://example.com/",
+            com.treelaunch.zalith.feature.accounts.AccountUtils.normalizeServerUrl("https://example.com/"))
     }
 
     @Test

@@ -23,9 +23,8 @@ object OtherLoginApi {
 
     fun setBaseUrl(baseUrl: String) {
         var url = baseUrl
-        if (baseUrl.endsWith("/")) {
-            url = baseUrl.substring(0, baseUrl.length - 1)
-        }
+        if (url.startsWith("http://", true)) url = "https://" + url.removePrefix("http://")
+        if (url.endsWith("/")) url = url.substring(0, url.length - 1)
         this.baseUrl = url
     }
 

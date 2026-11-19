@@ -344,6 +344,7 @@ class AccountFragment : FragmentWithAnim(R.layout.fragment_account), View.OnClic
         Task.runTask {
             mOtherServerList.clear()
             if (mOtherServerConfigFile.exists()) {
+                var changed = false
                 runCatching {
                     val serverConfig = Tools.GLOBAL_GSON.fromJson(
                         Tools.read(mOtherServerConfigFile.absolutePath),
@@ -351,7 +352,18 @@ class AccountFragment : FragmentWithAnim(R.layout.fragment_account), View.OnClic
                     )
                     mOtherServerConfig = serverConfig
                     serverConfig.server.forEach { server ->
+                        val normalized = AccountUtils.normalizeServerUrl(server.baseUrl)
+                        if (normalized.isNotEmpty() && normalized != server.baseUrl) {
+                            server.baseUrl = normalized
+                            changed = true
+                        }
                         mOtherServerList.add(server)
+                    }
+                    if (changed) {
+                        Tools.write(
+                            mOtherServerConfigFile.absolutePath,
+                            Tools.GLOBAL_GSON.toJson(mOtherServerConfig, Servers::class.java)
+                        )
                     }
                 }
             }
@@ -421,7 +433,8 @@ class AccountFragment : FragmentWithAnim(R.layout.fragment_account), View.OnClic
         Task.runTask {
             val editString = editText.text.toString()
             val serverUrl =
-                if (type == 0) AccountUtils.tryGetFullServerUrl(editString) else editString
+                if (type == 0) AccountUtils.tryGetFullServerUrl(editString)
+                else AccountUtils.normalizeServerUrl(editString)
             OtherLoginApi.getServeInfo(
                 requireActivity(),
                 if (type == 0) serverUrl else "https://auth.mc-user.com:233/$serverUrl"

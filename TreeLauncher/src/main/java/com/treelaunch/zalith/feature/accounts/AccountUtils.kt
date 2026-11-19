@@ -114,6 +114,12 @@ class AccountUtils {
          * 修改自源代码：[HMCL Core: AuthlibInjectorServer.java](https://github.com/HMCL-dev/HMCL/blob/main/HMCLCore/src/main/java/org/jackhuang/hmcl/auth/authlibinjector/AuthlibInjectorServer.java#L90-#L96)
          * <br>原项目版权归原作者所有，遵循GPL v3协议
          */
+        @JvmStatic
+        fun normalizeServerUrl(url: String?): String {
+            if (url.isNullOrEmpty()) return ""
+            return addHttpsIfMissing(url)
+        }
+
         private fun addHttpsIfMissing(baseUrl: String): String {
             // Never send username/password over cleartext. An explicit http:// URL used to be
             // left untouched and the login POST went out in the clear.
