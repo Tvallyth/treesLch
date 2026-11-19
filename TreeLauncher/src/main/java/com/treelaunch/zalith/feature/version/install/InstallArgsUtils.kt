@@ -77,8 +77,16 @@ class InstallArgsUtils(private val mcVersion: String, private val loaderVersion:
             writeTempJarFile(jarFile, tempJarFile, profileJson)
             updateProgress(100)
 
-            if (!jarFile.delete()) throw IOException("Failed to delete original Installer file!")
-            if (!tempJarFile.renameTo(jarFile)) throw IOException("Failed to rename temp Installer file to original!")
+            if (!jarFile.exists()) throw IOException("Installer file disappeared")
+            val backupFile = File(jarFile.parentFile, jarFile.name + ".bak")
+            if (backupFile.exists() && !backupFile.delete()) backupFile.deleteOnExit()
+            if (!jarFile.renameTo(backupFile)) throw IOException("Failed to back up the original Installer file")
+            if (!tempJarFile.renameTo(jarFile)) {
+                // Put the user's original file back instead of leaving no installer at all.
+                backupFile.renameTo(jarFile)
+                throw IOException("Failed to replace the Installer file; original was restored")
+            }
+            backupFile.delete()
             profileJson.delete()
         } catch (e: Exception) {
             throw RuntimeException(e)

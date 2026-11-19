@@ -49,7 +49,10 @@ static void *logger_thread() {
 
     while ((rsize = read(pfd[0], buf, sizeof(buf)-1)) > 0)
     {
-        bool shouldRecordString = recordBuffer(buf, rsize); //record with newline int latestlog
+        // recordBuffer() uses strstr(), so the buffer must be NUL-terminated first. A full
+        // 2049-byte log line used to make it read past the stack array and crash the logger.
+        buf[rsize]=0x00;
+        bool shouldRecordString = recordBuffer(buf, rsize); //record with newline in latestlog
         if (buf[rsize-1]=='\n')
         {
             rsize=rsize-1; //truncate

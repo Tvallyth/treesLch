@@ -15,27 +15,53 @@ long shared_awt_surface;
 
 char** convert_to_char_array(JNIEnv *env, jobjectArray jstringArray) {
 	int num_rows = (*env)->GetArrayLength(env, jstringArray);
-	char **cArray = (char **) malloc(num_rows * sizeof(char*));
+	char **cArray = (char **) malloc((num_rows > 0 ? num_rows : 1) * sizeof(char*));
 	if (cArray == NULL) return NULL;
 	jstring row;
-	
+
 	for (int i = 0; i < num_rows; i++) {
 		row = (jstring) (*env)->GetObjectArrayElement(env, jstringArray, i);
+		if (row == NULL) goto fail;
 		cArray[i] = (char*)(*env)->GetStringUTFChars(env, row, 0);
-    }
-	
-    return cArray;
+		(*env)->DeleteLocalRef(env, row);
+		if (cArray[i] == NULL) goto fail;
+	}
+	return cArray;
+
+fail:
+	// A NULL entry in argv makes JLI_Launch strlen(NULL) and crash before the game starts.
+	for (int i = 0; i < num_rows; i++) {
+		if (cArray[i] == NULL) break;
+		row = (jstring) (*env)->GetObjectArrayElement(env, jstringArray, i);
+		if (row != NULL) {
+			(*env)->ReleaseStringUTFChars(env, row, cArray[i]);
+			(*env)->DeleteLocalRef(env, row);
+		}
+	}
+	free(cArray);
+	return NULL;
 }
 
 jobjectArray convert_from_char_array(JNIEnv *env, char **charArray, int num_rows) {
-	jobjectArray resultArr = (*env)->NewObjectArray(env, num_rows, (*env)->FindClass(env, "java/lang/String"), NULL);
-	jstring row;
-	
-	for (int i = 0; i < num_rows; i++) {
-		row = (jstring) (*env)->NewStringUTF(env, charArray[i]);
-		(*env)->SetObjectArrayElement(env, resultArr, i, row);
-    }
+	jclass stringClass = (*env)->FindClass(env, "java/lang/String");
+	if (stringClass == NULL) return NULL;
+	jobjectArray resultArr = (*env)->NewObjectArray(env, num_rows, stringClass, NULL);
+	(*env)->DeleteLocalRef(env, stringClass);
+	if (resultArr == NULL) return NULL;
 
+	for (int i = 0; i < num_rows; i++) {
+		if (charArray[i] == NULL) {
+			(*env)->DeleteLocalRef(env, resultArr);
+			return NULL;
+		}
+		jstring row = (jstring) (*env)->NewStringUTF(env, charArray[i]);
+		if (row == NULL) {
+			(*env)->DeleteLocalRef(env, resultArr);
+			return NULL;
+		}
+		(*env)->SetObjectArrayElement(env, resultArr, i, row);
+		(*env)->DeleteLocalRef(env, row);
+	}
 	return resultArr;
 }
 

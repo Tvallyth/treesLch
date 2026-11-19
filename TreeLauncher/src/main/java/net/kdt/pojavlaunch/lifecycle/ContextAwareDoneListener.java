@@ -75,6 +75,11 @@ public class ContextAwareDoneListener implements AsyncMinecraftDownloader.DoneLi
 
     @Override
     public void onDownloadFailed(Throwable throwable) {
+        // LaunchGame.setGameProgress(true) installs CHECKING_MODS before the download starts.
+        // Without this, a failed download leaves the key forever and every later launch is
+        // rejected as "tasks ongoing" until the process is killed.
+        ProgressLayout.clearProgress(ProgressLayout.CHECKING_MODS);
+        ProgressLayout.clearProgress(ProgressLayout.DOWNLOAD_MINECRAFT);
         Tools.showErrorRemote(mErrorString, throwable);
     }
 

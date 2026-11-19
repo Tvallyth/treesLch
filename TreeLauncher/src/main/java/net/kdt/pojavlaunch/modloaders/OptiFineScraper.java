@@ -57,7 +57,9 @@ public class OptiFineScraper implements DownloadUtils.ParseCallback<OptiFineUtil
         optiFineVersion.minecraftVersion = mMinecraftVersion;
         for(TagNode subNode : tagNode.getChildTags()) {
             if(!subNode.getName().equals("td")) continue;
-            switch(subNode.getAttributeByName("class")) {
+            String className = subNode.getAttributeByName("class");
+            if (className == null) continue;
+            switch(className) {
                 case "colFile":
                     optiFineVersion.versionName = subNode.getText().toString();
                     break;

@@ -248,9 +248,18 @@ public class MinecraftDownloader {
         return targetFile;
     }
 
+    /** Version/asset metadata is untrusted (custom versions, modpacks, cached JSON). */
+    private static void requireSafeName(String value, String what) throws IOException {
+        if (value == null || value.isEmpty() || value.contains("/") || value.contains("\\")
+                || value.contains("..")) {
+            throw new IOException("Unsafe " + what + " in version metadata: " + value);
+        }
+    }
+
     private JAssets downloadAssetsIndex(JMinecraftVersionList.Version verInfo) throws IOException{
         JMinecraftVersionList.AssetIndex assetIndex = verInfo.assetIndex;
         if(assetIndex == null || verInfo.assets == null) return null;
+        requireSafeName(verInfo.assets, "asset index name");
         File targetFile = new File(ProfilePathHome.getAssetsHome(), "indexes"+ File.separator + verInfo.assets + ".json");
         FileUtils.ensureParentDirectory(targetFile);
         DownloadUtils.ensureSha1(targetFile, assetIndex.sha1, ()-> {
@@ -417,10 +426,12 @@ public class MinecraftDownloader {
             JAssetInfo assetInfo = assetObjects.get(asset);
             if (assetInfo == null) continue;
             // A single malformed asset used to abort the entire version install.
-            if (assetInfo.hash == null || assetInfo.hash.length() < 2) {
+            if (assetInfo.hash == null || assetInfo.hash.length() < 2
+                    || !assetInfo.hash.matches("[0-9a-fA-F]+")) {
                 Logging.w("MinecraftDownloader", "Skipping asset with an invalid hash: " + asset);
                 continue;
             }
+            requireSafeName(asset, "asset name");
             File targetFile;
             String hashedPath = assetInfo.hash.substring(0, 2) + File.separator + assetInfo.hash;
             String basePath = assets.mapToResources ? ProfilePathHome.getResourcesHome() : ProfilePathHome.getAssetsHome();
@@ -535,7 +546,7 @@ public class MinecraftDownloader {
             }else {
                 mTargetSha1 = null; // Nullify SHA1 as DownloadUtils.ensureSha1 only checks for null,
                                     // not for string validity
-                if(mTargetPath.exists()) finishWithoutDownloading();
+                if(mTargetPath.isFile() && mTargetPath.length() > 0) finishWithoutDownloading();
                 else downloadFile();
             }
         }

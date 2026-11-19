@@ -117,6 +117,36 @@ public class DownloadMirror {
      * being absent. `UnknownHostException` is the DNS case, which is exactly what users behind a
      * network that blocks or cannot resolve `resources.download.minecraft.net` see.
      */
+    /** A 4xx means "this file is not on this host", not "the host is unhealthy". */
+    private static boolean isClientError(Throwable failure) {
+        for (Throwable t = failure; t != null; t = t.getCause()) {
+            String message = t.getMessage();
+            if (message != null && message.contains("HTTP 4")
+                    && !message.contains("HTTP 408") && !message.contains("HTTP 429")) return true;
+        }
+        return false;
+    }
+
+    /**
+     * When every source is cooling down, waiting briefly for the shortest cooldown and then
+     * making one direct attempt is better than aborting the whole install without any request.
+     */
+    private static void waitBrieflyForCooldown() throws IOException {
+        long waitMs = Long.MAX_VALUE;
+        long now = System.currentTimeMillis();
+        for (Long until : sHostCooldownUntil.values()) {
+            long remaining = until - now;
+            if (remaining > 0) waitMs = Math.min(waitMs, remaining);
+        }
+        if (waitMs == Long.MAX_VALUE) return;
+        try {
+            Thread.sleep(Math.min(waitMs, 1000L));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Download interrupted while sources were cooling down", e);
+        }
+    }
+
     private static boolean isUnreachable(Throwable failure) {
         Throwable current = failure;
         int guard = 0;
@@ -183,7 +213,7 @@ public class DownloadMirror {
                 recordHostSuccess(mirrorUrl);
                 return;
             } catch (IOException e) {
-                recordHostFailure(mirrorUrl);
+                if (!isClientError(e)) recordHostFailure(mirrorUrl);
                 lastFailure = e;
                 Logging.w("DownloadMirror", "Mirror download failed: " + mirrorUrl, e);
                 Logging.i("DownloadMirror", "Falling back to the official source");
@@ -199,7 +229,7 @@ public class DownloadMirror {
                 recordHostSuccess(urlInput);
                 return;
             } catch (IOException e) {
-                recordHostFailure(urlInput);
+                if (!isClientError(e)) recordHostFailure(urlInput);
                 // Surface the mirror error too if both failed, for a clearer log.
                 if (lastFailure != null) e.addSuppressed(lastFailure);
                 lastFailure = e;
@@ -225,15 +255,15 @@ public class DownloadMirror {
                     : new IOException("No download source is currently reachable for " + urlInput);
         }
         if (isHostCoolingDown(fallbackUrl)) {
-            throw lastFailure != null ? lastFailure
-                    : new IOException("All download sources are in cooldown for " + urlInput);
+            waitBrieflyForCooldown();
+            Logging.w("DownloadMirror", "All sources were cooling down; retrying " + fallbackUrl + " once");
         }
         Logging.w("DownloadMirror", "Official host unreachable, trying mirror " + fallbackUrl);
         try {
             DownloadUtils.downloadFileMonitored(fallbackUrl, outputFile, buffer, monitor, true);
             recordHostSuccess(fallbackUrl);
         } catch (IOException fallbackFailure) {
-            recordHostFailure(fallbackUrl);
+            if (!isClientError(fallbackFailure)) recordHostFailure(fallbackUrl);
             if (lastFailure != null) fallbackFailure.addSuppressed(lastFailure);
             throw fallbackFailure;
         }
@@ -257,7 +287,7 @@ public class DownloadMirror {
                 recordHostSuccess(mirrorUrl);
                 return;
             } catch (IOException e) {
-                recordHostFailure(mirrorUrl);
+                if (!isClientError(e)) recordHostFailure(mirrorUrl);
                 lastFailure = e;
                 Logging.w("DownloadMirror", "Mirror download failed: " + mirrorUrl, e);
                 Logging.i("DownloadMirror", "Falling back to default source");
@@ -269,7 +299,7 @@ public class DownloadMirror {
                 recordHostSuccess(urlInput);
                 return;
             } catch (IOException e) {
-                recordHostFailure(urlInput);
+                if (!isClientError(e)) recordHostFailure(urlInput);
                 lastFailure = e;
             }
         } else {
@@ -296,7 +326,7 @@ public class DownloadMirror {
             DownloadUtils.downloadFile(fallbackUrl, outputFile);
             recordHostSuccess(fallbackUrl);
         } catch (IOException fallbackFailure) {
-            recordHostFailure(fallbackUrl);
+            if (!isClientError(fallbackFailure)) recordHostFailure(fallbackUrl);
             if (lastFailure != null) fallbackFailure.addSuppressed(lastFailure);
             throw fallbackFailure;
         }

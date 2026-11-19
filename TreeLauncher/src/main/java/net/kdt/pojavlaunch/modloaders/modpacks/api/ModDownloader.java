@@ -79,8 +79,14 @@ public class ModDownloader {
             if(mTerminator.get()) {
                 mDownloadPool.shutdownNow();
                 synchronized (mExceptionSyncPoint) {
-                    if(mFirstIOException == null) mExceptionSyncPoint.wait();
-                    throw mFirstIOException;
+                    // wait() may wake spuriously; waiting on a plain if throws null here.
+                    long waited = 0;
+                    while (mFirstIOException == null && waited < 2000) {
+                        mExceptionSyncPoint.wait(100);
+                        waited += 100;
+                    }
+                    throw mFirstIOException != null ? mFirstIOException
+                            : new IOException("Mod download cancelled");
                 }
             }
         }catch (InterruptedException e) {
@@ -105,7 +111,7 @@ public class ModDownloader {
         synchronized (mExceptionSyncPoint) {
             if(mFirstIOException == null) {
                 mFirstIOException = exception;
-                mExceptionSyncPoint.notify();
+                mExceptionSyncPoint.notifyAll();
             }
         }
     }

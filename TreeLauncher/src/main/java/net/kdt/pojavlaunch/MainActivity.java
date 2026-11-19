@@ -657,7 +657,11 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
                     MainActivity.binding.mainControlLayout.loadLayout(file.getAbsolutePath());
                     //刷新：是否隐藏菜单按钮
                     mGameMenuWrapper.setVisibility(!MainActivity.binding.mainControlLayout.hasMenuButton());
-                } catch (IOException ignored) {}
+                } catch (IOException e) {
+                    Logging.e("MainActivity", "Could not load the selected control layout", e);
+                    Toast.makeText(MainActivity.this,
+                            R.string.custom_control_load_failed, Toast.LENGTH_SHORT).show();
+                }
             });
             dialog.setTitleText(R.string.replacement_customcontrol);
             dialog.show();

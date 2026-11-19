@@ -57,6 +57,8 @@ jint JNI_OnLoad(JavaVM* vm, __attribute__((unused)) void* reserved) {
         jfieldID field_mouseDownBuffer = (*pojav_environ->runtimeJNIEnvPtr_JRE)->GetStaticFieldID(pojav_environ->runtimeJNIEnvPtr_JRE, pojav_environ->vmGlfwClass, "mouseDownBuffer", "Ljava/nio/ByteBuffer;");
         jobject mouseDownBufferJ = (*pojav_environ->runtimeJNIEnvPtr_JRE)->GetStaticObjectField(pojav_environ->runtimeJNIEnvPtr_JRE, pojav_environ->vmGlfwClass, field_mouseDownBuffer);
         pojav_environ->mouseDownBuffer = (*pojav_environ->runtimeJNIEnvPtr_JRE)->GetDirectBufferAddress(pojav_environ->runtimeJNIEnvPtr_JRE, mouseDownBufferJ);
+        jlong mouseCapacity = (*pojav_environ->runtimeJNIEnvPtr_JRE)->GetDirectBufferCapacity(pojav_environ->runtimeJNIEnvPtr_JRE, mouseDownBufferJ);
+        pojav_environ->mouseDownBufferCapacity = mouseCapacity > 0 ? (size_t) mouseCapacity : 0;
         hookExec();
         installLwjglDlopenHook();
         installEMUIIteratorMititgation();
@@ -146,9 +148,11 @@ void pojavStartPumping() {
     size_t counter = atomic_load_explicit(&pojav_environ->eventCounter, memory_order_acquire);
     size_t index = pojav_environ->outEventIndex;
 
-    unsigned targetIndex = index + counter;
-    if (targetIndex >= EVENT_WINDOW_SIZE)
-        targetIndex -= EVENT_WINDOW_SIZE;
+    // With a long frame stall the counter can exceed the ring size several times. The old
+    // single subtraction produced targetIndex == EVENT_WINDOW_SIZE, which the wrap-around pump
+    // loop can never reach -> infinite spin on the render thread. Bound it and wrap with modulo.
+    if (counter > EVENT_WINDOW_SIZE - 1) counter = EVENT_WINDOW_SIZE - 1;
+    size_t targetIndex = (index + counter) % EVENT_WINDOW_SIZE;
 
     // Only accessed by one unique thread, no need for atomic store
     pojav_environ->inEventCount = counter;
@@ -392,10 +396,6 @@ void critical_send_cursor_pos(jfloat x, jfloat y) {
 void noncritical_send_cursor_pos(__attribute__((unused)) JNIEnv* env, __attribute__((unused)) jclass clazz,  jfloat x, jfloat y) {
     critical_send_cursor_pos(x, y);
 }
-#define max(a,b) \
-   ({ __typeof__ (a) _a = (a); \
-       __typeof__ (b) _b = (b); \
-     _a > _b ? _a : _b; })
 void critical_send_key(jint key, jint scancode, jint action, jint mods) {
     if (pojav_environ->GLFW_invoke_Key && pojav_environ->isInputReady) {
         /* keyDownBuffer is 317 entries (keys 31..347). Clamp both ends: an out-of-range keycode
@@ -416,7 +416,10 @@ void noncritical_send_key(__attribute__((unused)) JNIEnv* env, __attribute__((un
 
 void critical_send_mouse_button(jint button, jint action, jint mods) {
     if (pojav_environ->GLFW_invoke_MouseButton && pojav_environ->isInputReady) {
-        pojav_environ->mouseDownBuffer[max(0, button)] = (jbyte) action;
+        // The direct buffer has a fixed capacity (8 buttons). A gaming mouse can report
+        // button 8/9; writing past the buffer corrupts the native heap.
+        if (button >= 0 && (size_t) button < pojav_environ->mouseDownBufferCapacity)
+            pojav_environ->mouseDownBuffer[button] = (jbyte) action;
         if (pojav_environ->isUseStackQueueCall) {
             sendData(EVENT_TYPE_MOUSE_BUTTON, button, action, mods, 0);
         } else {

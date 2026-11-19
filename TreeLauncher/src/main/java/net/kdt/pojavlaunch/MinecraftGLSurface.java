@@ -393,8 +393,15 @@ public class MinecraftGLSurface extends View implements GrabListener {
             try {
                 // Wait until the listener is attached
                 synchronized(mSurfaceReadyListenerLock) {
-                    if(mSurfaceReadyListener == null) mSurfaceReadyListenerLock.wait();
+                    long waited = 0;
+                    while (mSurfaceReadyListener == null && waited < 5000) {
+                        mSurfaceReadyListenerLock.wait(100);
+                        waited += 100;
+                    }
                 }
+                // The Activity may be gone before the listener is attached. Do not throw or
+                // dereference null in that case: there is nothing left to start.
+                if (mSurfaceReadyListener == null) return;
 
                 mSurfaceReadyListener.isReady();
             } catch (Throwable e) {

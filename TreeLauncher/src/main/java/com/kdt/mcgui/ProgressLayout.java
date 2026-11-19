@@ -63,7 +63,8 @@ public class ProgressLayout extends ConstraintLayout implements View.OnClickList
     }
 
     public void unObserve(String progressKey) {
-        mMap.remove(progressKey);
+        LayoutProgressListener listener = mMap.remove(progressKey);
+        if (listener != null) ProgressKeeper.removeListener(progressKey, listener);
     }
 
     public void cleanUpObservers() {
