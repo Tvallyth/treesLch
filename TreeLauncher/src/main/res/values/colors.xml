@@ -53,7 +53,7 @@
          above transparent and the work is done by the two rims: a dark outer hairline that
          separates the pane from the backdrop, and a bright inner hairline that catches the light
          along the edge. Higher alpha here is exactly what turned the old panes into grey pills. -->
-    <color name="glass_surface_top">#1FFFFFFF</color>
+    <color name="glass_surface_top">#24FFFFFF</color>
     <color name="glass_surface_bottom">#0AFFFFFF</color>
     <color name="glass_surface_selected_top">#33FFFFFF</color>
     <color name="glass_surface_selected_bottom">#1FFFFFFF</color>
@@ -63,18 +63,21 @@
     <color name="glass_pill">#1FFFFFFF</color>
     <color name="glass_scrim">#12000000</color>
     <color name="glass_selected_stroke">#66FFFFFF</color>
-    <color name="glass_rim_outer">#24000000</color>
-    <color name="glass_rim_inner">#4DFFFFFF</color>
-    <color name="glass_sheen">#14FFFFFF</color>
+    <color name="glass_rim_outer">#30000000</color>
+    <color name="glass_rim_inner">#7FFFFFFF</color>
+    <color name="glass_sheen">#29FFFFFF</color>
     <color name="glass_shade">#08000000</color>
 
     <!-- Ambient backdrop: the default surface when no wallpaper is set. It deliberately has a
          wide tonal range (bright pool upper left, deep shade lower right) so the translucent
          panes have real light and shadow to refract. A flat fill here is what made every pane
          look like a solid grey bubble no matter how transparent its tint was. -->
-    <color name="backdrop_base">#E1E5EC</color>
-    <color name="backdrop_light">#B3FFFFFF</color>
-    <color name="backdrop_light_soft">#1AFFFFFF</color>
+    <color name="backdrop_base">#DCE8F5</color>
+    <color name="backdrop_light">#7AFFFFFF</color>
+    <color name="backdrop_light_soft">#26A8D8FF</color>
     <color name="backdrop_top_shade">#00000000</color>
-    <color name="backdrop_bottom_shade">#38000000</color>
+    <color name="backdrop_bottom_shade">#2E1B3A5A</color>
+    <!-- Top bar: a translucent gradient strip instead of a flat dark slab. -->
+    <color name="top_bar_top">#8A1F1F26</color>
+    <color name="top_bar_bottom">#4D1F1F26</color>
 </resources>

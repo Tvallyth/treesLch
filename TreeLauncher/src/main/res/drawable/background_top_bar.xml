@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Top bar as a glass strip: a translucent vertical gradient that lets the wallpaper through,
+     with a bright hairline where the bar meets the content. Replaces the flat dark slab. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:endColor="@color/top_bar_bottom"
+                android:startColor="@color/top_bar_top"
+                android:type="linear" />
+        </shape>
+    </item>
+    <item android:gravity="bottom">
+        <shape android:shape="rectangle">
+            <size android:height="1dp" />
+            <solid android:color="@color/glass_rim_inner" />
+        </shape>
+    </item>
+</layer-list>

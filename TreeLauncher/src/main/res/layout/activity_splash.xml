@@ -8,7 +8,7 @@
         android:id="@+id/title_layout"
         android:layout_width="match_parent"
         android:layout_height="@dimen/_35sdp"
-        android:background="@color/background_menu_top"
+        android:background="@drawable/background_top_bar"
         app:layout_constraintTop_toTopOf="parent">
 
         <com.treelaunch.zalith.ui.view.AnimTextView

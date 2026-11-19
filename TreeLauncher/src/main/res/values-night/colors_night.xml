@@ -56,16 +56,18 @@
     <color name="glass_pill">#1FFFFFFF</color>
     <color name="glass_scrim">#59000000</color>
     <color name="glass_selected_stroke">#99FFFFFF</color>
-    <color name="glass_rim_outer">#33FFFFFF</color>
-    <color name="glass_rim_inner">#14FFFFFF</color>
+    <color name="glass_rim_outer">#4DFFFFFF</color>
+    <color name="glass_rim_inner">#29FFFFFF</color>
     <color name="glass_sheen">#0DFFFFFF</color>
     <color name="glass_shade">#1A000000</color>
 
     <!-- Ambient backdrop: a dark field with a real falloff so the panes have light to refract
          instead of sitting on a flat black rectangle. -->
-    <color name="backdrop_base">#0C0E14</color>
-    <color name="backdrop_light">#33FFFFFF</color>
-    <color name="backdrop_light_soft">#14FFFFFF</color>
+    <color name="backdrop_base">#0B101B</color>
+    <color name="backdrop_light">#3DFFFFFF</color>
+    <color name="backdrop_light_soft">#1F6FA8FF</color>
     <color name="backdrop_top_shade">#00000000</color>
-    <color name="backdrop_bottom_shade">#4D000000</color>
+    <color name="backdrop_bottom_shade">#59060C18</color>
+    <color name="top_bar_top">#9913161C</color>
+    <color name="top_bar_bottom">#6613161C</color>
 </resources>
