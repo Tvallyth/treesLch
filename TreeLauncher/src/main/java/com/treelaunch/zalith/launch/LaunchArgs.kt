@@ -96,7 +96,11 @@ class LaunchArgs(
 
         // Low-pause GC tuning from the project's own low-end device spec. All of these flags are
         // available on Java 8+, but the region size only makes sense with a large enough heap.
-        argsList.addAll(lowPauseGcArgs(runtime.javaVersion, AllSettings.ramAllocation.value.getValue()))
+        // G1 low-pause flags are device-sensitive: on some 4 GB phones the extra young-gen
+        // pressure causes more frequent GC pauses. Opt-in only, default off.
+        if (AllSettings.aggressiveGc.getValue()) {
+            argsList.addAll(lowPauseGcArgs(runtime.javaVersion, AllSettings.ramAllocation.value.getValue()))
+        }
 
         val is7 = VersionNumber.compare(VersionNumber.asVersion(versionInfo.id ?: "0.0").canonical, "1.12") < 0
         val configFilePath = if (is7) LibPath.LOG4J_XML_1_7 else LibPath.LOG4J_XML_1_12

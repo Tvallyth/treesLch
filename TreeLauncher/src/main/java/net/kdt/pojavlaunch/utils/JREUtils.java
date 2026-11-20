@@ -394,10 +394,9 @@ public final class JREUtils {
 
         //Add automatically generated args
         int heapCap = AllSettings.getRamAllocation().getValue().getValue();
-        // Committing the whole heap at VM start left too little room for the renderer's native
-        // buffers on 4 GB devices. Keep the cap, but grow the heap on demand.
-        int initialHeap = heapCap >= 1024 ? Math.max(256, heapCap / 2) : heapCap;
-        userArgs.add("-Xms" + initialHeap + "M");
+        // Grow-on-demand looked lighter on paper but heap expansion pauses showed up as stutter.
+        // Commit the same amount we cap so the JVM never has to resize during a frame.
+        userArgs.add("-Xms" + heapCap + "M");
         userArgs.add("-Xmx" + heapCap + "M");
         if (Renderers.INSTANCE.isCurrentRendererValid()) userArgs.add("-Dorg.lwjgl.opengl.libname=" + loadGraphicsLibrary());
 

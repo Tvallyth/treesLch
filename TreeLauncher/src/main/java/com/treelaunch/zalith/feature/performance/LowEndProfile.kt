@@ -13,7 +13,7 @@ import com.treelaunch.zalith.feature.log.Logging
  *  - 75% render resolution: the single biggest fill-rate saving on a small GPU.
  *  - sustained performance + big-core affinity: steadier frame times when the device heats up.
  *  - 8 download threads: avoids CPU/RAM pressure and CDN stalls during install.
- *  - 30 FPS cap: a stable 30 beats an oscillating 45-60 on this class of hardware.
+ *  - No FPS cap: a forced 30 looked like stutter on 60 Hz screens; let V-Sync handle it.
  */
 object LowEndProfile {
 
@@ -54,9 +54,6 @@ object LowEndProfile {
             }
             if (!AllSettings.bigCoreAffinity.getValue()) {
                 AllSettings.bigCoreAffinity.put(true).save()
-            }
-            if (AllSettings.maxFps.getValue() == 0) {
-                AllSettings.maxFps.put(30).save()
             }
             Logging.i("LowEndProfile", "Low-end performance profile applied (${totalMem / (1024 * 1024)} MB RAM)")
         }.onFailure {
