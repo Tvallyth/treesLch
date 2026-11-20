@@ -1,5 +1,7 @@
 package com.treelaunch.zalith.feature.customprofilepath
 
+import com.treelaunch.zalith.utils.AtomicJson
+
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.treelaunch.zalith.feature.log.Logging
@@ -30,15 +32,22 @@ object ProfilePathManager {
     }
 
     private fun parseProfileData(json: String): MutableList<ProfileItem> {
-        val jsonObject = JsonParser.parseString(json).asJsonObject
-        return jsonObject.entrySet().mapNotNull { (key, value) ->
-            runCatching {
-                val profilePath = Tools.GLOBAL_GSON.fromJson(value, ProfilePathJsonObject::class.java)
-                ProfileItem(key, profilePath.title, profilePath.path)
-            }.onFailure { e ->
-                Logging.e("parseProfileItem", "Failed to parse profile item: $key", e)
-            }.getOrNull()
-        }.toMutableList()
+        return runCatching {
+            val jsonObject = JsonParser.parseString(json).asJsonObject
+            jsonObject.entrySet().mapNotNull { (key, value) ->
+                runCatching {
+                    val profilePath = Tools.GLOBAL_GSON.fromJson(value, ProfilePathJsonObject::class.java)
+                    ProfileItem(key, profilePath.title, profilePath.path)
+                }.onFailure { e ->
+                    Logging.e("parseProfileItem", "Failed to parse profile item: $key", e)
+                }.getOrNull()
+            }.toMutableList()
+        }.getOrElse { e ->
+            // A truncated profile-path file used to crash every Activity onCreate.
+            Logging.e("ProfilePathManager", "Unreadable profile path config", e)
+            AtomicJson.preserveUnreadable(PathManager.FILE_PROFILE_PATH)
+            mutableListOf()
+        }
     }
 
     fun getCurrentPath(): String {
@@ -86,12 +95,8 @@ object ProfilePathManager {
             jsonObject.add(item.id, Tools.GLOBAL_GSON.toJsonTree(profilePathJsonObject))
         }
 
-        runCatching {
-            FileWriter(PathManager.FILE_PROFILE_PATH).use { writer ->
-                Tools.GLOBAL_GSON.toJson(jsonObject, writer)
-            }
-        }.onFailure { e ->
-            Logging.e("Write Profile", "Failed to write to game path configuration", e)
+        if (!AtomicJson.write(PathManager.FILE_PROFILE_PATH, Tools.GLOBAL_GSON.toJson(jsonObject))) {
+            Logging.e("Write Profile", "Failed to write to game path configuration")
         }
     }
 }

@@ -38,6 +38,11 @@ object AccountsManager {
     @Volatile
     private var cachedCurrentAccount: MinecraftAccount? = null
 
+    /** False when any account file failed to parse; callers must not derive deletions from a partial list. */
+    @Volatile
+    var accountsReadable: Boolean = true
+        private set
+
     val doneListener by lazy {
         DoneListener { account ->
             TaskExecutors.runInUIThread {
@@ -135,6 +140,7 @@ object AccountsManager {
         // re-resolves from disk instead of returning an account that no longer exists.
         cachedCurrentAccount = null
         accounts.clear()
+        accountsReadable = true
         File(PathManager.DIR_ACCOUNT_NEW).takeIf { it.exists() && it.isDirectory }
             ?.listFiles()
             ?.forEach { file ->
@@ -143,8 +149,10 @@ object AccountsManager {
                         if (!accounts.contains(it)) accounts.add(it)
                     }
                 } catch (e: IOException) {
+                    accountsReadable = false
                     Logging.e("AccountsManager", "Failed to read account file: ${file.name}", e)
                 } catch (e: Exception) {
+                    accountsReadable = false
                     Logging.e("AccountsManager", "Invalid account format in file: ${file.name}", e)
                 }
             }

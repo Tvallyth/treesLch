@@ -113,7 +113,7 @@ class CleanUpCache {
         private fun collectOrphanSkins(targets: MutableList<File>) {
             // The list of accounts has to be loaded, otherwise every skin would look orphaned.
             val accounts = AccountsManager.allAccounts
-            if (accounts.isNotEmpty()) {
+            if (accounts.isNotEmpty() && AccountsManager.accountsReadable) {
                 val known = accounts.map { it.uniqueUUID }.toSet()
                 PathManager.DIR_USER_SKIN.listFiles()?.forEach { file ->
                     val name = file.name.substringBeforeLast('.')
@@ -125,6 +125,11 @@ class CleanUpCache {
                     }
                     if (name !in known) targets.add(file)
                 }
+            }
+
+            if (!AccountsManager.accountsReadable) {
+                Logging.w("CleanUpCache", "Account list is partially unreadable; skipping account skin cleanup")
+                return
             }
 
             // Never derive deletions from a list that may be empty because the index failed to

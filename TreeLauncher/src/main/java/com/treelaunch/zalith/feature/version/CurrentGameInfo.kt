@@ -1,5 +1,7 @@
 package com.treelaunch.zalith.feature.version
 
+import com.treelaunch.zalith.utils.AtomicJson
+
 import com.google.gson.annotations.SerializedName
 import com.treelaunch.zalith.feature.customprofilepath.ProfilePathHome
 import com.treelaunch.zalith.feature.log.Logging
@@ -22,16 +24,9 @@ data class CurrentGameInfo(
     /**
      * 原子化保存当前状态到文件
      */
-    fun saveCurrentInfo() {
+    fun saveCurrentInfo(): Boolean {
         val infoFile = getInfoFile()
-        runCatching {
-            FileUtils.writeByteArrayToFile(
-                infoFile,
-                Tools.GLOBAL_GSON.toJson(this).toByteArray(Charsets.UTF_8)
-            )
-        }.onFailure { e ->
-            Logging.e("CurrentGameInfo", "Save failed: ${infoFile.absolutePath}", e)
-        }
+        return AtomicJson.write(infoFile, Tools.GLOBAL_GSON.toJson(this))
     }
 
     companion object {
@@ -54,7 +49,9 @@ data class CurrentGameInfo(
                 }
             } catch (e: Exception) {
                 Logging.e("CurrentGameInfo", "Refresh failed", e)
-                createNewConfig()
+                // Never overwrite a corrupt file: preserve it and start from empty in memory.
+                AtomicJson.preserveUnreadable(infoFile)
+                CurrentGameInfo()
             }
         }
 
@@ -64,10 +61,13 @@ data class CurrentGameInfo(
         }
 
         private fun migrateLegacyConfig(infoFile: File): CurrentGameInfo {
-            return CurrentGameInfo().apply {
+            val config = CurrentGameInfo().apply {
                 version = infoFile.takeIf { it.exists() }?.readText() ?: ""
-                infoFile.delete()
-            }.applyPostActions()
+            }
+            // Delete the legacy file only after the new one has been successfully written.
+            if (config.saveCurrentInfo()) infoFile.delete()
+            else AtomicJson.preserveUnreadable(infoFile)
+            return config
         }
 
         private fun createNewConfig() = CurrentGameInfo().applyPostActions()

@@ -26,13 +26,16 @@ static pthread_t logger;
 static jmethodID logger_onEventLogged;
 static volatile jobject logListener = NULL;
 static int latestlog_fd = -1;
+static volatile unsigned int s_sync_counter = 0;
 
 static bool recordBuffer(char* buf, ssize_t len) {
     if (strstr(buf, "Session ID is")) return false;
     if (latestlog_fd != -1)
     {
         write(latestlog_fd, buf, len);
-        fdatasync(latestlog_fd);
+        // A per-line fdatasync blocks the JVM stdout writer and shows up as in-game stutter.
+        // The page cache already protects us; sync only every 256 lines.
+        if (++s_sync_counter % 256 == 0) fdatasync(latestlog_fd);
     }
     return true;
 }

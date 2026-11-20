@@ -350,7 +350,7 @@ public final class Tools {
             try {
                 builder.show();
             } catch (Throwable th) {
-                th.printStackTrace();
+                Logging.w("Tools", "Could not show the error dialog", th);
             }
         };
 

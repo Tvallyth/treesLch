@@ -181,9 +181,11 @@ class VersionConfig(private var versionPath: File) : Parcelable {
                             save()
                         }
                     }.getOrNull().let { config ->
-                        //移除旧的配置文件
-                        oldConfigFile.delete()
-                        config?.let { return@getConfig it }
+                        // Delete the legacy file only after a successful parse + save.
+                        config?.let {
+                            oldConfigFile.delete()
+                            return@getConfig it
+                        }
                     }
                 }
                 //读取此文件的内容，并解析为VersionConfig

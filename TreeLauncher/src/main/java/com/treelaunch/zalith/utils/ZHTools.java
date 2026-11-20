@@ -402,12 +402,12 @@ public final class ZHTools {
                                 String fileName = file.getName();
                                 return fileName.equals("latestcrash.txt") || (fileName.startsWith("log") && fileName.endsWith(".txt"));
                             }, zos);
-                        } else Log.d("Zip Log", "The launcher log does not exist or is not available");
+                        } else Logging.d("Zip Log", "The launcher log does not exist or is not available");
 
                         File latestLogFile = new File(PathManager.DIR_GAME_HOME, "/latestlog.txt");
                         if (latestLogFile.exists() && latestLogFile.isFile()) {
                             FileTools.zipFile(latestLogFile, latestLogFile.getName(), zos);
-                        } else Log.d("Zip Log", "The game run log does not exist");
+                        } else Logging.d("Zip Log", "The game run log does not exist");
                     }
 
                     return zipFile;

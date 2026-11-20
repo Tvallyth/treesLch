@@ -37,6 +37,7 @@ public class LoggerView extends ConstraintLayout {
     private final LogBuffer mLogBuffer = new LogBuffer(LogBuffer.DEFAULT_MAX_CHARS);
     /** True while a redraw is already scheduled, so a burst of lines causes a single update. */
     private boolean mRedrawScheduled = false;
+    private boolean mHasNewLines = false;
 
     public LoggerView(@NonNull Context context) {
         this(context, null);
@@ -84,7 +85,7 @@ public class LoggerView extends ConstraintLayout {
         binding = ViewLoggerBinding.inflate(LayoutInflater.from(getContext()), this, true);
 
         binding.logView.setTypeface(Typeface.MONOSPACE);
-        //TODO clamp the max text so it doesn't go oob
+        // Text is bounded by LogBuffer before it reaches this view; no manual clamp needed.
         binding.logView.setMaxLines(Integer.MAX_VALUE);
         binding.logView.setEllipsize(null);
         binding.logView.setVisibility(GONE);
@@ -127,11 +128,12 @@ public class LoggerView extends ConstraintLayout {
             post(() -> {
                 if (binding.logView.getVisibility() != VISIBLE) return;
                 mLogBuffer.append(text);
-                // A burst of lines must not queue one full redraw per line: one redraw per frame
-                // is what keeps the cost off the render path.
+                mHasNewLines = true;
+                // Throttle to ~8 Hz instead of once per frame: a TextView holding the buffer
+                // has to re-measure on the same thread that feeds the render surface.
                 if (mRedrawScheduled) return;
                 mRedrawScheduled = true;
-                postOnAnimation(this::flushLogBuffer);
+                postDelayed(this::flushLogBuffer, 120L);
             });
         };
     }
@@ -139,7 +141,8 @@ public class LoggerView extends ConstraintLayout {
     /** Copies the bounded buffer into the view and scrolls to the end when asked to. */
     private void flushLogBuffer() {
         mRedrawScheduled = false;
-        if (binding.logView.getVisibility() != VISIBLE) return;
+        if (!mHasNewLines || binding.logView.getVisibility() != VISIBLE) return;
+        mHasNewLines = false;
         binding.logView.setText(mLogBuffer.getText());
         if (binding.scroll.isKeepFocusing()) binding.scroll.fullScroll(View.FOCUS_DOWN);
     }

@@ -54,8 +54,9 @@ abstract class LifecycleAwareTipDialog: LifecycleEventObserver {
 
     override fun onStateChanged(source: LifecycleOwner, event: Lifecycle.Event) {
         if (event == Lifecycle.Event.ON_DESTROY) {
-            mDialog?.dismiss()
+            // Set the flag BEFORE dismiss(): dismiss fires the listener that reads it.
             mLifecycleEnded = true
+            mDialog?.dismiss()
         }
     }
 
@@ -78,10 +79,12 @@ abstract class LifecycleAwareTipDialog: LifecycleEventObserver {
             }
             synchronized(waitLock) {
                 TaskExecutors.runInUIThread(showDialogRunnable)
-                // the wait() method makes the thread wait on the end of the synchronized block.
-                // so we put it here to make sure that the thread won't get notified before wait()
-                // is called
-                waitLock.wait()
+                // Never block forever if the dialog host disappears without a callback.
+                var waited = 0L
+                while (!hasLifecycleEnded.get() && waited < 30_000L) {
+                    waitLock.wait(500L)
+                    waited += 500L
+                }
             }
             return hasLifecycleEnded.get()
         }

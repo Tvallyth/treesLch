@@ -19,10 +19,10 @@ class LogBuffer(private val maxChars: Int = DEFAULT_MAX_CHARS) {
         /**
          * How much text is kept.
          *
-         * A full log line is roughly 80 characters, so this holds around six thousand lines,
-         * which is far more than a user can read in the viewer and small enough to draw quickly.
+         * A full log line is roughly 80 characters, so this holds around eight hundred lines.
+         * Re-laying out 512 KB of text once per frame is what made the open log overlay stutter.
          */
-        const val DEFAULT_MAX_CHARS = 512 * 1024
+        const val DEFAULT_MAX_CHARS = 64 * 1024
 
         /** Marks the place where older lines were dropped. */
         private const val TRIM_MARKER = "... older lines hidden ...\n"

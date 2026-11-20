@@ -8,6 +8,7 @@ import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
+import android.util.LruCache;
 
 import com.treelaunch.zalith.feature.log.Logging;
 import com.treelaunch.zalith.utils.path.PathManager;
@@ -22,13 +23,20 @@ import java.io.InputStream;
 import java.nio.file.Files;
 
 public class SkinLoader {
+    private static final LruCache<String, Drawable> AVATAR_CACHE = new LruCache<>(32);
+
     public static Drawable getAvatarDrawable(Context context, MinecraftAccount account, int size) throws Exception {
         File skin = new File(PathManager.DIR_USER_SKIN, account.getUniqueUUID() + ".png");
+        String key = account.getUniqueUUID() + "|" + skin.lastModified() + "|" + size;
+        Drawable cached = AVATAR_CACHE.get(key);
+        if (cached != null) return cached;
         if (skin.exists()) {
             try (InputStream is = Files.newInputStream(skin.toPath())) {
                 Bitmap bitmap = BitmapFactory.decodeStream(is);
                 if (bitmap == null) throw new IOException("Failed to read the skin picture and try to parse it to a bitmap");
-                return new BitmapDrawable(context.getResources(), getAvatar(bitmap, size));
+                Drawable avatar = new BitmapDrawable(context.getResources(), getAvatar(bitmap, size));
+                AVATAR_CACHE.put(key, avatar);
+                return avatar;
             } catch (Exception e) {
                 //本地皮肤加载失败，输出到日志内，稍后尝试加载默认的头像“steve”
                 Logging.e("SkinLoader", "Failed to load avatar from locally!", e);
@@ -38,9 +46,10 @@ public class SkinLoader {
     }
 
     private static Drawable getDefaultAvatar(Context context, int size) throws Exception {
-        InputStream is = context.getAssets().open("steve.png");
-        Bitmap bitmap = BitmapFactory.decodeStream(is);
-        return new BitmapDrawable(context.getResources(), getAvatar(bitmap, size));
+        try (InputStream is = context.getAssets().open("steve.png")) {
+            Bitmap bitmap = BitmapFactory.decodeStream(is);
+            return new BitmapDrawable(context.getResources(), getAvatar(bitmap, size));
+        }
     }
 
     public static Bitmap getAvatar(@NotNull Bitmap skin, int size) {

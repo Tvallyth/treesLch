@@ -222,8 +222,12 @@ public class LauncherActivity extends BaseActivity {
                     event.getAccount().save();
                     Logging.i("Account", "Saved the account : " + event.getAccount().username);
                     return null;
-                }).onThrowable(e -> Logging.e("Account", "Failed to save the account : " + e))
-                .finallyTask(() -> AccountsManager.INSTANCE.getDoneListener().onLoginDone(event.getAccount()))
+                }).ended(TaskExecutors.getAndroidUI(), ignored ->
+                        AccountsManager.INSTANCE.getDoneListener().onLoginDone(event.getAccount()))
+                .onThrowable(e -> {
+                    Logging.e("Account", "Failed to save the account : " + e);
+                    AccountsManager.INSTANCE.getErrorListener().onLoginError(e);
+                })
                 .execute();
     }
 
@@ -236,11 +240,11 @@ public class LauncherActivity extends BaseActivity {
         try {
             localAccount.save();
             Logging.i("Account", "Saved the account : " + localAccount.username);
+            AccountsManager.INSTANCE.getDoneListener().onLoginDone(localAccount);
         } catch (IOException e) {
             Logging.e("Account", "Failed to save the account : " + e);
+            AccountsManager.INSTANCE.getErrorListener().onLoginError(e);
         }
-
-        AccountsManager.INSTANCE.getDoneListener().onLoginDone(localAccount);
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
