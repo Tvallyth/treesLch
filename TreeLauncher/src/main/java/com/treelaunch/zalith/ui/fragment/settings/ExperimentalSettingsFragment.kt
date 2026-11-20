@@ -42,6 +42,13 @@ class ExperimentalSettingsFragment :
             binding.bigCoreAffinity
         )
 
+        SwitchSettingsWrapper(
+            context,
+            AllSettings.aggressiveGc,
+            binding.aggressiveGcLayout,
+            binding.aggressiveGc
+        )
+
         SeekBarSettingsWrapper(
             context,
             AllSettings.tcVibrateDuration,
