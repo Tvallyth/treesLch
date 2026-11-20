@@ -1,5 +1,7 @@
 package com.treelaunch.zalith.feature.version
 
+import com.treelaunch.zalith.utils.AtomicJson
+
 import android.content.Context
 import android.os.Parcel
 import android.os.Parcelable
@@ -70,9 +72,8 @@ class VersionConfig(private var versionPath: File) : Parcelable {
         val configFile = File(zalithVersionPath, "VersionConfig.json")
         if (!zalithVersionPath.exists()) zalithVersionPath.mkdirs()
 
-        FileWriter(configFile, false).use {
-            val json = Tools.GLOBAL_GSON.toJson(this)
-            it.write(json)
+        if (!AtomicJson.write(configFile, Tools.GLOBAL_GSON.toJson(this))) {
+            throw java.io.IOException("Failed to write ${configFile.name}")
         }
         Logging.i("Save Version Config", "Saved: $this")
     }
@@ -171,6 +172,11 @@ class VersionConfig(private var versionPath: File) : Parcelable {
             //兼容旧版本的版本隔离文件（识别并保存为新版本后，旧的版本隔离文件将被删除）
             val oldConfigFile = File(getLauncherVersionPath(versionPath), "LegacyVersion.cfg")
             val configFile = File(getLauncherVersionPath(versionPath), "VersionConfig.json")
+
+            // Vanilla/custom versions without a launcher config are normal, not an error.
+            if (!configFile.exists() && !oldConfigFile.exists()) {
+                return VersionConfig(versionPath).also { it.save() }
+            }
 
             return runCatching getConfig@{
                 if (oldConfigFile.exists()) {

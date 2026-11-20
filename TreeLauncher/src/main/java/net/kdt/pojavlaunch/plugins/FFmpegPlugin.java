@@ -22,7 +22,8 @@ public class FFmpegPlugin {
             // Older plugin versions still have the old executable location
             isAvailable = ffmpegExecutable.exists();
         }catch (Exception e) {
-            Logging.i("FFmpegPlugin", "Failed to discover plugin", e);
+            // The plugin is optional; a missing package is expected and not worth a stack trace.
+            Logging.d("FFmpegPlugin", "Plugin not installed");
         }
     }
 }
