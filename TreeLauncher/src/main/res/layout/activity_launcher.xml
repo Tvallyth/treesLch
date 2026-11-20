@@ -10,6 +10,17 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"/>
 
+    <!-- Dims the wallpaper behind every UI pane so text never fights the picture. -->
+    <View
+        android:id="@+id/content_scrim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/content_scrim"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/top_layout"
         android:layout_width="match_parent"

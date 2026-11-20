@@ -12,8 +12,8 @@
     <color name="background_ripple_effect">#18FFFFFF</color>
 
     <!-- Buttons are glass, not flat grey pills. Kept nearly transparent so the wallpaper shows through. -->
-    <color name="button_background">#1AFFFFFF</color>
-    <color name="button_background_selected">#2EFFFFFF</color>
+    <color name="button_background">#E60B101B</color>
+    <color name="button_background_selected">#E6172233</color>
     <color name="dialog_background">#F211151D</color>
 
     <color name="menu_bar">#3A3A3A</color>
@@ -22,15 +22,15 @@
     <color name="menu_progress">#B0B0B0</color>
 
     <!-- List rows: low-alpha glass tint, same language as the home cards. -->
-    <color name="background_item">#1FFFFFFF</color>
-    <color name="background_item_selected">#26FFFFFF</color>
-    <color name="background_item_disabled">#08FFFFFF</color>
+    <color name="background_item">#E60B101B</color>
+    <color name="background_item_selected">#E6172233</color>
+    <color name="background_item_disabled">#CC131820</color>
     <color name="background_sponsor_intermediate">#80606060</color>
     <color name="background_sponsor_advanced">#80505050</color>
 
     <!-- Text fields: a light glass wash with a hairline rim instead of an opaque grey slab. -->
-    <color name="edit_box_fill">#2EFFFFFF</color>
-    <color name="edit_box_fill_selected">#2EFFFFFF</color>
+    <color name="edit_box_fill">#E60B101B</color>
+    <color name="edit_box_fill_selected">#E6172233</color>
 
     <color name="mod_category_fill">#1FFFFFFF</color>
     <color name="text_background_fill">#26FFFFFF</color>
@@ -70,4 +70,7 @@
     <color name="backdrop_bottom_shade">#59060C18</color>
     <color name="top_bar_top">#9913161C</color>
     <color name="top_bar_bottom">#6613161C</color>
+    <color name="glass_fill">#E60B101B</color>
+    <color name="glass_fill_selected">#E6172233</color>
+    <color name="content_scrim">#99000000</color>
 </resources>

@@ -135,34 +135,39 @@ class UiSmokeTest {
     }
 
     /**
-     * The user's recurring complaint was that the home screen still looked like a pile of grey
-     * bubbles. The cause was never the drawables' shape, it was that the fill colours were
-     * opaque. This pins every surface colour to a genuinely see-through alpha so an opaque value
-     * cannot come back unnoticed.
+     * The user's latest requirement: the glass *edges* must stay translucent, but the panel
+     * body must be nearly opaque so the wallpaper cannot be read through the UI. This test pins
+     * both halves of that contract so neither regress into a grey slab nor a see-through pane.
      */
     @Test
-    fun glassSurfacesStayTransparent() {
-        val surfaces = intArrayOf(
+    fun glassEdgesStayTranslucentAndPanelFillIsSolid() {
+        val fills = intArrayOf(
+            R.color.glass_fill,
+            R.color.glass_fill_selected,
             R.color.button_background,
-            R.color.button_background_selected,
-            R.color.menu_overlay,
             R.color.background_item,
             R.color.background_item_selected,
-            R.color.background_item_disabled,
+            R.color.edit_box_fill
+        )
+        for (id in fills) {
+            val alpha = Color.alpha(ContextCompat.getColor(context, id))
+            assertTrue("panel fill 0x${Integer.toHexString(id)} has alpha $alpha", alpha >= 0xCC)
+        }
+
+        val edges = intArrayOf(
             R.color.glass_surface_top,
             R.color.glass_surface_bottom,
             R.color.glass_surface_selected_top,
             R.color.glass_surface_selected_bottom,
-            R.color.glass_surface_disabled
+            R.color.glass_sheen
         )
-        for (id in surfaces) {
+        for (id in edges) {
             val alpha = Color.alpha(ContextCompat.getColor(context, id))
-            assertTrue(
-                "colour 0x${Integer.toHexString(id)} has alpha $alpha, which is opaque enough to " +
-                        "read as a grey bubble",
-                alpha <= 0x66
-            )
+            assertTrue("glass edge 0x${Integer.toHexString(id)} has alpha $alpha", alpha <= 0x66)
         }
+
+        val scrimAlpha = Color.alpha(ContextCompat.getColor(context, R.color.content_scrim))
+        assertTrue("content scrim alpha $scrimAlpha", scrimAlpha in 0x40..0xA0)
     }
 
     @Test

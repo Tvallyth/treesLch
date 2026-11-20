@@ -15,8 +15,8 @@
     <color name="background_ripple_effect">#1F000000</color>
 
     <!-- Buttons are glass, not flat grey pills. Kept nearly transparent so the wallpaper shows through. -->
-    <color name="button_background">#1AFFFFFF</color>
-    <color name="button_background_selected">#2EFFFFFF</color>
+    <color name="button_background">#E8F2FA</color>
+    <color name="button_background_selected">#DCEAF6</color>
     <color name="dialog_background">#F2FFFFFF</color>
 
     <color name="menu_bar">#EDEDED</color>
@@ -26,15 +26,15 @@
     <color name="menu_progress">#5A5A5A</color>
 
     <!-- List rows: low-alpha glass tint, same language as the home cards. -->
-    <color name="background_item">#24FFFFFF</color>
-    <color name="background_item_selected">#33FFFFFF</color>
-    <color name="background_item_disabled">#0DFFFFFF</color>
+    <color name="background_item">#E8F2FA</color>
+    <color name="background_item_selected">#DCEAF6</color>
+    <color name="background_item_disabled">#C9D3DD</color>
     <color name="background_sponsor_intermediate">#CCCFCFCF</color>
     <color name="background_sponsor_advanced">#CCBDBDBD</color>
 
     <!-- Text fields: a light glass wash with a hairline rim instead of an opaque grey slab. -->
-    <color name="edit_box_fill">#50FFFFFF</color>
-    <color name="edit_box_fill_selected">#5CFFFFFF</color>
+    <color name="edit_box_fill">#E8F2FA</color>
+    <color name="edit_box_fill_selected">#DCEAF6</color>
 
     <color name="mod_category_fill">#2EFFFFFF</color>
     <color name="text_background_fill">#33FFFFFF</color>
@@ -80,4 +80,9 @@
     <!-- Top bar: a translucent gradient strip instead of a flat dark slab. -->
     <color name="top_bar_top">#8A1F1F26</color>
     <color name="top_bar_bottom">#4D1F1F26</color>
+    <!-- Near-opaque panel fill. The glass character comes from the rims and sheen; the
+         workspace itself must not show through the content and make text hard to read. -->
+    <color name="glass_fill">#E8F2FA</color>
+    <color name="glass_fill_selected">#DCEAF6</color>
+    <color name="content_scrim">#4D1F1F26</color>
 </resources>
