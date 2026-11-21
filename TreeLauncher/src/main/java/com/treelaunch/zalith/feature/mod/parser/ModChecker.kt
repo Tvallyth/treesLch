@@ -189,6 +189,15 @@ class ModChecker {
                 }
             }
 
+            val depIssues = ModDependencyResolver.findIssues(modInfoList)
+            if (depIssues.isNotEmpty()) {
+                val joined = depIssues.joinToString("\n") { it.message }
+                modCheckSettings[AllModCheckSettings.MISSING_DEPENDENCIES] = Pair(
+                    "1",
+                    context.getString(R.string.mod_check_missing_dependencies, joined)
+                )
+            }
+
             showResultDialog(context, modCheckSettings) {
                 executeTask(modResult)
             }

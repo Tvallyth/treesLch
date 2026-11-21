@@ -71,6 +71,20 @@
             android:layout_width="0px"
             android:layout_height="0px"/>
 
+        <TextView
+            android:id="@+id/performance_overlay"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|start"
+            android:layout_margin="@dimen/_8sdp"
+            android:background="@drawable/background_item"
+            android:paddingHorizontal="@dimen/_6sdp"
+            android:paddingVertical="@dimen/_2sdp"
+            android:textColor="@color/black_or_white"
+            android:textSize="@dimen/_10ssp"
+            android:translationZ="10dp"
+            android:visibility="gone" />
+
         <com.kdt.LoggerView
             android:id="@+id/mainLoggerView"
             android:layout_width="match_parent"

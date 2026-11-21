@@ -2,6 +2,9 @@
 
 ## 1.26.2 — FINAL
 - Final release. Version reset to 1.26.2 by owner request.
+- Mod dependency resolver: detects missing mandatory dependencies and duplicate mod ids before launch.
+- Performance overlay: optional in-game FPS counter (Experimental settings).
+- arm32 (armeabi-v7a) build included.
 - Android 16 / API 36, minSdk 29, AGP 8.10.1.
 - Bundled JRE 8 / 17 / 21 / 25 retained.
 - All performance, UI, stability and correctness fixes from 0.12.x retained.

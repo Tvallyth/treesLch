@@ -174,6 +174,9 @@ class AllSettings {
         val aggressiveGc = BooleanSettingUnit("aggressiveGc", false)
 
         @JvmStatic
+        val performanceOverlay = BooleanSettingUnit("performanceOverlay", false)
+
+        @JvmStatic
         val animationSpeed = IntSettingUnit("animationSpeed", 600)
 
         @JvmStatic

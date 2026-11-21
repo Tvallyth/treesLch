@@ -492,6 +492,9 @@
     <string name="setting_shader_dump_desc">Logs converted shaders to a log file</string>
     <string name="setting_force_big_core_title">Force Renderer to Run on Big Core</string>
     <string name="setting_force_big_core_desc">Forces the Minecraft rendering thread to run on the highest frequency core</string>
+    <string name="mod_check_missing_dependencies">Mod dependency problems detected:\n%1$s</string>
+    <string name="setting_performance_overlay_title">Performance Overlay</string>
+    <string name="setting_performance_overlay_desc">Shows a small FPS counter in game. Measures frame-callback cadence; restart the game after toggling.</string>
     <string name="setting_aggressive_gc_title">Aggressive GC Tuning</string>
     <string name="setting_aggressive_gc_desc">G1 low-pause flags. Off by default: they can add GC pauses on some 4 GB phones. Turn on only if you measured smoother frames.</string>
     <string name="setting_touch_controller_vibrate_duration_title">TouchController Mod Vibration Duration</string>

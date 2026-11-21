@@ -55,6 +55,7 @@ import com.treelaunch.zalith.launch.LaunchGame;
 import com.treelaunch.zalith.listener.SimpleTextWatcher;
 import com.treelaunch.zalith.plugins.driver.DriverPluginManager;
 import com.treelaunch.zalith.renderer.Renderers;
+import com.treelaunch.zalith.feature.performance.PerformanceOverlay;
 import com.treelaunch.zalith.setting.AllSettings;
 import com.treelaunch.zalith.setting.AllStaticSettings;
 import com.treelaunch.zalith.task.Task;
@@ -101,6 +102,7 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
 
     @SuppressLint("StaticFieldLeak")
     private static ActivityGameBinding binding = null;
+    private PerformanceOverlay performanceOverlay;
     public static TouchCharInput touchCharInput;
     private GameMenuViewWrapper mGameMenuWrapper;
     private GyroControl mGyroControl;
@@ -165,6 +167,9 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
     protected void initLayout() {
         binding = ActivityGameBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
+
+        performanceOverlay = new PerformanceOverlay(binding.performanceOverlay);
+        if (AllSettings.getPerformanceOverlay().getValue()) performanceOverlay.start();
 
         mGameMenuWrapper = new GameMenuViewWrapper(this, v -> onClickedMenu(), true);
         touchCharInput = binding.mainTouchCharInput;
@@ -312,6 +317,7 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
 
     @Override
     protected void onDestroy() {
+        if (performanceOverlay != null) performanceOverlay.stop();
         super.onDestroy();
         mMenuSettingsInitListener.closeSpinner();
         CallbackBridge.removeGrabListener(binding.mainTouchpad);

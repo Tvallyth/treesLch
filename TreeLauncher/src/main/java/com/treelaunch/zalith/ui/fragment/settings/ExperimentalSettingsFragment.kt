@@ -49,6 +49,13 @@ class ExperimentalSettingsFragment :
             binding.aggressiveGc
         )
 
+        SwitchSettingsWrapper(
+            context,
+            AllSettings.performanceOverlay,
+            binding.performanceOverlayLayout,
+            binding.performanceOverlay
+        )
+
         SeekBarSettingsWrapper(
             context,
             AllSettings.tcVibrateDuration,

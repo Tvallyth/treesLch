@@ -12,6 +12,7 @@ public class ModInfo {
     private final String name;
     private final String description;
     private final String[] authors;
+    private String[] depends = new String[0];
 
     public ModInfo(String id, String version, String name, String description, String[] authors) {
         this.id = id;
@@ -47,6 +48,14 @@ public class ModInfo {
 
     public String[] getAuthors() {
         return authors;
+    }
+
+    public String[] getDepends() {
+        return depends;
+    }
+
+    public void setDepends(String[] depends) {
+        this.depends = depends == null ? new String[0] : depends;
     }
 
     @NonNull

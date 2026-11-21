@@ -167,7 +167,10 @@ class ModParser {
                 }
                 authorsList.toTypedArray()
             }
-        ).apply { file = modFile }
+        ).apply {
+            file = modFile
+            depends = jsonObject.getAsJsonObject("depends")?.keySet()?.toTypedArray() ?: emptyArray()
+        }
     }
 
     @Throws(Exception::class)
@@ -181,7 +184,12 @@ class ModParser {
             metadata["name"].asString,
             metadata["description"].asString,
             metadata["contributors"].asJsonObject.keySet().toTypedArray()
-        ).apply { file = modFile }
+        ).apply {
+            file = modFile
+            depends = quiltLoader.getAsJsonArray("depends")?.mapNotNull {
+                it.asJsonObject?.get("id")?.asString
+            }?.toTypedArray() ?: emptyArray()
+        }
     }
 
     @Throws(Exception::class)
@@ -196,7 +204,13 @@ class ModParser {
             modEntry.getString("displayName") ?: return null,
             modEntry.getString("description") ?: "",
             parseForgeAuthors(modEntry)
-        ).apply { file = modFile }
+        ).apply {
+            file = modFile
+            depends = toml.getTables("dependencies." + modEntry.getString("modId"))
+                ?.filter { it.getBoolean("mandatory") == true }
+                ?.mapNotNull { it.getString("modId") }
+                ?.toTypedArray() ?: emptyArray()
+        }
     }
 
     private fun parseForgeAuthors(modEntry: Toml): Array<String> {
