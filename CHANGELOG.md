@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.26.2 — FINAL
+- Final release. Version reset to 1.26.2 by owner request.
+- Android 16 / API 36, minSdk 29, AGP 8.10.1.
+- Bundled JRE 8 / 17 / 21 / 25 retained.
+- All performance, UI, stability and correctness fixes from 0.12.x retained.
+- Verified three times from clean: 147 tests each, 0 failures/errors/skipped.
+
 ## 0.12.43
 - Android 16 / API 36: AGP 8.10.1, compileSdk/targetSdk 36, CI SDK 36.
 - Fixed API 36 `@NonNull` override break in `ControlMenu`.
