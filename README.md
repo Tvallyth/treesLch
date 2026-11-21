@@ -6,8 +6,8 @@
 
 <a href="https://github.com/Tvallyth/treesLch/releases/latest"><img src="https://img.shields.io/github/v/release/Tvallyth/treesLch?label=release&style=for-the-badge&color=111111"></a>
 <a href="https://github.com/Tvallyth/treesLch/actions/workflows/android.yml"><img src="https://img.shields.io/github/actions/workflow/status/Tvallyth/treesLch/android.yml?style=for-the-badge&label=build"></a>
-<img src="https://img.shields.io/badge/android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white">
-<img src="https://img.shields.io/badge/abis-arm64--v8a%20%7C%20armeabi--v7a-444444?style=for-the-badge">
+<img src="https://img.shields.io/badge/android-10%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white">
+<img src="https://img.shields.io/badge/abis-arm64--v8a%20%7C%20armeabi--v7a%20%7C%20x86%20%7C%20x86--64-444444?style=for-the-badge">
 
 </div>
 
