@@ -40,10 +40,9 @@ disappear the moment the game starts.
 
 **Real glass, not flat paint**
 
-Every panel is layered instead of painted: a translucent tint, a lit inner rim, a dark outer rim
-and a specular sheen. Behind them sits an ambient light field, so the panes actually refract
-something and read as glass even before you pick a wallpaper. On Android 12+ your own wallpaper
-is genuinely blurred behind the interface.
+Every panel is layered instead of painted: an opaque-but-glass-like fill, a lit inner rim, a dark
+outer rim and a specular sheen. The solid fill keeps text readable on top of any wallpaper; the
+rim and sheen keep the liquid-glass look without the bleed-through that made the UI hard to read.
 
 **A home screen with a head on it**
 
@@ -80,6 +79,12 @@ and writes its stack trace, so a hang can be diagnosed instead of guessed at.
 One tap removes failed downloads, temporary files, the shader cache, stale logs and orphaned game
 files.
 
+**Performance you can control**
+
+No forced 30 FPS cap. Download threads default to 16. Optional aggressive GC tuning is available
+in Experimental settings for devices where it actually helps. Log I/O is throttled and the log
+viewer is bounded so a long session does not slow the launcher down.
+
 </td></tr>
 </table>
 
@@ -91,8 +96,8 @@ files.
 | :--- | :--- |
 | **Minecraft** | `1.7.10` – `1.21+` |
 | **Java runtimes** | Bundled JRE `8`, `17`, `21`, `25` |
-| **Android** | `8.0` (API 26) and newer |
-| **Architectures** | `arm64-v8a` (recommended), `armeabi-v7a` |
+| **Android** | `10` (API 29) and newer |
+| **Architectures** | `arm64-v8a` (recommended), `armeabi-v7a`, `x86`, `x86_64` |
 | **Renderer** | OpenGL, VirGL and Zink through the bundled driver plugins |
 
 <br>
