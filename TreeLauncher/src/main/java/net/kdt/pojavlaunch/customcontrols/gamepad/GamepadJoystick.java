@@ -33,8 +33,13 @@ public class GamepadJoystick {
     }
 
     public double getAngleRadian(){
-        //From -PI to PI
-        // TODO misuse of the deadzone here !
+        // From -PI to PI.
+        // The radial deadzone is applied UPSTREAM by android_gamepad_remapper
+        // (Remapper.handleJoystickInput zeroes both axes inside the deadzone and
+        // rescales outside it before calling handleGamepadInput). The axis values
+        // stored here are therefore already deadzone-processed. Do NOT add another
+        // deadzone in this class: it would shrink the usable stick range twice and
+        // make the controls less responsive. See GamepadJoystickTest.
         return -Math.atan2(getVerticalAxis(), getHorizontalAxis());
     }
 
