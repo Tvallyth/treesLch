@@ -50,7 +50,7 @@ configure<StringFogExtension> {
 
 android {
     namespace = nameId
-    compileSdk = 34
+    compileSdk = 35
 
     signingConfigs {
         create("releaseBuild") {
@@ -74,8 +74,8 @@ android {
 
     defaultConfig {
         applicationId = nameId
-        minSdk = 26
-        targetSdk = 34
+        minSdk = 29
+        targetSdk = 35
         versionCode = launcherVersionCode
         versionName = launcherVersionName
         multiDexEnabled = true //important

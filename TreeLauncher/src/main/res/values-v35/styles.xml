@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- API 35 only: keep the pre-edge-to-edge window behaviour until device-tested. -->
+    <style name="AppTheme" parent="@style/AppThemeBase">
+        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+    </style>
+</resources>
