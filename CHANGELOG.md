@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.26.2 — FINAL
+- Added known-incompatible mod pair detection and reversible auto-resolve (moves losers to a disabled folder).
 - Final release. Version reset to 1.26.2 by owner request.
 - Mod dependency resolver: detects missing mandatory dependencies and duplicate mod ids before launch.
 - Performance overlay: optional in-game FPS counter (Experimental settings).

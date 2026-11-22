@@ -177,6 +177,9 @@ class AllSettings {
         val performanceOverlay = BooleanSettingUnit("performanceOverlay", false)
 
         @JvmStatic
+        val autoResolveModConflicts = BooleanSettingUnit("autoResolveModConflicts", false)
+
+        @JvmStatic
         val animationSpeed = IntSettingUnit("animationSpeed", 600)
 
         @JvmStatic

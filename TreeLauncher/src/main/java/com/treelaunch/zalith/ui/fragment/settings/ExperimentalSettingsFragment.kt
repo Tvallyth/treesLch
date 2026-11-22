@@ -56,6 +56,13 @@ class ExperimentalSettingsFragment :
             binding.performanceOverlay
         )
 
+        SwitchSettingsWrapper(
+            context,
+            AllSettings.autoResolveModConflicts,
+            binding.autoResolveConflictsLayout,
+            binding.autoResolveConflicts
+        )
+
         SeekBarSettingsWrapper(
             context,
             AllSettings.tcVibrateDuration,

@@ -12,5 +12,6 @@ enum class AllModCheckSettings(val unit: StringSettingUnit) {
     IM_BLOCKER(StringSettingUnit("modCheckIMBlocker", "0")),
     REPLAY_MOD(StringSettingUnit("modCheckReplayMod", "0")),
     BORDERLESS_WINDOW(StringSettingUnit("modCheckBorderlessWindow", "0")),
-    MISSING_DEPENDENCIES(StringSettingUnit("modCheckMissingDependencies", "0"))
+    MISSING_DEPENDENCIES(StringSettingUnit("modCheckMissingDependencies", "0")),
+    AUTO_RESOLVED(StringSettingUnit("modCheckAutoResolved", "0"))
 }

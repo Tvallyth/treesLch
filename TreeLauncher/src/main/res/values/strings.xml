@@ -493,6 +493,9 @@
     <string name="setting_force_big_core_title">Force Renderer to Run on Big Core</string>
     <string name="setting_force_big_core_desc">Forces the Minecraft rendering thread to run on the highest frequency core</string>
     <string name="mod_check_missing_dependencies">Mod dependency problems detected:\n%1$s</string>
+    <string name="mod_check_auto_resolved">Conflicting mods were moved to mods/.treelauncher-disabled (nothing deleted): %1$s</string>
+    <string name="setting_auto_resolve_conflicts_title">Auto-resolve mod conflicts</string>
+    <string name="setting_auto_resolve_conflicts_desc">Moves the losing jar of a known incompatible pair into a disabled folder before launch. Nothing is deleted; you can move it back.</string>
     <string name="setting_performance_overlay_title">Performance Overlay</string>
     <string name="setting_performance_overlay_desc">Shows a small FPS counter in game. Measures frame-callback cadence; restart the game after toggling.</string>
     <string name="setting_aggressive_gc_title">Aggressive GC Tuning</string>

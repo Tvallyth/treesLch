@@ -9,6 +9,7 @@ import android.os.Parcelable
 import com.mio.util.AndroidUtil
 import com.treelaunch.zalith.R
 import com.treelaunch.zalith.feature.log.Logging
+import com.treelaunch.zalith.setting.AllSettings
 import com.treelaunch.zalith.task.TaskExecutors
 import com.treelaunch.zalith.ui.dialog.TipDialog
 import java.util.concurrent.atomic.AtomicBoolean
@@ -189,7 +190,18 @@ class ModChecker {
                 }
             }
 
-            val depIssues = ModDependencyResolver.findIssues(modInfoList)
+            val activeMods = if (AllSettings.autoResolveModConflicts.getValue()) {
+                val moved = ModDependencyResolver.autoResolve(modInfoList)
+                if (moved.isNotEmpty()) {
+                    modCheckSettings[AllModCheckSettings.AUTO_RESOLVED] = Pair(
+                        "1",
+                        context.getString(R.string.mod_check_auto_resolved, moved.joinToString())
+                    )
+                }
+                modInfoList.filterNot { it.file?.name in moved }
+            } else modInfoList
+
+            val depIssues = ModDependencyResolver.findIssues(activeMods)
             if (depIssues.isNotEmpty()) {
                 val joined = depIssues.joinToString("\n") { it.message }
                 modCheckSettings[AllModCheckSettings.MISSING_DEPENDENCIES] = Pair(
