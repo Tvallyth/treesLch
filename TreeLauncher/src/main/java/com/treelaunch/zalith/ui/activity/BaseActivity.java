@@ -57,6 +57,9 @@ public abstract class BaseActivity extends AppCompatActivity {
         }
 
         checkStoragePermissions();
+        // A renderer plugin (MobileGlues, NGG, ...) can be installed while the launcher is alive.
+        // Refresh every resume so the renderer list and the selected renderer stay in sync.
+        PluginLoader.loadAllPlugins(this, true);
 
         AccountsManager.INSTANCE.reload();
     }

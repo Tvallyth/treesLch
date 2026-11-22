@@ -26,6 +26,14 @@ object PluginLoader {
         if (isInitialized && !force) return
         isInitialized = true
 
+        // A forced reload (plugin installed/uninstalled while the app is alive) must also reset
+        // the Renderers registry. Otherwise stale plugin renderers stay registered: addRenderer()
+        // rejects the new instance by unique id, leaving paths pointing at an old nativeLibraryDir.
+        val previousRendererId = if (force) {
+            runCatching { Renderers.getCurrentRenderer().getUniqueIdentifier() }.getOrNull()
+        } else null
+        if (force) Renderers.init(true)
+
         DriverPluginManager.initDriver(context, force)
         if (force) RendererPluginManager.clearPlugin()
 
@@ -73,6 +81,10 @@ object PluginLoader {
                 if (!isSuccess) failedToLoadList.add(rendererPlugin)
             }
             if (failedToLoadList.isNotEmpty()) RendererPluginManager.removeRenderer(failedToLoadList)
+        }
+
+        if (force && previousRendererId != null) {
+            runCatching { Renderers.setCurrentRenderer(context, previousRendererId) }
         }
     }
 }
