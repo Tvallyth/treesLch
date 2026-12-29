@@ -807,7 +807,7 @@ class Skin3DView @JvmOverloads constructor(
         private var pendingDirty = false
         private var gpuChunks: List<GpuChunk> = emptyList()
 
-        private data class GpuChunk(
+        private class GpuChunk(
             val vertexBuffer: Int,
             val indexBuffer: Int,
             val indexCount: Int,
