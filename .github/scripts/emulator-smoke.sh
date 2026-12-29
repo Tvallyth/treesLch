@@ -160,6 +160,23 @@ if tap_text "Agree and Install"; then
   done
 fi
 tap_text "Got it" || true
+# Pixel Launcher ANR dialog can appear late and block the install screen;
+# dismiss and retry the component install until the real home is reached.
+for i in $(seq 1 6); do
+  dump_ui home
+  grep -qi "Skins" "$OUT/ui-home.xml" && break
+  tap_text "Wait" || true
+  if tap_text "Agree and Install"; then
+    for j in $(seq 1 12); do
+      sleep 15
+      shot "03-unpack-retry-$j"
+      tap_text "Wait" || true
+      dump_ui unpack
+      grep -qi "Agree and Install" "$OUT/ui-unpack.xml" || break
+    done
+  fi
+  sleep 3
+done
 sleep 3
 dump_ui home
 adb shell dumpsys activity activities > "$OUT/activity-home.txt" 2>&1 || true
