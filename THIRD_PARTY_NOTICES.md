@@ -25,7 +25,7 @@ official 2.0.1.1 arm64 binary has 4 KB ELF alignment and cannot load on
 - Core source: https://github.com/MobileGL-Dev/MobileGlues
   commit `99c5dbf69077621124bcd8ba97204aa295f7c955`
 - Plugin 2.0.1.1: https://github.com/MobileGL-Dev/MobileGlues-plugin
-  commit `ed768fb3630ce01b37d0b6f52902a9c05fe64496`
+  commit `60bf5134cb853db98d5c0071a803616892166232`
 - Release: https://github.com/MobileGL-Dev/MobileGlues-release/releases/tag/V2.0.1.1
 - Rebuild script (pinned commits, NDK 27.3.13750724, flags, verification):
   `tools/mobileglues/build-mobileglues.sh`
@@ -50,6 +50,8 @@ As declared by the upstream project at the pinned commit:
 | FidelityFX-FSR | MIT | vendored in core tree |
 | xxHash | BSD-2-Clause | `c2866db364b6ea3a11933e62235ddc166ba18565` |
 | flat_hash_map (ska) | Boost Software License 1.0 | `21c1cec95abee1beef827e4a7c95f692875d9594` |
+| khash.h (klib) | MIT | vendored in core tree |
+| libc++ (statically linked, NDK 27.3) | Apache-2.0 with LLVM exception | Android NDK 27.3.13750724 |
 
 Perfetto is present in the upstream tree but is not compiled into the
 bundled library (upstream `MOBILEGLUES_ENABLE_PROFILING` defaults OFF).

@@ -10,7 +10,7 @@
 #
 # Corresponding source (LGPL-2.1):
 #   Plugin 2.0.1.1: https://github.com/MobileGL-Dev/MobileGlues-plugin
-#                   commit ed768fb3630ce01b37d0b6f52902a9c05fe64496
+#                   commit 60bf5134cb853db98d5c0071a803616892166232
 #   Core 2.0.1:     https://github.com/MobileGL-Dev/MobileGlues
 #                   commit 99c5dbf69077621124bcd8ba97204aa295f7c955
 #   Submodules at that commit: SPIRV-Cross a0fba56, glslang f5f664d,
@@ -61,7 +61,7 @@ python3 "$(dirname "$0")/verify-elf.py" "$OUT_DIR/libmobileglues.so" libmobilegl
   | tee "$OUT_DIR/build-info.txt"
 {
   echo "source=https://github.com/MobileGL-Dev/MobileGlues commit=$CORE_COMMIT"
-  echo "plugin=https://github.com/MobileGL-Dev/MobileGlues-plugin commit=ed768fb3630ce01b37d0b6f52902a9c05fe64496 version=2.0.1.1"
+  echo "plugin=https://github.com/MobileGL-Dev/MobileGlues-plugin commit=60bf5134cb853db98d5c0071a803616892166232 version=2.0.1.1"
   echo "ndk=$NDK_VERSION abi=arm64-v8a platform=android-21 stl=c++_static build=Release"
   echo "linker_flags=-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384"
   echo "source_modifications=none"

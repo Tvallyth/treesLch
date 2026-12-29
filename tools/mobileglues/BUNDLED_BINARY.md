@@ -6,7 +6,7 @@ File: `TreeLauncher/src/main/jniLibs/arm64-v8a/libmobileglues.so`
 |---|---|
 | Upstream version | MobileGlues 2.0.1.1 (core 2.0.1) |
 | Core source commit | `99c5dbf69077621124bcd8ba97204aa295f7c955` |
-| Plugin commit | `ed768fb3630ce01b37d0b6f52902a9c05fe64496` |
+| Plugin commit | `60bf5134cb853db98d5c0071a803616892166232` |
 | License | LGPL-2.1 (see `THIRD_PARTY_NOTICES.md`) |
 | ABI | arm64-v8a only |
 | Size | 6,451,960 bytes |
