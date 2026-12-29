@@ -635,6 +635,7 @@ class Skin3DView @JvmOverloads constructor(
     private var framePosted = false
     private var lastFrameTime = 0L
     private var running = false
+    private var needsReupload = false
 
     private val frameCallback = Choreographer.FrameCallback { frameTime ->
         framePosted = false
@@ -648,10 +649,10 @@ class Skin3DView @JvmOverloads constructor(
         if (!dragging) {
             if (abs(velocityYaw) > 0.02f) {
                 yaw += velocityYaw * dt
-                velocityYaw *= 0.92f
+                velocityYaw *= Math.pow(0.92, (dt * 60f).toDouble()).toFloat()
                 changed = true
-            } else if (System.currentTimeMillis() - lastInteraction > 2500) {
-                yaw += 0.35f * dt
+            } else if (System.currentTimeMillis() - lastInteraction > 8000) {
+                yaw += 0.28f * dt
                 changed = true
             }
         }
@@ -702,6 +703,12 @@ class Skin3DView @JvmOverloads constructor(
             return
         }
         running = true
+        if (needsReupload) {
+            // Surface/context may have been recreated while paused even if
+            // onSurfaceCreated is not called again; re-upload explicitly.
+            renderer.markDirty()
+            needsReupload = false
+        }
         super.onResume()
         lastFrameTime = 0L
         postFrame()
@@ -714,6 +721,7 @@ class Skin3DView @JvmOverloads constructor(
      * visibility changes.
      */
     fun stop() {
+        if (skin != null) needsReupload = true
         running = false
         Choreographer.getInstance().removeFrameCallback(frameCallback)
         framePosted = false
@@ -767,7 +775,7 @@ class Skin3DView @JvmOverloads constructor(
                 val dx = event.x - lastTouchX
                 val dy = event.y - lastTouchY
                 val dt = ((event.eventTime - lastMoveTime) / 1000f).coerceAtLeast(0.008f)
-                val dYaw = dx * 0.012f
+                val dYaw = dx * 0.0075f
                 yaw += dYaw
                 pitch = (pitch + dy * 0.006f).coerceIn(-0.55f, 0.55f)
                 velocityYaw = (dYaw / dt).coerceIn(-6f, 6f)
@@ -817,6 +825,10 @@ class Skin3DView @JvmOverloads constructor(
         private var frameLogged = false
         private var pendingDirty = false
         private var gpuChunks: List<GpuChunk> = emptyList()
+
+        fun markDirty() {
+            synchronized(this) { if (pendingBitmap != null) pendingDirty = true }
+        }
 
         fun setSkin(bitmap: Bitmap?, model: String?, name: String?) {
             synchronized(this) {
