@@ -3,6 +3,7 @@ package com.treelaunch.zalith
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Color
+import com.treelaunch.zalith.feature.skin.Skin3DRenderer
 import com.treelaunch.zalith.feature.skin.SkinPreview
 import com.treelaunch.zalith.feature.skin.SkinTexture
 import org.junit.Assert.assertEquals
@@ -51,6 +52,27 @@ class SkinPreviewTest {
             "slim ${paintedWidth(slim)} should be < classic ${paintedWidth(classic)}",
             paintedWidth(slim) < paintedWidth(classic)
         )
+    }
+
+    @Test
+    fun `3d render paints character and rotates`() {
+        fun painted(b: Bitmap): Int {
+            var n = 0
+            for (y in 0 until b.height step 4) for (x in 0 until b.width step 4)
+                if (Color.alpha(b.getPixel(x, y)) > 0) n++
+            return n
+        }
+        val front = Skin3DRenderer.render(skin(), 320, 560, SkinTexture.MODEL_CLASSIC, 0f, 0.08f)
+        val turned = Skin3DRenderer.render(skin(), 320, 560, SkinTexture.MODEL_CLASSIC, 1.2f, 0.08f)
+        val back = Skin3DRenderer.render(skin(), 320, 560, SkinTexture.MODEL_SLIM, 3.14f, 0.08f)
+        assertTrue("front painted ${painted(front)}", painted(front) > 200)
+        assertTrue("turned painted ${painted(turned)}", painted(turned) > 100)
+        assertTrue("back painted ${painted(back)}", painted(back) > 100)
+        // Rotation must actually change the image.
+        var diff = 0
+        for (y in 0 until 560 step 4) for (x in 0 until 320 step 4)
+            if (front.getPixel(x, y) != turned.getPixel(x, y)) diff++
+        assertTrue("rotation changed only $diff sampled pixels", diff > 50)
     }
 
     @Test

@@ -15,26 +15,26 @@
     <color name="background_ripple_effect">#1F000000</color>
 
     <!-- Buttons are glass, not flat grey pills. Kept nearly transparent so the wallpaper shows through. -->
-    <color name="button_background">#66F2FAFF</color>
-    <color name="button_background_selected">#80DCEAF6</color>
+    <color name="button_background">#B3F2FAFF</color>
+    <color name="button_background_selected">#C7DCEAF6</color>
     <color name="dialog_background">#F2FFFFFF</color>
 
     <color name="menu_bar">#EDEDED</color>
     <!-- The top bar sits on a dark translucent strip in both themes, so its text stays light. -->
     <color name="menu_bar_text">#F5F5F5</color>
-    <color name="menu_overlay">#0AFFFFFF</color>
+    <color name="menu_overlay">#59FFFFFF</color>
     <color name="menu_progress">#5A5A5A</color>
 
     <!-- List rows: low-alpha glass tint, same language as the home cards. -->
-    <color name="background_item">#66F2FAFF</color>
-    <color name="background_item_selected">#80DCEAF6</color>
+    <color name="background_item">#B3F2FAFF</color>
+    <color name="background_item_selected">#C7DCEAF6</color>
     <color name="background_item_disabled">#C9D3DD</color>
     <color name="background_sponsor_intermediate">#CCCFCFCF</color>
     <color name="background_sponsor_advanced">#CCBDBDBD</color>
 
     <!-- Text fields: a light glass wash with a hairline rim instead of an opaque grey slab. -->
-    <color name="edit_box_fill">#66F2FAFF</color>
-    <color name="edit_box_fill_selected">#80DCEAF6</color>
+    <color name="edit_box_fill">#B3F2FAFF</color>
+    <color name="edit_box_fill_selected">#C7DCEAF6</color>
 
     <color name="mod_category_fill">#2EFFFFFF</color>
     <color name="text_background_fill">#33FFFFFF</color>
@@ -63,8 +63,8 @@
     <color name="glass_pill">#1FFFFFFF</color>
     <color name="glass_scrim">#12000000</color>
     <color name="glass_selected_stroke">#66FFFFFF</color>
-    <color name="glass_rim_outer">#30000000</color>
-    <color name="glass_rim_inner">#40FFFFFF</color>
+    <color name="glass_rim_outer">#8C1A2433</color>
+    <color name="glass_rim_inner">#99FFFFFF</color>
     <color name="glass_sheen">#1AFFFFFF</color>
     <color name="glass_shade">#08000000</color>
 
@@ -82,7 +82,7 @@
     <color name="top_bar_bottom">#331F1F26</color>
     <!-- Near-opaque panel fill. The glass character comes from the rims and sheen; the
          workspace itself must not show through the content and make text hard to read. -->
-    <color name="glass_fill">#66F2FAFF</color>
-    <color name="glass_fill_selected">#80DCEAF6</color>
+    <color name="glass_fill">#B3F2FAFF</color>
+    <color name="glass_fill_selected">#C7DCEAF6</color>
     <color name="content_scrim">#1A1F1F26</color>
 </resources>

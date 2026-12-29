@@ -27,6 +27,7 @@ import com.treelaunch.zalith.feature.accounts.AccountsManager
 import com.treelaunch.zalith.feature.log.Logging
 import com.treelaunch.zalith.feature.skin.SkinDecoder
 import com.treelaunch.zalith.feature.skin.SkinLibrary
+import com.treelaunch.zalith.feature.skin.Skin3DRenderer
 import com.treelaunch.zalith.feature.skin.SkinPreview
 import com.treelaunch.zalith.feature.skin.SkinTexture
 import com.treelaunch.zalith.task.Task
@@ -163,7 +164,7 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
         binding.skinList.visibility = if (entries.isEmpty()) View.GONE else View.VISIBLE
         updateStatus()
         selectedEntry()?.let { updatePreview(it) }
-            ?: run { binding.skinPreview.setImageBitmap(null); binding.skinPreviewName.text = ""; binding.skinPreviewMeta.text = "" }
+            ?: run { binding.skinPreview.setSkin(null, null); binding.skinPreviewName.text = ""; binding.skinPreviewMeta.text = "" }
     }
 
     private fun updateStatus() {
@@ -224,18 +225,14 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
         binding.skinPreviewMeta.text = if (appliedCount > 0) {
             "$modelLabel • ${getString(R.string.skin_changer_selected)} $appliedCount"
         } else modelLabel
-        // Placeholder instead of a blank flash while the render runs.
-        setSharpBitmap(binding.skinPreview, previewPlaceholder)
-
+        // One rotatable 3D model (ely.by style): decode the texture off-thread,
+        // then hand it to the interactive view. Drag rotates, idle auto-spins.
         Task.runTask {
             val file = SkinLibrary.fileOf(entry)
-            val source: Bitmap? = file?.let { SkinDecoder.decode(it) }
-            if (source != null) {
-                SkinPreview.renderShowcase(source, PREVIEW_WIDTH, PREVIEW_HEIGHT, model)
-            } else null
-        }.ended(TaskExecutors.getAndroidUI()) { preview ->
+            file?.let { SkinDecoder.decode(it) }
+        }.ended(TaskExecutors.getAndroidUI()) { source ->
             if (viewAlive && generation == previewGeneration && selectedId == entry.id) {
-                setSharpBitmap(binding.skinPreview, preview)
+                binding.skinPreview.setSkin(source, model)
             }
         }.onThrowable { e ->
             Logging.w(TAG, "Could not render the skin preview", e)
@@ -585,7 +582,7 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
             val file = SkinLibrary.fileOf(entry) ?: return null
             val source = SkinDecoder.decode(file) ?: return null
             return runCatching {
-                SkinPreview.render(source, THUMB_WIDTH, THUMB_HEIGHT, model)
+                Skin3DRenderer.render(source, THUMB_WIDTH, THUMB_HEIGHT, model, -0.45f, 0.08f)
             }.getOrNull()
         }
     }

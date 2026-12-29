@@ -31,7 +31,7 @@
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toTopOf="parent">
 
-                <ImageView android:id="@+id/about_banner" android:layout_width="0dp" android:layout_height="150dp"
+                <ImageView android:id="@+id/about_banner" android:layout_width="0dp" android:layout_height="170dp"
                     android:contentDescription="Tree Launcher" android:scaleType="centerCrop" android:src="@drawable/about_banner"
                     app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintTop_toTopOf="parent" />
@@ -150,7 +150,7 @@
                 android:layout_marginTop="@dimen/_12sdp"
                 android:layout_marginHorizontal="@dimen/_12sdp"
                 android:background="@drawable/background_card"
-                android:padding="@dimen/_2sdp"
+                android:padding="@dimen/_12sdp"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toBottomOf="@id/constraintLayout3">
@@ -159,37 +159,26 @@
                     android:id="@+id/about_title"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="@dimen/_8sdp"
-                    android:layout_marginTop="@dimen/_8sdp"
                     android:text="@string/about_contributors"
+                    android:textColor="@color/primary_text"
                     android:textSize="@dimen/_14ssp"
                     android:textStyle="bold"
                     app:layout_constraintEnd_toEndOf="parent"
                     app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintTop_toTopOf="parent" />
 
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/about_recycler"
-                    android:layout_width="match_parent"
+                <TextView
+                    android:id="@+id/about_credits"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="@dimen/_8sdp"
-                    android:paddingVertical="@dimen/_4sdp"
-                    android:maxHeight="@dimen/_300sdp"
+                    android:layout_marginTop="@dimen/_8sdp"
+                    android:lineSpacingExtra="@dimen/_4sdp"
+                    android:textColor="@color/primary_text"
+                    android:textSize="@dimen/_12ssp"
+                    app:layout_constraintBottom_toBottomOf="parent"
                     app:layout_constraintEnd_toEndOf="parent"
                     app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintTop_toBottomOf="@id/about_title" />
-
-                <com.treelaunch.zalith.ui.view.AnimButton
-                    android:id="@+id/sponsor"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="@dimen/_4sdp"
-                    android:layout_marginBottom="@dimen/_4sdp"
-                    android:text="@string/about_sponsors_list"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintTop_toBottomOf="@id/about_recycler"/>
 
             </androidx.constraintlayout.widget.ConstraintLayout>
 

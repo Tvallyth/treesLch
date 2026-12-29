@@ -12,25 +12,25 @@
     <color name="background_ripple_effect">#18FFFFFF</color>
 
     <!-- Buttons are glass, not flat grey pills. Kept nearly transparent so the wallpaper shows through. -->
-    <color name="button_background">#590B101B</color>
-    <color name="button_background_selected">#73172233</color>
+    <color name="button_background">#A60B101B</color>
+    <color name="button_background_selected">#BF172233</color>
     <color name="dialog_background">#CC11151D</color>
 
     <color name="menu_bar">#3A3A3A</color>
     <color name="menu_bar_text">#F5F5F5</color>
-    <color name="menu_overlay">#0A000000</color>
+    <color name="menu_overlay">#59000000</color>
     <color name="menu_progress">#B0B0B0</color>
 
     <!-- List rows: low-alpha glass tint, same language as the home cards. -->
-    <color name="background_item">#590B101B</color>
-    <color name="background_item_selected">#73172233</color>
+    <color name="background_item">#A60B101B</color>
+    <color name="background_item_selected">#BF172233</color>
     <color name="background_item_disabled">#40131820</color>
     <color name="background_sponsor_intermediate">#80606060</color>
     <color name="background_sponsor_advanced">#80505050</color>
 
     <!-- Text fields: a light glass wash with a hairline rim instead of an opaque grey slab. -->
-    <color name="edit_box_fill">#590B101B</color>
-    <color name="edit_box_fill_selected">#73172233</color>
+    <color name="edit_box_fill">#A60B101B</color>
+    <color name="edit_box_fill_selected">#BF172233</color>
 
     <color name="mod_category_fill">#1FFFFFFF</color>
     <color name="text_background_fill">#26FFFFFF</color>
@@ -56,8 +56,8 @@
     <color name="glass_pill">#1FFFFFFF</color>
     <color name="glass_scrim">#1A000000</color>
     <color name="glass_selected_stroke">#66FFFFFF</color>
-    <color name="glass_rim_outer">#26FFFFFF</color>
-    <color name="glass_rim_inner">#29FFFFFF</color>
+    <color name="glass_rim_outer">#8CFFFFFF</color>
+    <color name="glass_rim_inner">#66FFFFFF</color>
     <color name="glass_sheen">#1AFFFFFF</color>
     <color name="glass_shade">#1A000000</color>
 
@@ -70,7 +70,7 @@
     <color name="backdrop_bottom_shade">#59060C18</color>
     <color name="top_bar_top">#5913161C</color>
     <color name="top_bar_bottom">#3313161C</color>
-    <color name="glass_fill">#590B101B</color>
-    <color name="glass_fill_selected">#73172233</color>
+    <color name="glass_fill">#A60B101B</color>
+    <color name="glass_fill_selected">#BF172233</color>
     <color name="content_scrim">#26000000</color>
 </resources>
