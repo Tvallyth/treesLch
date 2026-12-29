@@ -23,6 +23,10 @@ adb install -r "$APK" 2>&1 | tee "$OUT/install.txt"
 grep -q "Success" "$OUT/install.txt" || { echo "::error::install failed"; exit 1; }
 
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || true
+# Pixel Launcher ANRs on loaded runners and its dialog blocks first-run
+# install; it is not needed for this test.
+adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher >/dev/null 2>&1 || true
+adb shell pm disable-user --user 0 com.android.launcher3 >/dev/null 2>&1 || true
 adb shell appops set --uid "$PKG" MANAGE_EXTERNAL_STORAGE allow || true
 adb logcat -c || true
 
@@ -122,7 +126,7 @@ dismiss_anr() {
   dump_ui anr
   if grep -qi "isn't responding" "$OUT/ui-anr.xml"; then
     echo "ANR dialog detected, dismissing"
-    tap_text "Wait" || true
+    tap_text "Close app" || tap_text "Wait" || true
     sleep 2
     adb shell am start -n "$PKG/$ACT" >/dev/null 2>&1 || true
     sleep 3
