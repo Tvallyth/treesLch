@@ -200,9 +200,16 @@ object Skin3DRenderer {
                 pts[2][0], pts[2][1], pts[3][0], pts[3][1]
             )
             if (!matrix.setPolyToPoly(srcPts, 0, dstPts, 0, 4)) continue
+            path.reset()
+            path.moveTo(pts[0][0], pts[0][1])
+            for (i in 1 until 4) path.lineTo(pts[i][0], pts[i][1])
+            path.close()
             canvas.save()
+            canvas.clipPath(path)
             canvas.concat(matrix)
-            canvas.drawBitmap(source, src.left.toFloat(), src.top.toFloat(), texPaint)
+            // Matrix maps texture coordinates to the quad; draw the whole
+            // bitmap at origin and let the clip keep only this face.
+            canvas.drawBitmap(source, 0f, 0f, texPaint)
             canvas.restore()
 
             // Shading from rotated normal vs fixed light (front-top-left).
