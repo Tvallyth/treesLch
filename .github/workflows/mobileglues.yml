@@ -5,6 +5,13 @@ name: Build MobileGlues (arm64, 16 KB)
 # The artifact is inspected and committed deliberately, never auto-pushed.
 on:
   workflow_dispatch:
+  # workflow_dispatch cannot target a workflow that only exists on a feature
+  # branch, so the stage-2 branch also triggers on build-script changes.
+  push:
+    branches: [ "feat/tengine-stage2" ]
+    paths:
+      - "tools/mobileglues/**"
+      - ".github/workflows/mobileglues.yml"
 
 permissions:
   contents: read
@@ -32,3 +39,5 @@ jobs:
             out/libmobileglues.so
             out/build-info.txt
           if-no-files-found: error
+
+# Trigger note: see push trigger above.
