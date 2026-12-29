@@ -760,4 +760,14 @@
     <string name="tengine_log_empty">No MobileGlues log yet. Launch the game with MobileGlues once.</string>
     <string name="tengine_saved">TEngine settings saved</string>
     <string name="tengine_save_failed">Failed to save TEngine settings: %s</string>
+    <string name="tengine_gpu_detected">GPU: %1$s (%2$s, %3$s)</string>
+    <string name="tengine_preset_hint">Presets set safe MobileGlues options for your GPU plus render resolution. Nothing changes until you tap a preset and confirm.</string>
+    <string name="tengine_preset_safe">Safe</string>
+    <string name="tengine_preset_balanced">Balanced</string>
+    <string name="tengine_preset_performance">Performance</string>
+    <string name="tengine_preset_applied">%1$s preset ready: render resolution %2$d%%. Tap Confirm to save.</string>
+    <string name="tengine_fallback_armed">Crash fallback is armed: the next launch will use GL4ES once because TEngine crashed early twice. Your renderer selection stays unchanged.</string>
+    <string name="tengine_fallback_clear">Cancel crash fallback</string>
+    <string name="tengine_fallback_cleared">Crash fallback cancelled</string>
+    <string name="tengine_fallback_launch_warning">TEngine crashed early twice, so this launch uses GL4ES once. Your renderer selection is unchanged; pick TEngine again or apply the Safe preset in Video Settings.</string>
 </resources>

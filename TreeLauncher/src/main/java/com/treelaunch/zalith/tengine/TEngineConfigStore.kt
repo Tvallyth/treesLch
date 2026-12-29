@@ -31,6 +31,9 @@ object TEngine {
      */
     const val BUILTIN_UNIQUE_ID = "com.treelaunch.zalith.tengine.builtin"
 
+    /** GL4ES unique identifier, the one-shot crash-fallback target. */
+    const val GL4ES_UNIQUE_ID = "8b52d82d-8f6d-4d3a-a767-dc93f8b72fc7"
+
     fun configDir(filesDir: File): File = File(filesDir, "mobileglues")
     fun configDir(context: Context): File = configDir(context.filesDir)
 

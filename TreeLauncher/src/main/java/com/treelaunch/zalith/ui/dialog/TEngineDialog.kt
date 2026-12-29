@@ -15,13 +15,18 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import com.treelaunch.zalith.R
+import com.treelaunch.zalith.setting.AllSettings
 import com.treelaunch.zalith.tengine.TEngine
 import com.treelaunch.zalith.tengine.TEngineConfigStore
+import com.treelaunch.zalith.tengine.TEngineCrashFallback
+import com.treelaunch.zalith.tengine.TEnginePreset
+import com.treelaunch.zalith.tengine.TEngineProfiles
 
 object TEngineDialog {
     fun show(activity: Activity) {
         val store = TEngineConfigStore(TEngine.configDir(activity))
-        val cfg = store.load()
+        var cfg = store.load()
+        var pendingResolution: Int? = null
         val pad = (16 * activity.resources.displayMetrics.density).toInt()
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL; setPadding(pad, pad, pad, pad)
@@ -34,6 +39,24 @@ object TEngineDialog {
             builtIn -> text(activity.getString(R.string.tengine_builtin_available))
             plugin -> text(activity.getString(R.string.tengine_plugin_found))
             else -> text(activity.getString(R.string.tengine_unavailable))
+        }
+        val gpu = TEngineProfiles.detectGpu()
+        text(activity.getString(
+            R.string.tengine_gpu_detected, gpu.displayName,
+            gpu.vendor.name.lowercase(), gpu.tier.name.lowercase()
+        ))
+        if (TEngineCrashFallback.isPending(activity)) {
+            text(activity.getString(R.string.tengine_fallback_armed))
+            val clearButton = Button(activity).apply {
+                setText(R.string.tengine_fallback_clear)
+                setOnClickListener {
+                    TEngineCrashFallback.clear(activity)
+                    Toast.makeText(
+                        activity, R.string.tengine_fallback_cleared, Toast.LENGTH_SHORT
+                    ).show()
+                    isEnabled = false
+                }
+            }; root.addView(clearButton)
         }
         text(activity.getString(R.string.tengine_credit))
         val sourceButton = Button(activity).apply {
@@ -74,6 +97,41 @@ object TEngineDialog {
         val glVersion = EditText(activity).apply { setText(cfg.customGLVersion); hint = "4.0" }
         root.addView(glVersion)
 
+        text(activity.getString(R.string.tengine_preset_hint))
+        val presetStatus = text("")
+        val presetRow = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        fun presetButton(label: Int, preset: TEnginePreset) {
+            val button = Button(activity).apply {
+                setText(label)
+                layoutParams = LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+                )
+                setOnClickListener {
+                    val applied = TEngineProfiles.applyPreset(gpu, preset, cfg)
+                    cfg = applied.config
+                    pendingResolution = applied.resolutionRatio
+                    switches.getValue("noError").isChecked = cfg.enableNoError
+                    switches.getValue("gl43").isChecked = cfg.enableExtGL43
+                    switches.getValue("compute").isChecked = cfg.enableExtComputeShader
+                    switches.getValue("timer").isChecked = cfg.enableExtTimerQuery
+                    switches.getValue("dsa").isChecked = cfg.enableExtDirectStateAccess
+                    angle.setSelection(angleValues.indexOf(cfg.enableANGLE).coerceAtLeast(0))
+                    cache.setText(cfg.maxGlslCacheSize.toString())
+                    presetStatus.text = activity.getString(
+                        R.string.tengine_preset_applied,
+                        activity.getString(label), applied.resolutionRatio
+                    )
+                }
+            }
+            presetRow.addView(button)
+        }
+        presetButton(R.string.tengine_preset_safe, TEnginePreset.SAFE)
+        presetButton(R.string.tengine_preset_balanced, TEnginePreset.BALANCED)
+        presetButton(R.string.tengine_preset_performance, TEnginePreset.PERFORMANCE)
+        root.addView(presetRow)
+
         val logButton = Button(activity).apply {
             setText(R.string.tengine_view_log)
             setOnClickListener {
@@ -107,7 +165,11 @@ object TEngineDialog {
                 cfg.enableANGLE = angleValues[angle.selectedItemPosition]
                 cfg.maxGlslCacheSize = cache.text.toString().toIntOrNull() ?: cfg.maxGlslCacheSize
                 cfg.customGLVersion = glVersion.text.toString()
-                runCatching { store.save(cfg) }
+                runCatching {
+                    store.save(cfg)
+                    // Resolution only changes when a preset was explicitly tapped.
+                    pendingResolution?.let { AllSettings.resolutionRatio.put(it).save() }
+                }
                     .onSuccess { Toast.makeText(activity, R.string.tengine_saved, Toast.LENGTH_SHORT).show() }
                     .onFailure { Toast.makeText(activity,
                         activity.getString(R.string.tengine_save_failed, it.message ?: ""),

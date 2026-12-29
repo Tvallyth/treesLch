@@ -22,6 +22,7 @@ import com.treelaunch.zalith.setting.AllSettings
 import com.treelaunch.zalith.setting.AllStaticSettings
 import com.treelaunch.zalith.support.touch_controller.ControllerProxy
 import com.treelaunch.zalith.task.TaskExecutors
+import com.treelaunch.zalith.tengine.TEngineCrashFallback
 import com.treelaunch.zalith.ui.dialog.LifecycleAwareTipDialog
 import com.treelaunch.zalith.ui.dialog.TipDialog
 import com.treelaunch.zalith.utils.ZHTools
@@ -188,6 +189,10 @@ class LaunchGame {
             }
             JREUtils.redirectAndPrintJRELog()
 
+            val launchedRendererId = runCatching {
+                Renderers.getCurrentRenderer().getUniqueIdentifier()
+            }.getOrDefault("")
+            val launchStartedAt = System.currentTimeMillis()
             try {
                 launch(activity, account, minecraftVersion, javaRuntime, customArgs)
             } finally {
@@ -195,6 +200,23 @@ class LaunchGame {
                 GameService.setActive(false)
                 runCatching { LocalSkinServer.stop() }
             }
+
+            // TEngine crash fallback: only two consecutive early GL/native
+            // crashes arm a one-shot GL4ES launch (see TEngineCrashFallback).
+            runCatching {
+                val logFile = File(PathManager.DIR_GAME_HOME, "latestlog.txt")
+                val tail = if (logFile.isFile) {
+                    val bytes = logFile.readBytes()
+                    String(
+                        bytes.copyOfRange(maxOf(0, bytes.size - 256 * 1024), bytes.size),
+                        Charsets.UTF_8
+                    )
+                } else ""
+                TEngineCrashFallback.recordLaunchOutcome(
+                    activity, launchedRendererId,
+                    System.currentTimeMillis() - launchStartedAt, tail
+                )
+            }.onFailure { Logging.w("LaunchGame", "TEngine outcome record failed", it) }
 
             // Tree Launcher: run the crash analyzer after the game exits
             runCatching { CrashAnalyzer.analyzeAndShow(activity) }

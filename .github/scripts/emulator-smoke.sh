@@ -299,6 +299,19 @@ if tap_text "TEngine (MobileGlues)"; then
   fi
   grep -q "LGPL" "$OUT/ui-tengine.xml" \
     || { echo "::error::LGPL credit/source offer missing in dialog"; TENGINE_FAIL=1; }
+  # Stage 3: GPU line + Safe preset must be reachable and apply.
+  grep -q "GPU:" "$OUT/ui-tengine.xml" \
+    || { echo "::error::GPU detection line missing in dialog"; TENGINE_FAIL=1; }
+  adb shell input swipe 1200 820 1200 280 400 || true; sleep 1
+  adb shell input swipe 1200 820 1200 280 400 || true; sleep 1
+  shot "18b-tengine-presets"; dump_ui "tengine-presets"
+  if tap_text "Safe"; then
+    sleep 1; dump_ui "tengine-safe"
+    grep -q "preset ready" "$OUT/ui-tengine-safe.xml" \
+      || { echo "::error::Safe preset did not apply"; TENGINE_FAIL=1; }
+  else
+    echo "::error::Safe preset button not reachable"; TENGINE_FAIL=1
+  fi
   tap_text "Confirm" || true; sleep 2; shot "19-tengine-saved"
 else
   echo "::error::TEngine settings row not reachable"; TENGINE_FAIL=1
@@ -309,6 +322,8 @@ adb shell run-as "$PKG" cat files/mobileglues/config.json > "$OUT/tengine-config
 cat "$OUT/tengine-config.json" || true
 grep -q "enableANGLE" "$OUT/tengine-config.json" \
   || { echo "::error::TEngine config.json not saved to app-private dir"; TENGINE_FAIL=1; }
+grep -q '"enableExtComputeShader": 0' "$OUT/tengine-config.json" \
+  || { echo "::error::Safe preset config does not disable compute shader"; TENGINE_FAIL=1; }
 
 
 # Stage-1 lifecycle stress: hammer HOME -> resume. Plugin scanning must stay

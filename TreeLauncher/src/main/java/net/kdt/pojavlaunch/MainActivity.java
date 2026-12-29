@@ -57,6 +57,8 @@ import com.treelaunch.zalith.plugins.driver.DriverPluginManager;
 import com.treelaunch.zalith.renderer.Renderers;
 import com.treelaunch.zalith.feature.performance.PerformanceOverlay;
 import com.treelaunch.zalith.setting.AllSettings;
+import com.treelaunch.zalith.tengine.TEngine;
+import com.treelaunch.zalith.tengine.TEngineCrashFallback;
 import com.treelaunch.zalith.setting.AllStaticSettings;
 import com.treelaunch.zalith.task.Task;
 import com.treelaunch.zalith.task.TaskExecutors;
@@ -197,8 +199,23 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
             // process); wait for the initial load so a plugin renderer is registered
             // before it is selected. Bounded, and only once at game start.
             com.treelaunch.zalith.plugins.PluginLoader.awaitLoaded(10000L);
-            boolean rendererFound = Renderers.INSTANCE.setCurrentRenderer(
-                    this, minecraftVersion.getRenderer(), false);
+            // TEngine crash fallback: after two consecutive early GL/native
+            // crashes, this one launch uses GL4ES. The stored selection is
+            // not rewritten, and the user is told loudly.
+            boolean crashFallback = TEngine.BUILTIN_UNIQUE_ID.equals(minecraftVersion.getRenderer())
+                    && TEngineCrashFallback.INSTANCE.consumePending(this);
+            boolean rendererFound;
+            if (crashFallback) {
+                rendererFound = Renderers.INSTANCE.setCurrentRenderer(
+                        this, TEngine.GL4ES_UNIQUE_ID, true);
+                String warning = getString(R.string.tengine_fallback_launch_warning);
+                Logging.w("MainActivity", warning);
+                Logger.appendToLog("WARNING: " + warning);
+                android.widget.Toast.makeText(this, warning, android.widget.Toast.LENGTH_LONG).show();
+            } else {
+                rendererFound = Renderers.INSTANCE.setCurrentRenderer(
+                        this, minecraftVersion.getRenderer(), false);
+            }
             if (!rendererFound) {
                 // Selected plugin is not installed: fall back loudly, not silently.
                 Renderers.INSTANCE.setCurrentRenderer(this, minecraftVersion.getRenderer(), true);
