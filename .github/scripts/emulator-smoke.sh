@@ -116,6 +116,18 @@ PY
   return 1
 }
 alive() { adb shell pidof "$PKG:launcher" >/dev/null 2>&1 || adb shell pidof "$PKG" >/dev/null 2>&1; }
+# Pixel Launcher ANR dialog steals focus on loaded emulator runners and the
+# install screen never progresses behind it. Dismiss + bring app to front.
+dismiss_anr() {
+  dump_ui anr
+  if grep -qi "isn't responding" "$OUT/ui-anr.xml"; then
+    echo "ANR dialog detected, dismissing"
+    tap_text "Wait" || true
+    sleep 2
+    adb shell am start -n "$PKG/$ACT" >/dev/null 2>&1 || true
+    sleep 3
+  fi
+}
 tap_seed() {
   dump_ui "tap-seed"
   python3 - "$OUT/ui-tap-seed.xml" "$1" <<'PY' > /tmp/tap.txt
@@ -146,7 +158,7 @@ adb shell am start -n "$PKG/$ACT" 2>&1 | tee "$OUT/launch.txt"
 sleep 8
 shot "01-launch"
 tap_text "Got it" || true
-tap_text "Wait" || true
+dismiss_anr
 sleep 2
 shot "02-after-dialogs"
 # First run: component/JRE install screen.
@@ -165,12 +177,12 @@ tap_text "Got it" || true
 for i in $(seq 1 6); do
   dump_ui home
   grep -qi "Skins" "$OUT/ui-home.xml" && break
-  tap_text "Wait" || true
+  dismiss_anr
   if tap_text "Agree and Install"; then
     for j in $(seq 1 12); do
       sleep 15
       shot "03-unpack-retry-$j"
-      tap_text "Wait" || true
+      dismiss_anr
       dump_ui unpack
       grep -qi "Agree and Install" "$OUT/ui-unpack.xml" || break
     done
