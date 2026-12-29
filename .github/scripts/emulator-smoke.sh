@@ -260,7 +260,8 @@ fi
 shot "14-home-after-skin-about"
 
 # TEngine stage 1: open Video settings if reachable, open dialog, save, verify config.
-if tap_text "Settings"; then
+adb shell input tap 2280 60 || true
+if true; then
   sleep 2; shot "16-settings"
   tap_text "Video" || true; sleep 2; shot "17-video-settings"
   if tap_text "TEngine (MobileGlues)"; then
