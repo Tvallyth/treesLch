@@ -789,6 +789,13 @@ class Skin3DView @JvmOverloads constructor(
 
     override fun performClick(): Boolean = super.performClick()
 
+    private class GpuChunk(
+        val vertexBuffer: Int,
+        val indexBuffer: Int,
+        val indexCount: Int,
+        val transparent: Boolean
+    )
+
     private inner class VoxelRenderer : Renderer {
         private var program = 0
         private var positionHandle = -1
@@ -806,13 +813,6 @@ class Skin3DView @JvmOverloads constructor(
         private var frameLogged = false
         private var pendingDirty = false
         private var gpuChunks: List<GpuChunk> = emptyList()
-
-        private class GpuChunk(
-            val vertexBuffer: Int,
-            val indexBuffer: Int,
-            val indexCount: Int,
-            val transparent: Boolean
-        )
 
         fun setSkin(bitmap: Bitmap?, model: String?, name: String?) {
             synchronized(this) {
