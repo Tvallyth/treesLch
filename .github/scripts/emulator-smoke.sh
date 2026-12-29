@@ -8,7 +8,6 @@ PKG="com.treelaunch.zalith.debug"
 ACT="com.treelaunch.zalith.ui.activity.SplashActivity"
 OUT="emulator-artifacts"
 VOXEL_FAIL=0
-[ "$VOXEL_FAIL" -eq 0 ] || FAIL=1
 mkdir -p "$OUT"
 APK=$(find TreeLauncher/build/outputs/apk -name "*.apk" | head -1)
 echo "APK: $APK"
@@ -178,22 +177,27 @@ if tap_text "Skins"; then
   done
   shot "11-skin"
   shot "11a-voxel-initial"
-  adb shell input swipe 443 420 558 420 1500 || true
+  adb shell input swipe 390 420 590 420 2500 || true
   sleep 1; shot "11b-voxel-side"
-  adb shell input swipe 443 420 558 420 1500 || true
+  adb shell input swipe 390 420 590 420 2500 || true
   sleep 1; shot "11c-voxel-back"
-  adb shell input swipe 443 420 558 420 1500 || true
+  adb shell input swipe 390 420 590 420 2500 || true
   sleep 1; shot "11d-voxel-other-side"
   dump_ui "skin"
   tap_seed "SeedSlim" || VOXEL_FAIL=1
   shot "11e-voxel-slim"
   tap_seed "SeedLegacy" || VOXEL_FAIL=1
   shot "11f-voxel-legacy"
-  adb shell input swipe 1700 700 1700 300 500 || true
+  adb shell input swipe 1700 800 1700 320 800 || true
   sleep 1
-  tap_seed "SeedTransparent" || VOXEL_FAIL=1
+  adb shell input swipe 1700 800 1700 320 800 || true
+  sleep 1
+  shot "11g0-voxel-grid-row2"
+  adb shell input tap 1207 720 || true
+  sleep 3
   shot "11g-voxel-transparent"
-  tap_seed "SeedSemi" || VOXEL_FAIL=1
+  adb shell input tap 1680 720 || true
+  sleep 3
   shot "11h-voxel-semi"
   MESH_BEFORE_RESUME=$(voxel_mesh_count)
   adb shell input keyevent 3 || true
@@ -207,6 +211,9 @@ if tap_text "Skins"; then
   MESH_COUNT=$(grep -c "VOXEL_MESH" "$OUT/voxel-log.txt" || true)
   [ "$MESH_COUNT" -ge 5 ] || { echo "::error::VOXEL_MESH count $MESH_COUNT < 5"; VOXEL_FAIL=1; }
   grep -q "model=slim" "$OUT/voxel-log.txt" || { echo "::error::no slim VOXEL_MESH"; VOXEL_FAIL=1; }
+  grep -q "skin=SeedTransparent" "$OUT/voxel-log.txt" || { echo "::error::SeedTransparent mesh missing"; VOXEL_FAIL=1; }
+  grep -q "skin=SeedSemi" "$OUT/voxel-log.txt" || { echo "::error::SeedSemi mesh missing"; VOXEL_FAIL=1; }
+  grep -q "transparentOverlayPixels=[1-9]" "$OUT/voxel-log.txt" || { echo "::error::no semi-transparent overlay pixels"; VOXEL_FAIL=1; }
   grep -q "layout=compact" "$OUT/voxel-log.txt" || { echo "::error::no compact VOXEL_MESH"; VOXEL_FAIL=1; }
   grep -q "VOXEL_FRAME firstDraw glError=0" "$OUT/voxel-log.txt" || { echo "::error::no clean VOXEL_FRAME"; VOXEL_FAIL=1; }
   if grep -Eq "vertices=0( |$)" "$OUT/voxel-log.txt"; then echo "::error::empty voxel mesh"; VOXEL_FAIL=1; fi
@@ -304,7 +311,7 @@ adb logcat -d > "$OUT/logcat.txt" 2>&1 || true
 grep -E "FATAL EXCEPTION|AndroidRuntime" -A 15 "$OUT/logcat.txt" > "$OUT/crashes.txt" || true
 shot "50-final"
 
-FAIL=0
+FAIL=$VOXEL_FAIL
 if ! alive; then echo "::error::app process not alive at end"; FAIL=1; fi
 if grep -A3 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -q "treelaunch"; then echo "::error::FATAL EXCEPTION in app"; FAIL=1; fi
 if grep -Eq "Fatal signal|SIGSEGV" "$OUT/logcat.txt"; then echo "::error::native fatal signal in logcat"; FAIL=1; fi

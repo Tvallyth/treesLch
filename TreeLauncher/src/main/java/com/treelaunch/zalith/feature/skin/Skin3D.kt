@@ -673,6 +673,10 @@ class Skin3DView @JvmOverloads constructor(
     fun setSkin(bitmap: Bitmap?, model: String?, name: String? = null) {
         skin = bitmap
         this.model = model
+        yaw = -0.31f
+        pitch = 0.14f
+        velocityYaw = 0f
+        lastInteraction = System.currentTimeMillis()
         renderer.setSkin(bitmap, model, name)
         lastFrameTime = 0L
         if (bitmap != null && isAttachedToWindow && visibility == VISIBLE) {
@@ -824,6 +828,9 @@ class Skin3DView @JvmOverloads constructor(
         }
 
         override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+            // Context may be new even when preserve-on-pause was requested;
+            // always re-upload so a lost context can never show a blank model.
+            synchronized(this) { if (pendingBitmap != null) pendingDirty = true }
             GLES20.glClearColor(0f, 0f, 0f, 0f)
             GLES20.glEnable(GLES20.GL_DEPTH_TEST)
             GLES20.glDepthFunc(GLES20.GL_LEQUAL)
