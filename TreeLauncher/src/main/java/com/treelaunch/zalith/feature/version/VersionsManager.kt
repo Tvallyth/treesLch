@@ -45,7 +45,7 @@ object VersionsManager {
     @Volatile
     private var snapshot: Snapshot = Snapshot(emptyList(), null)
 
-    private val versions: List<Version> get() = snapshot.versions
+    private val versionList: List<Version> get() = snapshot.versions
 
     /**
      * @return 获取当前的游戏信息
@@ -75,7 +75,7 @@ object VersionsManager {
     /**
      * @return 全部的版本数据
      */
-    fun getVersions() = versions.toList()
+    fun getVersions() = versionList.toList()
 
     /**
      * 检查版本是否已经存在
@@ -214,7 +214,7 @@ object VersionsManager {
      * @return 通过版本名，判断其版本是否存在
      */
     fun checkVersionExistsByName(versionName: String?) =
-        versionName?.let { name -> versions.any { it.getVersionName() == name } } ?: false
+        versionName?.let { name -> versionList.any { it.getVersionName() == name } } ?: false
 
     /**
      * @return 获取 Zalith 启动器版本标识文件夹
@@ -434,7 +434,7 @@ object VersionsManager {
 
     private fun getVersion(name: String?): Version? {
         name?.let { versionName ->
-            return versions.find { it.getVersionName() == versionName }?.takeIf { it.isValid() }
+            return versionList.find { it.getVersionName() == versionName }?.takeIf { it.isValid() }
         }
         return null
     }
