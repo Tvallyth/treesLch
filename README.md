@@ -187,4 +187,4 @@ docs/                         Brand assets
 
 ## License
 
-All rights reserved by the repository owner.
+GNU General Public License v3.0 — see [LICENSE](LICENSE). Copyright © De Vyc.jq ([@Tvallyth](https://github.com/Tvallyth)). Based on Zalith Launcher and PojavLauncher (GPL-3.0).

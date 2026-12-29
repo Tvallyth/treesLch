@@ -42,10 +42,28 @@ object PluginLoader {
                 Intent("android.intent.action.MAIN"),
                 PACKAGE_FLAGS
             )
+        val seenPackages = mutableSetOf<String>()
         queryIntentActivities.forEach {
             val applicationInfo = it.activityInfo.applicationInfo
-            DriverPluginManager.parsePlugin(applicationInfo)
-            RendererPluginManager.parseApkPlugin(context, applicationInfo)
+            if (seenPackages.add(applicationInfo.packageName)) {
+                DriverPluginManager.parsePlugin(applicationInfo)
+                RendererPluginManager.parseApkPlugin(context, applicationInfo)
+            }
+        }
+        // Renderer plugins may have no MAIN activity; probe known packages directly
+        // (declared in <queries>) so MobileGlues is found on Android 11+.
+        for (pkg in listOf(
+            "com.fcl.plugin.mobileglues",
+            "com.bzlzhh.plugin.ngg",
+            "com.bzlzhh.plugin.ngg.angleless"
+        )) {
+            if (pkg in seenPackages) continue
+            runCatching {
+                context.packageManager.getPackageInfo(pkg, PACKAGE_FLAGS).applicationInfo
+            }.getOrNull()?.let { applicationInfo ->
+                DriverPluginManager.parsePlugin(applicationInfo)
+                RendererPluginManager.parseApkPlugin(context, applicationInfo)
+            }
         }
 
         //尝试解析本地渲染器插件

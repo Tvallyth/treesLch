@@ -125,6 +125,10 @@
     </application>
     <queries>
         <package android:name="net.kdt.pojavlaunch.ffmpeg"/>
+        <!-- Renderer plugins (package visibility Android 11+ untuk scan meta-data) -->
+        <package android:name="com.fcl.plugin.mobileglues"/>
+        <package android:name="com.bzlzhh.plugin.ngg"/>
+        <package android:name="com.bzlzhh.plugin.ngg.angleless"/>
         <intent>
             <action android:name="android.intent.action.MAIN" />
         </intent>
