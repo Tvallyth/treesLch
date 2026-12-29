@@ -37,7 +37,7 @@ object Skin3DRenderer {
     private val shadePaint = Paint().apply { style = Paint.Style.FILL }
     private val edgePaint = Paint().apply {
         style = Paint.Style.STROKE
-        color = Color.argb(90, 0, 0, 0)
+        color = Color.argb(150, 0, 0, 0)
         strokeWidth = 1f
     }
     private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -250,7 +250,7 @@ class Skin3DView @JvmOverloads constructor(
 
     private var skin: Bitmap? = null
     private var model: String? = null
-    var yaw: Float = -0.45f
+    var yaw: Float = 0.35f
         private set
     var pitch: Float = 0.08f
         private set

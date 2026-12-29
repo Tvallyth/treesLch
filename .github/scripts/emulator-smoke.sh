@@ -37,20 +37,17 @@ def png(path,body,arms,legs,hair):
         for yy in range(y,y+h):
             for xx in range(x,x+w): px[yy][xx]=c
     skin=(198,150,110,255)
-    rect(8,8,8,8,skin); rect(24,8,8,8,skin); rect(0,8,8,8,skin); rect(16,8,8,8,skin)
-    rect(40,8,8,8,hair); rect(56,8,8,8,hair); rect(32,8,8,8,hair); rect(48,8,8,8,hair); rect(8,0,8,8,hair); rect(40,0,8,8,hair)
+    dark=tuple(max(0,c-55) for c in body[:3])+(255,)
+    # Paint every box face (front/back/sides/top) so 3D sides are not transparent.
+    rect(0,0,32,16,skin); rect(32,0,32,16,hair)          # head + hat layer
+    rect(8,8,8,8,skin); rect(40,8,8,3,hair); rect(56,8,8,3,hair)
     rect(9,11,2,2,(40,30,90,255)); rect(13,11,2,2,(40,30,90,255))
-    dark=tuple(max(0,c-60) for c in body[:3])+(255,)
-    rect(16,20,4,12,dark); rect(28,20,4,12,dark); rect(16,36,4,12,dark); rect(28,36,4,12,dark)
-    dark=tuple(max(0,c-60) for c in body[:3])+(255,)
-    rect(16,20,4,12,dark); rect(28,20,4,12,dark); rect(16,36,4,12,dark); rect(28,36,4,12,dark)
-    rect(20,20,8,12,body); rect(32,20,8,12,body); rect(20,36,8,12,body); rect(32,36,8,12,body)
-    rect(20,16,8,4,body); rect(20,32,8,4,body)
-    rect(20,16,8,4,body); rect(20,32,8,4,body)
-    for (x,y) in [(44,20),(36,52),(44,36),(52,52)]: rect(x,y,4,12,arms)
-    for (x,y) in [(52,20),(44,52),(52,36),(60,52)]: rect(x,y,4,12,arms)
-    for (x,y) in [(4,20),(20,52),(4,36),(4,52)]: rect(x,y,4,12,legs)
-    for (x,y) in [(12,20),(28,52),(12,36),(12,52)]: rect(x,y,4,12,legs)
+    rect(16,16,24,16,body); rect(16,32,24,16,dark)      # torso + jacket
+    rect(40,16,16,16,arms); rect(40,32,16,16,dark)      # right arm + sleeve
+    rect(32,48,16,16,arms); rect(48,48,16,16,dark)      # left arm + sleeve
+    rect(0,16,16,16,legs); rect(0,32,16,16,legs)        # right leg + pants
+    rect(16,48,16,16,legs); rect(0,48,16,16,legs)       # left leg + pants
+    for (x,y) in [(44,28),(36,60)]: rect(x,y,4,4,skin)   # hands
     raw=b''.join(b'\x00'+b''.join(struct.pack('4B',*c) for c in row) for row in px)
     def chunk(t,d): return struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff)
     data=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',W,H,8,6,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b'')
