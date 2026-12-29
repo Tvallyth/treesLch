@@ -134,6 +134,9 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
 
         refresh()
         selectAppliedSkin()
+        // Showcase must never sit empty when the library has skins: select the first
+        // entry automatically (upload/import also auto-selects the new skin).
+        if (selectedId == null) SkinLibrary.list().firstOrNull()?.let { select(it) }
     }
 
     override fun onDestroyView() {
