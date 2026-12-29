@@ -57,11 +57,15 @@ public abstract class BaseActivity extends AppCompatActivity {
         }
 
         checkStoragePermissions();
-        // A renderer plugin (MobileGlues, NGG, ...) can be installed while the launcher is alive.
-        // Refresh every resume so the renderer list and the selected renderer stay in sync.
-        PluginLoader.loadAllPlugins(this, true);
-
-        AccountsManager.INSTANCE.reload();
+        // A renderer plugin (MobileGlues, NGG, ...) can be installed while the launcher is alive,
+        // so ask for a refresh on resume. This only enqueues work: PluginLoader scans on a
+        // background thread, coalesces repeat resumes and keeps the registry when the plugin
+        // set is unchanged, so resume never janks. The :game process must not scan at all;
+        // its registry was loaded once at start and is awaited before the renderer is picked.
+        if (!PluginLoader.isGameProcess()) {
+            PluginLoader.loadAllPlugins(this, true);
+            AccountsManager.INSTANCE.reloadAsync();
+        }
     }
 
     @Override

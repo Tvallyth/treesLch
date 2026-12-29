@@ -80,10 +80,47 @@ object AccountsManager {
         doneListener1: DoneListener = doneListener,
         errorListener1: ErrorListener = errorListener
     ) {
-        when {
-            isNoLoginRequired(minecraftAccount) -> doneListener1.onLoginDone(minecraftAccount)
-            isOtherLoginAccount(minecraftAccount) -> otherLogin(context, minecraftAccount, doneListener1, errorListener1)
-            isMicrosoftAccount(minecraftAccount) -> microsoftLogin(context, minecraftAccount, doneListener1, errorListener1)
+        // Every path must call exactly one callback. An unknown account type used to fall
+        // through the when with no callback at all, leaving the login progress spinning
+        // forever and Play looking dead.
+        try {
+            when {
+                isNoLoginRequired(minecraftAccount) -> doneListener1.onLoginDone(minecraftAccount)
+                isOtherLoginAccount(minecraftAccount) -> otherLogin(context, minecraftAccount, doneListener1, errorListener1)
+                isMicrosoftAccount(minecraftAccount) -> microsoftLogin(context, minecraftAccount, doneListener1, errorListener1)
+                else -> {
+                    val error = IllegalStateException(
+                        "Unknown account type: ${minecraftAccount.accountType}"
+                    )
+                    Logging.e("AccountsManager", "Login refused for unknown account type", error)
+                    errorListener1.onLoginError(error)
+                }
+            }
+        } catch (t: Throwable) {
+            Logging.e("AccountsManager", "Login failed to start", t)
+            errorListener1.onLoginError(
+                if (t is Exception) t else RuntimeException(t.message, t)
+            )
+        }
+    }
+
+    private val reloadExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "accounts-reload").apply { isDaemon = true }
+    }
+    private val reloadQueued = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /**
+     * Reload account files off the main thread (resume path). Repeat requests while a
+     * reload is queued/running are coalesced into that one reload.
+     */
+    fun reloadAsync() {
+        if (!reloadQueued.compareAndSet(false, true)) return
+        reloadExecutor.execute {
+            try {
+                reload()
+            } finally {
+                reloadQueued.set(false)
+            }
         }
     }
 

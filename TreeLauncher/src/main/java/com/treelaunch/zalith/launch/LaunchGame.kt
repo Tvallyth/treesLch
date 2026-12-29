@@ -16,6 +16,7 @@ import com.treelaunch.zalith.feature.log.Logging
 import com.treelaunch.zalith.feature.skin.CapeLibrary
 import com.treelaunch.zalith.feature.skin.LocalSkinServer
 import com.treelaunch.zalith.feature.version.Version
+import com.treelaunch.zalith.plugins.PluginLoader
 import com.treelaunch.zalith.renderer.Renderers
 import com.treelaunch.zalith.setting.AllSettings
 import com.treelaunch.zalith.setting.AllStaticSettings
@@ -131,8 +132,22 @@ class LaunchGame {
         @Throws(Throwable::class)
         @JvmStatic
         fun runGame(activity: AppCompatActivity, minecraftVersion: Version, version: JMinecraftVersionList.Version) {
+            // The plugin scan is asynchronous now; settle it before picking a renderer
+            // so an installed MobileGlues/NGG is never mistaken for a missing plugin.
+            PluginLoader.awaitLoaded()
             if (!Renderers.isCurrentRendererValid()) {
                 Renderers.setCurrentRenderer(activity, AllSettings.renderer.getValue())
+            }
+            // Never fall back to GL4ES silently: tell the user and leave it in the log.
+            Renderers.consumeFallback()?.let { (requested, fallback) ->
+                val warning = activity.getString(
+                    R.string.renderer_fallback_warning, requested, fallback
+                )
+                Logging.w("LaunchGame", warning)
+                Logger.appendToLog("WARNING: $warning")
+                activity.runOnUiThread {
+                    Toast.makeText(activity, warning, Toast.LENGTH_LONG).show()
+                }
             }
 
             var account = AccountsManager.currentAccount ?: run {
@@ -229,7 +244,8 @@ class LaunchGame {
             Logger.appendToLog("Info: Selected Minecraft version: ${minecraftVersion.getVersionName()}")
             Logger.appendToLog("Info: Minecraft Info: $mcInfo")
             Logger.appendToLog("Info: Game Path: ${minecraftVersion.getGameDir().absolutePath} (Isolation: ${minecraftVersion.isIsolation()})")
-            Logger.appendToLog("Info: Custom Java arguments: $javaArguments")
+            Logger.appendToLog("Info: Custom Java arguments: " +
+                net.kdt.pojavlaunch.utils.LogRedactor.redact(javaArguments))
             Logger.appendToLog("Info: Java Runtime: $javaRuntime")
             Logger.appendToLog("Info: Account: ${account.username} (${account.accountType})")
             Logger.appendToLog("---------\r\n")

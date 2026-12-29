@@ -9,16 +9,21 @@ import com.treelaunch.zalith.setting.AllSettings
  * [FCL DriverPlugin.kt](https://github.com/FCL-Team/FoldCraftLauncher/blob/main/FCLauncher/src/main/java/com/tungsten/fclauncher/plugins/DriverPlugin.kt)
  */
 object DriverPluginManager {
-    private val driverList: MutableList<Driver> = mutableListOf()
+    // Rebuilt on the plugin-loader thread while settings UI reads it.
+    private val driverList: MutableList<Driver> = java.util.concurrent.CopyOnWriteArrayList()
 
     @JvmStatic
     fun getDriverNameList(): List<String> = driverList.map { it.driver }
 
+    @Volatile
     private lateinit var currentDriver: Driver
 
     @JvmStatic
     fun setDriverByName(driverName: String) {
-        currentDriver = driverList.find { it.driver == driverName } ?: driverList[0]
+        // Before the first background scan finishes the list can be empty; indexing
+        // [0] there crashed the game process instead of keeping the default driver.
+        val selected = driverList.find { it.driver == driverName } ?: driverList.firstOrNull()
+        if (selected != null) currentDriver = selected
     }
 
     @JvmStatic

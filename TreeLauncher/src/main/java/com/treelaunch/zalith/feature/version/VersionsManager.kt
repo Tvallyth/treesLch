@@ -26,24 +26,44 @@ import net.kdt.pojavlaunch.Tools
 import org.apache.commons.io.FileUtils
 import org.greenrobot.eventbus.EventBus
 import java.io.File
-import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * 所有版本管理者
  * @see Version
  */
 object VersionsManager {
-    private val versions = CopyOnWriteArrayList<Version>()
+    /**
+     * Immutable view of the version list plus the selected version name, swapped in
+     * one volatile write when a refresh finishes. Readers (Play button, home screen)
+     * take this reference once, so they can never observe the half-cleared list the
+     * old refresh exposed while it rebuilt `versions` in place on a background
+     * thread — that race made Play intermittently report "no version" or launch a
+     * different version than the one shown.
+     */
+    private data class Snapshot(val versions: List<Version>, val currentVersionName: String?)
+
+    @Volatile
+    private var snapshot: Snapshot = Snapshot(emptyList(), null)
+
+    private val versions: List<Version> get() = snapshot.versions
 
     /**
      * @return 获取当前的游戏信息
      */
+    @Volatile
     lateinit var currentGameInfo: CurrentGameInfo
         private set
 
     private val coroutineScope = CoroutineScope(Dispatchers.IO + CoroutineName("VersionsManager"))
     private val refreshMutex = Mutex()
+    @Volatile
     private var isRefreshing: Boolean = false
+    /** A refresh asked for while one was running; coalesced into one follow-up. */
+    @Volatile
+    private var pendingRefresh: Boolean = false
+    @Volatile
+    private var pendingRefreshVersionInfo: Boolean = false
+    @Volatile
     private var lastRefreshTime = 0L
 
     /**
@@ -74,10 +94,24 @@ object VersionsManager {
      */
     fun refresh(tag: String, refreshVersionInfo: Boolean = false) {
         Logging.i("VersionsManager", "$tag initiated the refresh version task")
+        if (isRefreshing) {
+            // Coalesce instead of queueing a pile of full rescans behind the mutex.
+            pendingRefresh = true
+            pendingRefreshVersionInfo = pendingRefreshVersionInfo || refreshVersionInfo
+            return
+        }
         coroutineScope.launch {
             refreshMutex.withLock {
-                lastRefreshTime = ZHTools.getCurrentTimeMillis()
-                handleRefreshOperation(refreshVersionInfo)
+                var again = true
+                var refreshInfo = refreshVersionInfo
+                while (again) {
+                    lastRefreshTime = ZHTools.getCurrentTimeMillis()
+                    handleRefreshOperation(refreshInfo)
+                    again = pendingRefresh
+                    refreshInfo = pendingRefreshVersionInfo
+                    pendingRefresh = false
+                    pendingRefreshVersionInfo = false
+                }
             }
         }
     }
@@ -85,33 +119,40 @@ object VersionsManager {
     private fun handleRefreshOperation(refreshVersionInfo: Boolean) {
         isRefreshing = true
         EventBus.getDefault().post(RefreshVersionsEvent(START))
-
-        versions.clear()
-
-        val versionsHome: String = ProfilePathHome.getVersionsHome()
-        File(versionsHome).listFiles()?.forEach { versionFile ->
-            runCatching {
-                processVersionFile(versionsHome, versionFile, refreshVersionInfo)
+        try {
+            // Build the new list privately; publish it in one atomic swap below.
+            val refreshed = mutableListOf<Version>()
+            val versionsHome: String = ProfilePathHome.getVersionsHome()
+            File(versionsHome).listFiles()?.forEach { versionFile ->
+                runCatching {
+                    processVersionFile(versionsHome, versionFile, refreshVersionInfo, refreshed)
+                }
             }
+
+            refreshed.sortWith { o1, o2 ->
+                var sort = -SortStrings.compareClassVersions(
+                    o1.getVersionInfo()?.minecraftVersion ?: o1.getVersionName(),
+                    o2.getVersionInfo()?.minecraftVersion ?: o2.getVersionName()
+                )
+                if (sort == 0) sort = SortStrings.compareChar(o1.getVersionName(), o2.getVersionName())
+                sort
+            }
+
+            currentGameInfo = CurrentGameInfo.refreshCurrentInfo()
+            snapshot = Snapshot(refreshed.toList(), currentGameInfo.version)
+        } finally {
+            //使用事件通知版本已刷新
+            EventBus.getDefault().post(RefreshVersionsEvent(END))
+            isRefreshing = false
         }
-
-        versions.sortWith { o1, o2 ->
-            var sort = -SortStrings.compareClassVersions(
-                o1.getVersionInfo()?.minecraftVersion ?: o1.getVersionName(),
-                o2.getVersionInfo()?.minecraftVersion ?: o2.getVersionName()
-            )
-            if (sort == 0) sort = SortStrings.compareChar(o1.getVersionName(), o2.getVersionName())
-            sort
-        }
-
-        currentGameInfo = CurrentGameInfo.refreshCurrentInfo()
-
-        //使用事件通知版本已刷新
-        EventBus.getDefault().post(RefreshVersionsEvent(END))
-        isRefreshing = false
     }
 
-    private fun processVersionFile(versionsHome: String, versionFile: File, refreshVersionInfo: Boolean) {
+    private fun processVersionFile(
+        versionsHome: String,
+        versionFile: File,
+        refreshVersionInfo: Boolean,
+        into: MutableList<Version>
+    ) {
         if (versionFile.exists() && versionFile.isDirectory) {
             var isVersion = false
 
@@ -134,7 +175,7 @@ object VersionsManager {
                 versionConfig,
                 isVersion
             )
-            versions.add(version)
+            into.add(version)
 
             Logging.i("VersionsManager", "Identified and added version: ${version.getVersionName()}, " +
                     "Path: (${version.getVersionPath()}), " +
@@ -146,20 +187,23 @@ object VersionsManager {
      * @return 获取当前的版本
      */
     fun getCurrentVersion(): Version? {
-        if (versions.isEmpty()) return null
+        // One atomic snapshot for the whole decision: list and selection always agree,
+        // even if a refresh publishes a new snapshot mid-call.
+        val current = snapshot
+        if (current.versions.isEmpty()) return null
 
         fun returnVersionByFirst(): Version? {
-            return versions.find { it.isValid() }?.apply {
+            return current.versions.find { it.isValid() }?.apply {
                 //确保版本有效
                 saveCurrentVersion(getVersionName())
             }
         }
 
         return runCatching {
-            val versionString = currentGameInfo.version
-            getVersion(versionString) ?: run {
-                return returnVersionByFirst()
-            }
+            val versionString = current.currentVersionName
+                ?: currentGameInfo.version
+            current.versions.find { it.getVersionName() == versionString && it.isValid() }
+                ?: returnVersionByFirst()
         }.getOrElse { e ->
             Logging.e("Get Current Version", Tools.printToString(e))
             returnVersionByFirst()
@@ -205,12 +249,15 @@ object VersionsManager {
     /**
      * 保存当前选择的版本
      */
+    @Synchronized
     fun saveCurrentVersion(versionName: String) {
         runCatching {
             currentGameInfo.apply {
                 version = versionName
                 saveCurrentInfo()
             }
+            // Keep the published snapshot's selection in step, atomically.
+            snapshot = snapshot.copy(currentVersionName = versionName)
         }.onFailure { e -> Logging.e("Save Current Version", Tools.printToString(e)) }
     }
 

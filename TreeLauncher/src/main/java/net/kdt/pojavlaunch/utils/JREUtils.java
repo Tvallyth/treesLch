@@ -341,7 +341,10 @@ public final class JREUtils {
         }
 
         for (Map.Entry<String, String> env : envMap.entrySet()) {
-            Logger.appendToLog("Added custom env: " + env.getKey() + "=" + env.getValue());
+            // Env values can carry tokens (custom_env.txt, renderer plugin env);
+            // only the masked form may reach the shared log file.
+            Logger.appendToLog("Added custom env: " + env.getKey() + "="
+                    + LogRedactor.maskEnvValue(env.getKey(), env.getValue()));
             try {
                 Os.setenv(env.getKey(), env.getValue(), true);
             }catch (NullPointerException exception){
@@ -409,12 +412,13 @@ public final class JREUtils {
 
         userArgs.addAll(JVMArgs);
         activity.runOnUiThread(() -> Toast.makeText(activity, activity.getString(R.string.autoram_info_msg, AllSettings.getRamAllocation().getValue().getValue()), Toast.LENGTH_SHORT).show());
-        for (int i = 0; i < userArgs.size(); i++) {
-            String arg = userArgs.get(i);
-            if (arg.startsWith("--accessToken")) {
-                i += 1;
-            }
-            Logger.appendToLog("JVMArg: " + arg);
+        String previousArg = null;
+        for (String arg : userArgs) {
+            // Covers --accessToken=<token>, --access-token <token> and every other
+            // credential spelling; the old loop logged the = form in clear text.
+            String safeArg = LogRedactor.redactArg(previousArg, arg);
+            if (safeArg != null) Logger.appendToLog("JVMArg: " + safeArg);
+            previousArg = arg;
         }
 
         setupExitMethod(activity.getApplication());
@@ -506,7 +510,7 @@ public final class JREUtils {
             if (add)
                 additionalArguments.add(arg);
             else
-                Logging.i("ArgProcessor","Arg skipped: "+arg);
+                Logging.i("ArgProcessor","Arg skipped: "+LogRedactor.redact(arg));
         }
 
         //Add all the arguments
@@ -563,7 +567,7 @@ public final class JREUtils {
                     }
                     parsedArguments.add(parsedSubString);
                 }
-                else Logging.w("JAVA ARGS PARSER", "Removed improper arguments: " + parsedSubString);
+                else Logging.w("JAVA ARGS PARSER", "Removed improper arguments: " + LogRedactor.redact(parsedSubString));
             }
         }
         return parsedArguments;

@@ -11,7 +11,6 @@ import com.treelaunch.zalith.databinding.ItemLocalRendererViewBinding
 import com.treelaunch.zalith.plugins.PluginLoader
 import com.treelaunch.zalith.plugins.renderer.LocalRendererPlugin
 import com.treelaunch.zalith.plugins.renderer.RendererPluginManager
-import com.treelaunch.zalith.renderer.Renderers
 import org.apache.commons.io.FileUtils
 
 class LocalRendererPluginDialog(
@@ -56,7 +55,9 @@ class LocalRendererPluginDialog(
                             .setWarning()
                             .setConfirmClickListener {
                                 FileUtils.deleteQuietly(renderer.folderPath)
-                                Renderers.init(true)
+                                // Async rescan; deleting the folder changes the plugin
+                                // signature, so the registry is rebuilt in the background.
+                                // Wiping Renderers here would leave it empty until then.
                                 PluginLoader.loadAllPlugins(root.context, true)
                                 if (RendererPluginManager.getAllLocalRendererList().isNotEmpty()) {
                                     notifyDataSetChanged()

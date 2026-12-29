@@ -53,7 +53,7 @@
          above transparent and the work is done by the two rims: a dark outer hairline that
          separates the pane from the backdrop, and a bright inner hairline that catches the light
          along the edge. Higher alpha here is exactly what turned the old panes into grey pills. -->
-    <color name="glass_surface_top">#38FFFFFF</color>
+    <color name="glass_surface_top">#1FFFFFFF</color>
     <color name="glass_surface_bottom">#0AFFFFFF</color>
     <color name="glass_surface_selected_top">#33FFFFFF</color>
     <color name="glass_surface_selected_bottom">#1FFFFFFF</color>
@@ -64,8 +64,8 @@
     <color name="glass_scrim">#12000000</color>
     <color name="glass_selected_stroke">#66FFFFFF</color>
     <color name="glass_rim_outer">#8C1A2433</color>
-    <color name="glass_rim_inner">#99FFFFFF</color>
-    <color name="glass_sheen">#1AFFFFFF</color>
+    <color name="glass_rim_inner">#40FFFFFF</color>
+    <color name="glass_sheen">#0FFFFFFF</color>
     <color name="glass_shade">#08000000</color>
 
     <!-- Ambient backdrop: the default surface when no wallpaper is set. It deliberately has a
@@ -85,4 +85,11 @@
     <color name="glass_fill">#B3F2FAFF</color>
     <color name="glass_fill_selected">#C7DCEAF6</color>
     <color name="content_scrim">#1A1F1F26</color>
+    <!-- About panels: near-opaque warm paper with a muted green-grey outline, so the
+         card stays readable and separate on a bright backdrop instead of blending
+         into it. The white rim/sheen above were lowered for the same reason. -->
+    <color name="about_card_fill">#F7FAF6</color>
+    <color name="about_card_stroke">#59343F36</color>
+    <color name="about_panel_fill">#E9F0EA</color>
+    <color name="about_sheen">#14FFFFFF</color>
 </resources>

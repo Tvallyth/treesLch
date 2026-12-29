@@ -150,6 +150,29 @@ if tap_text "About"; then
 fi
 shot "14-home-after-skin-about"
 
+# Stage-1 lifecycle stress: hammer HOME -> resume. Plugin scanning must stay
+# off the main thread and coalesce, so resumes stay responsive and crash-free.
+for i in 1 2 3 4 5; do
+  adb shell input keyevent 3 || true   # HOME
+  sleep 1
+  adb shell am start -n "$PKG/$ACT" >/dev/null 2>&1 || true
+  sleep 2
+  alive && echo "alive after resume cycle $i" || echo "NOT alive after resume cycle $i"
+done
+shot "15-home-after-resume-stress"
+dump_ui "after-resume-stress"
+# Plugin-scan evidence: background scans + cache hits, and no token-shaped
+# strings in logcat (accessToken=<value> must never be logged).
+adb logcat -d > "$OUT/logcat-after-stress.txt" 2>&1 || true
+grep -E "PluginLoader|Plugin scan|Plugin set unchanged" "$OUT/logcat-after-stress.txt" > "$OUT/plugin-scan.txt" || true
+cat "$OUT/plugin-scan.txt" || true
+if grep -Eq -- "--accessToken=[A-Za-z0-9._-]{8,}|--access-token=[A-Za-z0-9._-]{8,}" "$OUT/logcat-after-stress.txt"; then
+  echo "::error::access token found in logcat"
+  echo "TOKEN LEAK IN LOGCAT" > "$OUT/token-leak.txt"
+else
+  echo "no access token in logcat" | tee "$OUT/token-leak.txt"
+fi
+
 # Walk main screens (labels guessed from launcher UI; best-effort).
 for label in Account Accounts Profile Settings Download Downloads Versions Home; do
   if tap_text "$label"; then
@@ -199,5 +222,6 @@ shot "50-final"
 FAIL=0
 if ! alive; then echo "::error::app process not alive at end"; FAIL=1; fi
 if grep -A3 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -q "treelaunch"; then echo "::error::FATAL EXCEPTION in app"; FAIL=1; fi
+if grep -q "TOKEN LEAK" "$OUT/token-leak.txt" 2>/dev/null; then FAIL=1; fi
 ls -la "$OUT"
 exit $FAIL

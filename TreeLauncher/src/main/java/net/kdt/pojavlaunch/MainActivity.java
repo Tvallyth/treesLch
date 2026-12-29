@@ -193,7 +193,23 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
             binding.mainTouchCharInput.setCharacterSender(new LwjglCharSender());
 
             Logging.i("RdrDebug","__P_renderer=" + minecraftVersion.getRenderer());
-            Renderers.INSTANCE.setCurrentRenderer(this, minecraftVersion.getRenderer(), false);
+            // Plugin scan runs in the background (never on resume in this :game
+            // process); wait for the initial load so a plugin renderer is registered
+            // before it is selected. Bounded, and only once at game start.
+            com.treelaunch.zalith.plugins.PluginLoader.awaitLoaded(10000L);
+            boolean rendererFound = Renderers.INSTANCE.setCurrentRenderer(
+                    this, minecraftVersion.getRenderer(), false);
+            if (!rendererFound) {
+                // Selected plugin is not installed: fall back loudly, not silently.
+                Renderers.INSTANCE.setCurrentRenderer(this, minecraftVersion.getRenderer(), true);
+                kotlin.Pair<String, String> fallback = Renderers.INSTANCE.consumeFallback();
+                String warning = getString(R.string.renderer_fallback_warning,
+                        minecraftVersion.getRenderer(),
+                        fallback != null ? fallback.getSecond() : "GL4ES");
+                Logging.w("MainActivity", warning);
+                Logger.appendToLog("WARNING: " + warning);
+                android.widget.Toast.makeText(this, warning, android.widget.Toast.LENGTH_LONG).show();
+            }
             DriverPluginManager.setDriverByName(minecraftVersion.getDriver());
 
             setTitle("Minecraft " + minecraftVersion.getVersionName());

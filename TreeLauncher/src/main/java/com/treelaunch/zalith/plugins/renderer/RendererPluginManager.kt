@@ -21,15 +21,19 @@ import java.util.zip.ZipFile
  * [FCL Renderer Plugin](https://github.com/FCL-Team/FCLRendererPlugin)
  */
 object RendererPluginManager {
-    private val rendererPluginList: MutableList<RendererPlugin> = mutableListOf()
-    private val apkRendererPluginList: MutableList<ApkRendererPlugin> = mutableListOf()
-    private val localRendererPluginList: MutableList<LocalRendererPlugin> = mutableListOf()
+    // Rebuilt on the plugin-loader thread while the UI/game reads them.
+    private val rendererPluginList: MutableList<RendererPlugin> =
+        java.util.concurrent.CopyOnWriteArrayList()
+    private val apkRendererPluginList: MutableList<ApkRendererPlugin> =
+        java.util.concurrent.CopyOnWriteArrayList()
+    private val localRendererPluginList: MutableList<LocalRendererPlugin> =
+        java.util.concurrent.CopyOnWriteArrayList()
 
     /**
      * 获取当前渲染器插件加载的所有渲染器
      */
     @JvmStatic
-    fun getRendererList() = rendererPluginList
+    fun getRendererList(): List<RendererPlugin> = rendererPluginList.toList()
 
     /**
      * 移除某些已加载的渲染器
@@ -43,7 +47,7 @@ object RendererPluginManager {
      * 获取当前本地渲染器插件加载的所有渲染器
      */
     @JvmStatic
-    fun getAllLocalRendererList() = localRendererPluginList
+    fun getAllLocalRendererList(): List<LocalRendererPlugin> = localRendererPluginList.toList()
 
     /**
      * @return 是可用的

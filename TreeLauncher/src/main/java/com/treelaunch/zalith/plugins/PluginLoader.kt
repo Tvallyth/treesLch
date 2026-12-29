@@ -1,9 +1,13 @@
 package com.treelaunch.zalith.plugins
 
 import android.annotation.SuppressLint
+import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.os.Build
+import com.treelaunch.zalith.feature.log.Logging
 import com.treelaunch.zalith.plugins.driver.DriverPluginManager
 import com.treelaunch.zalith.plugins.renderer.RendererPlugin
 import com.treelaunch.zalith.plugins.renderer.RendererPluginManager
@@ -11,68 +15,192 @@ import com.treelaunch.zalith.renderer.RendererInterface
 import com.treelaunch.zalith.renderer.Renderers
 import com.treelaunch.zalith.utils.path.PathManager
 import org.apache.commons.io.FileUtils
+import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
- * 统一插件的加载，保证仅获取一次应用列表
+ * Unified plugin loading.
+ *
+ * Stage-1 foundation fix: scanning every installed app, parsing plugin
+ * metadata and resetting the renderer registry used to run synchronously on
+ * the main thread from BaseActivity.onResume(), so every resume paid the
+ * full PackageManager scan and the UI janked. The scan now runs on a single
+ * background thread, concurrent resume requests are coalesced into at most
+ * one follow-up scan, and a signature of the plugin candidates is cached:
+ * when nothing was installed/removed/updated the registry is left untouched
+ * instead of being torn down and rebuilt. Callers that genuinely need the
+ * registry (game launch) wait with [awaitLoaded] instead of scanning inline.
  */
 object PluginLoader {
-    private var isInitialized: Boolean = false
     private const val PACKAGE_FLAGS =
         PackageManager.GET_META_DATA or PackageManager.GET_SHARED_LIBRARY_FILES
 
+    private val knownPluginPackages = listOf(
+        "com.fcl.plugin.mobileglues",
+        "com.bzlzhh.plugin.ngg",
+        "com.bzlzhh.plugin.ngg.angleless"
+    )
+
+    private val executor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "plugin-loader").apply { isDaemon = true }
+    }
+
+    private val stateLock = Object()
+
+    @Volatile
+    private var isInitialized: Boolean = false
+
+    @Volatile
+    private var scanning: Boolean = false
+
+    /** A resume arrived while a scan was running; run exactly one more scan. */
+    private var pendingForce: Boolean = false
+    private var pendingContext: Context? = null
+
+    /** Signature of the candidates the current registry was built from. */
+    @Volatile
+    private var lastSignature: String? = null
+
+    /** True in the :game process, where a resume must never trigger a scan. */
     @JvmStatic
-    @SuppressLint("QueryPermissionsNeeded")
+    fun isGameProcess(): Boolean {
+        val processName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            Application.getProcessName()
+        } else {
+            runCatching {
+                val activityThread = Class.forName("android.app.ActivityThread")
+                activityThread.getMethod("currentProcessName").invoke(null) as? String
+            }.getOrNull()
+        }
+        return processName?.endsWith(":game") == true
+    }
+
+    /**
+     * Request a plugin scan. Always asynchronous and safe to call from the
+     * main thread on every resume: repeat calls while a scan is running are
+     * coalesced, and an unchanged plugin set is a cache hit.
+     */
+    @JvmStatic
     fun loadAllPlugins(context: Context, force: Boolean = false) {
         if (isInitialized && !force) return
-        isInitialized = true
+        val appContext = context.applicationContext ?: context
+        synchronized(stateLock) {
+            if (scanning) {
+                pendingForce = pendingForce || force
+                pendingContext = appContext
+                return
+            }
+            scanning = true
+        }
+        executor.execute { runScanLoop(appContext, force) }
+    }
 
-        // A forced reload (plugin installed/uninstalled while the app is alive) must also reset
-        // the Renderers registry. Otherwise stale plugin renderers stay registered: addRenderer()
-        // rejects the new instance by unique id, leaving paths pointing at an old nativeLibraryDir.
-        val previousRendererId = if (force) {
-            runCatching { Renderers.getCurrentRenderer().getUniqueIdentifier() }.getOrNull()
-        } else null
-        if (force) Renderers.init(true)
-
-        DriverPluginManager.initDriver(context, force)
-        if (force) RendererPluginManager.clearPlugin()
-
-        val queryIntentActivities =
-            context.packageManager.queryIntentActivities(
-                Intent("android.intent.action.MAIN"),
-                PACKAGE_FLAGS
-            )
-        val seenPackages = mutableSetOf<String>()
-        queryIntentActivities.forEach {
-            val applicationInfo = it.activityInfo.applicationInfo
-            if (seenPackages.add(applicationInfo.packageName)) {
-                DriverPluginManager.parsePlugin(applicationInfo)
-                RendererPluginManager.parseApkPlugin(context, applicationInfo)
+    /**
+     * Block until no scan is running (or [timeoutMs] elapses). For launch
+     * paths that must pick a renderer from a complete registry; never call
+     * this from a resume path.
+     *
+     * @return true when the registry is settled.
+     */
+    @JvmStatic
+    fun awaitLoaded(timeoutMs: Long = 10_000L): Boolean {
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
+        synchronized(stateLock) {
+            while (scanning) {
+                val remainingMs = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime())
+                if (remainingMs <= 0) {
+                    Logging.w("PluginLoader", "Timed out waiting for plugin scan")
+                    return false
+                }
+                stateLock.wait(remainingMs)
             }
         }
-        // Renderer plugins may have no MAIN activity; probe known packages directly
-        // (declared in <queries>) so MobileGlues is found on Android 11+.
-        for (pkg in listOf(
-            "com.fcl.plugin.mobileglues",
-            "com.bzlzhh.plugin.ngg",
-            "com.bzlzhh.plugin.ngg.angleless"
-        )) {
-            if (pkg in seenPackages) continue
+        return true
+    }
+
+    private fun runScanLoop(firstContext: Context, firstForce: Boolean) {
+        var context = firstContext
+        var force = firstForce
+        while (true) {
+            try {
+                scan(context, force)
+            } catch (t: Throwable) {
+                // A broken plugin or PackageManager hiccup must never take the
+                // launcher down with it; the previous registry stays usable.
+                Logging.e("PluginLoader", "Plugin scan failed", t)
+            }
+            synchronized(stateLock) {
+                if (pendingContext == null) {
+                    scanning = false
+                    stateLock.notifyAll()
+                    return
+                }
+                context = pendingContext!!
+                force = pendingForce
+                pendingContext = null
+                pendingForce = false
+            }
+        }
+    }
+
+    @SuppressLint("QueryPermissionsNeeded")
+    private fun scan(context: Context, force: Boolean) {
+        val startedAt = System.nanoTime()
+
+        // Collect candidates first (background thread): only apps that carry
+        // plugin metadata, plus the known renderer packages that may have no
+        // MAIN activity and must be probed directly (declared in <queries>).
+        val candidates = LinkedHashMap<String, ApplicationInfo>()
+        context.packageManager.queryIntentActivities(
+            Intent("android.intent.action.MAIN"),
+            PACKAGE_FLAGS
+        ).forEach { resolveInfo ->
+            val info = resolveInfo.activityInfo.applicationInfo
+            if (info.packageName !in candidates && isPluginCandidate(info)) {
+                candidates[info.packageName] = info
+            }
+        }
+        for (pkg in knownPluginPackages) {
+            if (pkg in candidates) continue
             runCatching {
                 context.packageManager.getPackageInfo(pkg, PACKAGE_FLAGS).applicationInfo
-            }.getOrNull()?.let { applicationInfo ->
-                DriverPluginManager.parsePlugin(applicationInfo)
-                RendererPluginManager.parseApkPlugin(context, applicationInfo)
-            }
+            }.getOrNull()?.let { candidates[pkg] = it }
+        }
+        val localPluginFiles = PathManager.DIR_INSTALLED_RENDERER_PLUGIN.listFiles()
+            ?.sortedBy { it.name }
+            .orEmpty()
+
+        val signature = buildSignature(candidates.values, localPluginFiles)
+        if (isInitialized && signature == lastSignature) {
+            Logging.i(
+                "PluginLoader",
+                "Plugin set unchanged (${candidates.size} candidates), registry kept " +
+                    "(${elapsedMs(startedAt)} ms, background)"
+            )
+            return
         }
 
-        //尝试解析本地渲染器插件
-        PathManager.DIR_INSTALLED_RENDERER_PLUGIN.listFiles()?.let { files ->
-            files.forEach { file ->
-                if (!(file.isDirectory && RendererPluginManager.parseLocalPlugin(context, file))) {
-                    //不符合要求的渲染器插件，将被删除！
-                    FileUtils.deleteQuietly(file)
-                }
+        // A forced reload (plugin installed/uninstalled while the app is alive)
+        // must also reset the Renderers registry. Otherwise stale plugin
+        // renderers stay registered: addRenderer() rejects the new instance by
+        // unique id, leaving paths pointing at an old nativeLibraryDir.
+        val previousRendererId = if (isInitialized) {
+            runCatching { Renderers.getCurrentRenderer().getUniqueIdentifier() }.getOrNull()
+        } else null
+        Renderers.init(true)
+        DriverPluginManager.initDriver(context, true)
+        RendererPluginManager.clearPlugin()
+
+        candidates.values.forEach { info ->
+            DriverPluginManager.parsePlugin(info)
+            RendererPluginManager.parseApkPlugin(context, info)
+        }
+
+        // Local renderer plugins; anything that does not parse is removed.
+        localPluginFiles.forEach { file ->
+            if (!(file.isDirectory && RendererPluginManager.parseLocalPlugin(context, file))) {
+                FileUtils.deleteQuietly(file)
             }
         }
 
@@ -101,8 +229,48 @@ object PluginLoader {
             if (failedToLoadList.isNotEmpty()) RendererPluginManager.removeRenderer(failedToLoadList)
         }
 
-        if (force && previousRendererId != null) {
+        if (previousRendererId != null) {
             runCatching { Renderers.setCurrentRenderer(context, previousRendererId) }
         }
+
+        lastSignature = signature
+        isInitialized = true
+        Logging.i(
+            "PluginLoader",
+            "Plugin scan done: ${candidates.size} candidates, " +
+                "${RendererPluginManager.getRendererList().size} renderer plugins " +
+                "(${elapsedMs(startedAt)} ms, background)"
+        )
     }
+
+    private fun isPluginCandidate(info: ApplicationInfo): Boolean {
+        if (info.packageName in knownPluginPackages) return true
+        val metaData = info.metaData ?: return false
+        return metaData.getBoolean("fclPlugin", false) ||
+            metaData.getBoolean("zalithRendererPlugin", false) ||
+            metaData.getInt("fclPlugin_V2", 0) != 0
+    }
+
+    /**
+     * Identity of the plugin set. sourceDir changes on every update/reinstall,
+     * so an updated plugin invalidates the cache even with the same package.
+     */
+    private fun buildSignature(candidates: Collection<ApplicationInfo>, localFiles: List<File>): String {
+        val builder = StringBuilder()
+        candidates.sortedBy { it.packageName }.forEach { info ->
+            builder.append(info.packageName).append('|')
+                .append(info.sourceDir).append('|')
+                .append(info.nativeLibraryDir).append(';')
+        }
+        localFiles.forEach { file ->
+            builder.append(file.name).append('|')
+                .append(file.lastModified()).append('|')
+                .append(if (file.isDirectory) file.list()?.size ?: 0 else file.length())
+                .append(';')
+        }
+        return builder.toString()
+    }
+
+    private fun elapsedMs(startedAtNanos: Long): Long =
+        TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAtNanos)
 }

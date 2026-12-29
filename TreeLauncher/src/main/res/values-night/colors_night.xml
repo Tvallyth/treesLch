@@ -46,7 +46,7 @@
 
     <!-- Liquid glass surfaces. Same recipe as the light theme: near-transparent tint, dark outer
          rim to separate the pane from the backdrop, bright inner rim for the edge highlight. -->
-    <color name="glass_surface_top">#2EFFFFFF</color>
+    <color name="glass_surface_top">#1AFFFFFF</color>
     <color name="glass_surface_bottom">#0AFFFFFF</color>
     <color name="glass_surface_selected_top">#2EFFFFFF</color>
     <color name="glass_surface_selected_bottom">#1AFFFFFF</color>
@@ -57,8 +57,8 @@
     <color name="glass_scrim">#1A000000</color>
     <color name="glass_selected_stroke">#66FFFFFF</color>
     <color name="glass_rim_outer">#8CFFFFFF</color>
-    <color name="glass_rim_inner">#66FFFFFF</color>
-    <color name="glass_sheen">#1AFFFFFF</color>
+    <color name="glass_rim_inner">#33FFFFFF</color>
+    <color name="glass_sheen">#0DFFFFFF</color>
     <color name="glass_shade">#1A000000</color>
 
     <!-- Ambient backdrop: a dark field with a real falloff so the panes have light to refract
@@ -73,4 +73,8 @@
     <color name="glass_fill">#A60B101B</color>
     <color name="glass_fill_selected">#BF172233</color>
     <color name="content_scrim">#26000000</color>
+    <color name="about_card_fill">#F2141B16</color>
+    <color name="about_card_stroke">#4D9DB8A6</color>
+    <color name="about_panel_fill">#E61A241D</color>
+    <color name="about_sheen">#0DFFFFFF</color>
 </resources>

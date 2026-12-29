@@ -452,7 +452,9 @@ public class JavaGUILauncherActivity extends BaseActivity implements View.OnTouc
                 Collections.reverse(javaArgList);
             }
     
-            Logger.appendToLog("Info: Java arguments: " + Arrays.toString(javaArgList.toArray(new String[0])));
+            Logger.appendToLog("Info: Java arguments: "
+                    + net.kdt.pojavlaunch.utils.LogRedactor.redact(
+                            Arrays.toString(javaArgList.toArray(new String[0]))));
     
             JREUtils.launchWithUtils(this, runtime, null, javaArgList, AllSettings.getJavaArgs().getValue());
         } catch (Throwable th) {

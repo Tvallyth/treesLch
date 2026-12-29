@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  About card surface (Zalith-style info card, Tree Launcher colours).
+
+  Unlike the general glass card this fill is near-opaque: the About text sits
+  on a bright backdrop and a translucent pane blended into it, making the
+  panel hard to read. The outline is a muted green-grey hairline (no bright
+  white rim) and the top sheen is kept very low, so the edge separates the
+  panel without glowing.
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="@dimen/_16sdp" />
+            <solid android:color="@color/about_card_fill" />
+            <stroke
+                android:width="1dp"
+                android:color="@color/about_card_stroke" />
+        </shape>
+    </item>
+    <item
+        android:bottom="1dp"
+        android:left="1dp"
+        android:right="1dp"
+        android:top="1dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="@dimen/_15sdp" />
+            <gradient
+                android:angle="270"
+                android:endColor="@android:color/transparent"
+                android:startColor="@color/about_sheen"
+                android:type="linear" />
+        </shape>
+    </item>
+</layer-list>

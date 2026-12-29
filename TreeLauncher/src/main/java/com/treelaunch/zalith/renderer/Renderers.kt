@@ -14,11 +14,33 @@ import net.kdt.pojavlaunch.Tools
  * 启动器所有渲染器总管理者，启动器内置的渲染器与渲染器插件加载的渲染器，都会加载到这里
  */
 object Renderers {
-    private val renderers: MutableList<RendererInterface> = mutableListOf()
+    // The plugin scan now rebuilds this registry on a background thread while the UI
+    // reads it, so the list is copy-on-write and the scalar state is volatile.
+    private val renderers: MutableList<RendererInterface> =
+        java.util.concurrent.CopyOnWriteArrayList()
+    @Volatile
     private var compatibleRenderers: Pair<RenderersList, MutableList<RendererInterface>>? = null
+    @Volatile
     private var currentRenderer: RendererInterface? = null
+    @Volatile
     private var isInitialized: Boolean = false
 
+    /**
+     * Set when the requested renderer was not installed/compatible and a fallback
+     * (GL4ES, the first compatible renderer) was silently substituted before.
+     * Launch code reads and clears this to warn the user instead of staying quiet.
+     */
+    @Volatile
+    var lastFallback: Pair<String, String>? = null
+        private set
+
+    fun consumeFallback(): Pair<String, String>? {
+        val fallback = lastFallback
+        lastFallback = null
+        return fallback
+    }
+
+    @Synchronized
     fun init(reset: Boolean = false) {
         if (isInitialized && !reset) return
         isInitialized = true
@@ -47,7 +69,7 @@ object Renderers {
         val deviceHasZinkBinary = !(Architecture.is32BitsDevice() && Architecture.isx86Device())
 
         val compatibleRenderers1: MutableList<RendererInterface> = mutableListOf()
-        renderers.forEach { renderer ->
+        renderers.toList().forEach { renderer ->
             if (renderer.getRendererId().contains("vulkan") && !deviceHasVulkan) return@forEach
             if (renderer.getRendererId().contains("zink") && !deviceHasZinkBinary) return@forEach
             compatibleRenderers1.add(renderer)
@@ -79,6 +101,7 @@ object Renderers {
      * 加入单个渲染器
      */
     @JvmStatic
+    @Synchronized
     fun addRenderer(renderer: RendererInterface): Boolean {
         return if (this.renderers.any { it.getUniqueIdentifier() == renderer.getUniqueIdentifier() }) {
             Logging.w("Renderers", "The unique identifier of this renderer (${renderer.getRendererName()} - ${renderer.getUniqueIdentifier()}) conflicts with an already loaded renderer. " +
@@ -97,16 +120,42 @@ object Renderers {
      * @param uniqueIdentifier 渲染器的唯一标识符，用于找到当前想要设置的渲染器
      * @param retryToFirstOnFailure 如果未找到匹配的渲染器，是否跳回渲染器列表的首个渲染器
      */
-    fun setCurrentRenderer(context: Context, uniqueIdentifier: String, retryToFirstOnFailure: Boolean = true) {
+    /**
+     * @return true when [uniqueIdentifier] itself was selected; false when it is not
+     * installed/compatible and a fallback (or nothing) was selected instead. The
+     * fallback is recorded in [lastFallback] and logged loudly: silently dropping a
+     * MobileGlues/NGG selection to GL4ES made games slow for no visible reason.
+     */
+    @Synchronized
+    fun setCurrentRenderer(context: Context, uniqueIdentifier: String, retryToFirstOnFailure: Boolean = true): Boolean {
         if (!isInitialized) throw IllegalStateException("Uninitialized renderer!")
         val compatibleRenderers = getCompatibleRenderers(context).second
-        currentRenderer = compatibleRenderers.find { it.getUniqueIdentifier() == uniqueIdentifier } ?: run {
-            if (retryToFirstOnFailure) {
-                val renderer = compatibleRenderers[0]
-                Logging.w("Renderers", "Incompatible renderer $uniqueIdentifier will be replaced with ${renderer.getUniqueIdentifier()} (${renderer.getRendererName()})")
-                renderer
-            } else null
+        val found = compatibleRenderers.find { it.getUniqueIdentifier() == uniqueIdentifier }
+        if (found != null) {
+            currentRenderer = found
+            lastFallback = null
+            return true
         }
+        if (retryToFirstOnFailure && compatibleRenderers.isNotEmpty()) {
+            val renderer = compatibleRenderers[0]
+            currentRenderer = renderer
+            lastFallback = uniqueIdentifier to renderer.getRendererName()
+            Logging.w(
+                "Renderers",
+                "WARNING: selected renderer '$uniqueIdentifier' is not installed or not " +
+                    "compatible; falling back to ${renderer.getRendererName()} " +
+                    "(${renderer.getUniqueIdentifier()}). Install the plugin again or " +
+                    "pick another renderer in settings."
+            )
+        } else {
+            currentRenderer = null
+            lastFallback = uniqueIdentifier to "none"
+            Logging.w(
+                "Renderers",
+                "WARNING: selected renderer '$uniqueIdentifier' is not installed or not compatible"
+            )
+        }
+        return false
     }
 
     /**
