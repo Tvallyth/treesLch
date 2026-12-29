@@ -140,6 +140,11 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
         if (selectedId == null) SkinLibrary.list().firstOrNull()?.let { select(it) }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (_binding != null) binding.skinPreview.start()
+    }
+
     override fun onPause() {
         // Leaving the Skins screen (including launching the game) stops the
         // 3D preview completely: no frames, no thread, nothing in background.
@@ -240,7 +245,7 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
             file?.let { SkinDecoder.decode(it) }
         }.ended(TaskExecutors.getAndroidUI()) { source ->
             if (viewAlive && generation == previewGeneration && selectedId == entry.id) {
-                binding.skinPreview.setSkin(source, model)
+                binding.skinPreview.setSkin(source, model, entry.name)
             }
         }.onThrowable { e ->
             Logging.w(TAG, "Could not render the skin preview", e)

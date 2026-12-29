@@ -7,6 +7,8 @@ set -u
 PKG="com.treelaunch.zalith.debug"
 ACT="com.treelaunch.zalith.ui.activity.SplashActivity"
 OUT="emulator-artifacts"
+VOXEL_FAIL=0
+[ "$VOXEL_FAIL" -eq 0 ] || FAIL=1
 mkdir -p "$OUT"
 APK=$(find TreeLauncher/build/outputs/apk -name "*.apk" | head -1)
 echo "APK: $APK"
@@ -31,38 +33,59 @@ adb shell settings put system accelerometer_rotation 0 || true
 adb shell settings put system user_rotation 1 || true
 python3 - << 'PYEOF'
 import struct,zlib,json,os
-def png(path,body,arms,legs,hair):
-    W=H=64; px=[[ (0,0,0,0)]*W for _ in range(H)]
+def png(path,height,model,overlay_alpha):
+    W=64; H=height; px=[[(0,0,0,0)]*W for _ in range(H)]
     def rect(x,y,w,h,c):
-        for yy in range(y,y+h):
-            for xx in range(x,x+w): px[yy][xx]=c
-    skin=(198,150,110,255)
-    dark=tuple(max(0,c-55) for c in body[:3])+(255,)
-    # Paint every box face (front/back/sides/top) so 3D sides are not transparent.
-    rect(0,0,32,16,skin); rect(32,0,32,16,hair)          # head + hat layer
-    rect(8,8,8,8,skin); rect(40,8,8,3,hair); rect(56,8,8,3,hair)
-    rect(9,11,2,2,(40,30,90,255)); rect(13,11,2,2,(40,30,90,255))
-    rect(16,16,24,16,body); rect(16,32,24,16,dark)      # torso + jacket
-    rect(40,16,16,16,arms); rect(40,32,16,16,dark)      # right arm + sleeve
-    rect(32,48,16,16,arms); rect(48,48,16,16,dark)      # left arm + sleeve
-    rect(0,16,16,16,legs); rect(0,32,16,16,legs)        # right leg + pants
-    rect(16,48,16,16,legs); rect(0,48,16,16,legs)       # left leg + pants
-    for (x,y) in [(44,28),(36,60)]: rect(x,y,4,4,skin)   # hands
+        for yy in range(y,min(H,y+h)):
+            for xx in range(x,min(W,x+w)): px[yy][xx]=c
+    skin=(198,150,110,255); hair=(45,30,20,255)
+    red=(205,35,45,255); blue=(35,80,210,255); green=(35,170,80,255); yellow=(240,190,35,255)
+    orange=(240,120,30,255); purple=(135,60,190,255); pants=(35,45,80,255)
+    rect(0,0,32,16,skin); rect(24,8,8,8,hair); rect(0,8,8,8,green); rect(16,8,8,8,yellow)
+    rect(9,11,2,2,(25,25,70,255)); rect(13,11,2,2,(25,25,70,255))
+    rect(16,16,24,16,red); rect(32,20,8,12,blue); rect(16,20,4,12,green); rect(28,20,4,12,yellow)
+    rect(40,16,16,16,orange); rect(52,20,4,12,purple)
+    rect(0,16,16,16,pants); rect(12,20,4,12,blue)
+    if H == 64:
+        rect(32,48,16,16,orange); rect(44,52,4,12,purple)
+        rect(16,48,16,16,pants); rect(28,52,4,12,blue)
+    if overlay_alpha:
+        def oc(c): return c[:3]+(overlay_alpha,)
+        for yy in range(16):
+            for xx in range(32,64):
+                if (xx+yy) % 2 == 0: px[yy][xx]=oc(hair)
+        if H == 64:
+            rect(16,32,24,16,oc((120,20,30,255)))
+            for xx in range(20,28,2): rect(xx,36,1,12,oc(yellow))
+            rect(40,32,16,16,oc((120,20,30,255)))
+            rect(48,48,16,16,oc((120,20,30,255)))
+            rect(0,32,16,16,oc((20,20,30,255)))
+            rect(0,48,16,16,oc((20,20,30,255)))
+    if model == 'slim':
+        for (x,y) in [(54,16),(54,32),(62,48)]:
+            rect(x,y,2,16,(0,0,0,0))
     raw=b''.join(b'\x00'+b''.join(struct.pack('4B',*c) for c in row) for row in px)
     def chunk(t,d): return struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff)
     data=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',W,H,8,6,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b'')
     open(path,'wb').write(data)
 os.makedirs('/tmp/seedskins',exist_ok=True)
+specs=[('SeedClassic',64,'classic',255),('SeedSlim',64,'slim',255),
+       ('SeedLegacy',32,'classic',255),('SeedTransparent',64,'classic',0),
+       ('SeedSemi',64,'classic',128)]
 entries=[]
-for i,(name,model,body) in enumerate([('Crimson Classic','classic',(190,30,40,255)),('Ocean Slim','slim',(30,90,200,255)),('Forest Classic','classic',(35,140,70,255))]):
-    fn=f'seed{i}.png'; png('/tmp/seedskins/'+fn,body,body,(35,35,45,255),(45,30,20,255))
-    entries.append({"id":f"seed-{i}","name":name,"fileName":fn,"addedAt":1700000000000+i,"appliedAccounts":[],"model":model})
+for i,(name,height,model,alpha) in enumerate(specs):
+    fn=f'seed{i}.png'; png('/tmp/seedskins/'+fn,height,model,alpha)
+    entries.append({"id":f"seed-{i}","name":name,"fileName":fn,
+                    "addedAt":1700000000000+i,"appliedAccounts":[],"model":model})
 open('/tmp/seedskins/index.json','w').write(json.dumps(entries))
 PYEOF
-adb push /tmp/seedskins /data/local/tmp/seedskins >/dev/null 2>&1 || true
-adb shell run-as "$PKG" mkdir -p files/user_skin_lib || true
-adb shell run-as "$PKG" cp /data/local/tmp/seedskins/seed0.png /data/local/tmp/seedskins/seed1.png /data/local/tmp/seedskins/seed2.png /data/local/tmp/seedskins/index.json files/user_skin_lib/ || true
-adb shell run-as "$PKG" ls -la files/user_skin_lib || true
+adb push /tmp/seedskins /data/local/tmp/seedskins >/dev/null || VOXEL_FAIL=1
+adb shell run-as "$PKG" mkdir -p files/user_skin_lib || VOXEL_FAIL=1
+adb shell run-as "$PKG" cp /data/local/tmp/seedskins/seed0.png /data/local/tmp/seedskins/seed1.png /data/local/tmp/seedskins/seed2.png /data/local/tmp/seedskins/seed3.png /data/local/tmp/seedskins/seed4.png /data/local/tmp/seedskins/index.json files/user_skin_lib/ || VOXEL_FAIL=1
+adb shell run-as "$PKG" ls files/user_skin_lib | tee "$OUT/seed-skins.txt" || VOXEL_FAIL=1
+for f in seed0.png seed1.png seed2.png seed3.png seed4.png index.json; do
+  grep -qx "$f" "$OUT/seed-skins.txt" || { echo "::error::seed file missing: $f"; VOXEL_FAIL=1; }
+done
 
 
 shot() { adb exec-out screencap -p > "$OUT/$1.png" || true; echo "screenshot $1"; }
@@ -94,6 +117,29 @@ PY
   return 1
 }
 alive() { adb shell pidof "$PKG:launcher" >/dev/null 2>&1 || adb shell pidof "$PKG" >/dev/null 2>&1; }
+tap_seed() {
+  dump_ui "tap-seed"
+  python3 - "$OUT/ui-tap-seed.xml" "$1" <<'PY' > /tmp/tap.txt
+import re, sys
+try: xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+except Exception: sys.exit(1)
+want = sys.argv[2].lower()
+for m in re.finditer(r'(?:text|content-desc)="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml):
+    x=(int(m.group(2))+int(m.group(4)))//2; y=(int(m.group(3))+int(m.group(5)))//2
+    if want in m.group(1).lower() and x > 960:
+        print(x, y); break
+PY
+  if [ -s /tmp/tap.txt ]; then
+    read -r X Y < /tmp/tap.txt
+    echo "tap seed '$1' at $X,$Y"
+    adb shell input tap "$X" "$Y"
+    sleep 2
+    return 0
+  fi
+  echo "tap seed '$1': not found in grid"
+  return 1
+}
+voxel_mesh_count() { adb logcat -d 2>/dev/null | grep -c "VOXEL_MESH" || true; }
 
 echo "Launching..."
 adb shell am start -n "$PKG/$ACT" 2>&1 | tee "$OUT/launch.txt"
@@ -120,23 +166,62 @@ dump_ui home
 adb shell dumpsys activity activities > "$OUT/activity-home.txt" 2>&1 || true
 shot "10-home"
 
-# Skin + About screens (labels from strings.xml: skin_changer_title="Skins",
-# about_tab="About %s"; both buttons live on the home/launcher screen).
-# Best-effort like the rest of the navigation: a missing label is logged,
-# never a hard failure, and we always return to home afterwards.
+# Skin voxel viewer: hard-fail stage. Four drag angles, five seed skins
+# (classic/slim/legacy/transparent/semi), mesh/frame log contract, PID
+# stability, and HOME->resume while still on the Skins screen.
+adb logcat -c || true
+VOXEL_PID_BEFORE=$(adb shell pidof "$PKG:launcher" 2>/dev/null || adb shell pidof "$PKG" 2>/dev/null || true)
 if tap_text "Skins"; then
-  sleep 2
+  for i in $(seq 1 10); do
+    [ "$(voxel_mesh_count)" -ge 1 ] && break
+    sleep 1
+  done
   shot "11-skin"
-  # Drag-rotate the 3D preview: swipe across the preview panel (left 40%).
-  adb shell input swipe 700 500 250 500 400 || true
-  sleep 1
-  shot "11b-skin-rotated"
-  adb shell input swipe 700 500 150 500 400 || true
-  sleep 1
-  shot "11c-skin-back"
+  shot "11a-voxel-initial"
+  adb shell input swipe 443 420 558 420 1500 || true
+  sleep 1; shot "11b-voxel-side"
+  adb shell input swipe 443 420 558 420 1500 || true
+  sleep 1; shot "11c-voxel-back"
+  adb shell input swipe 443 420 558 420 1500 || true
+  sleep 1; shot "11d-voxel-other-side"
   dump_ui "skin"
+  tap_seed "SeedSlim" || VOXEL_FAIL=1
+  shot "11e-voxel-slim"
+  tap_seed "SeedLegacy" || VOXEL_FAIL=1
+  shot "11f-voxel-legacy"
+  adb shell input swipe 1700 700 1700 300 500 || true
+  sleep 1
+  tap_seed "SeedTransparent" || VOXEL_FAIL=1
+  shot "11g-voxel-transparent"
+  tap_seed "SeedSemi" || VOXEL_FAIL=1
+  shot "11h-voxel-semi"
+  MESH_BEFORE_RESUME=$(voxel_mesh_count)
+  adb shell input keyevent 3 || true
+  sleep 1
+  adb shell am start -n "$PKG/$ACT" >/dev/null 2>&1 || true
+  sleep 3
+  shot "11j-voxel-after-resume"
+  adb logcat -d > "$OUT/voxel-logcat.txt" 2>&1 || true
+  grep -E "VOXEL_MESH|VOXEL_FRAME|VOXEL_YAW" "$OUT/voxel-logcat.txt" > "$OUT/voxel-log.txt" || true
+  cat "$OUT/voxel-log.txt" || true
+  MESH_COUNT=$(grep -c "VOXEL_MESH" "$OUT/voxel-log.txt" || true)
+  [ "$MESH_COUNT" -ge 5 ] || { echo "::error::VOXEL_MESH count $MESH_COUNT < 5"; VOXEL_FAIL=1; }
+  grep -q "model=slim" "$OUT/voxel-log.txt" || { echo "::error::no slim VOXEL_MESH"; VOXEL_FAIL=1; }
+  grep -q "layout=compact" "$OUT/voxel-log.txt" || { echo "::error::no compact VOXEL_MESH"; VOXEL_FAIL=1; }
+  grep -q "VOXEL_FRAME firstDraw glError=0" "$OUT/voxel-log.txt" || { echo "::error::no clean VOXEL_FRAME"; VOXEL_FAIL=1; }
+  if grep -Eq "vertices=0( |$)" "$OUT/voxel-log.txt"; then echo "::error::empty voxel mesh"; VOXEL_FAIL=1; fi
+  MESH_AFTER_RESUME=$(grep -c "VOXEL_MESH" "$OUT/voxel-log.txt" || true)
+  [ "$MESH_AFTER_RESUME" -gt "$MESH_BEFORE_RESUME" ] || { echo "::error::voxel mesh not recreated after resume"; VOXEL_FAIL=1; }
+  VOXEL_PID_AFTER=$(adb shell pidof "$PKG:launcher" 2>/dev/null || adb shell pidof "$PKG" 2>/dev/null || true)
+  if [ -n "$VOXEL_PID_BEFORE" ] && [ "$VOXEL_PID_BEFORE" != "$VOXEL_PID_AFTER" ]; then
+    echo "::error::launcher PID changed during skin walk: $VOXEL_PID_BEFORE -> $VOXEL_PID_AFTER"
+    VOXEL_FAIL=1
+  fi
   adb shell input keyevent 4 || true
   sleep 2
+else
+  echo "::error::Skins screen not reachable"
+  VOXEL_FAIL=1
 fi
 if tap_text "About"; then
   shot "12-about"
@@ -222,6 +307,7 @@ shot "50-final"
 FAIL=0
 if ! alive; then echo "::error::app process not alive at end"; FAIL=1; fi
 if grep -A3 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -q "treelaunch"; then echo "::error::FATAL EXCEPTION in app"; FAIL=1; fi
+if grep -Eq "Fatal signal|SIGSEGV" "$OUT/logcat.txt"; then echo "::error::native fatal signal in logcat"; FAIL=1; fi
 if grep -q "TOKEN LEAK" "$OUT/token-leak.txt" 2>/dev/null; then FAIL=1; fi
 ls -la "$OUT"
 exit $FAIL
