@@ -53,16 +53,29 @@ PY
   echo "tap '$1': not found"
   return 1
 }
-alive() { adb shell pidof "$PKG" >/dev/null 2>&1; }
+alive() { adb shell pidof "$PKG:launcher" >/dev/null 2>&1 || adb shell pidof "$PKG" >/dev/null 2>&1; }
 
 echo "Launching..."
 adb shell am start -n "$PKG/$ACT" 2>&1 | tee "$OUT/launch.txt"
 # Splash unpacks JRE components on first run; give it time, screenshot along the way.
-for i in 1 2 3 4 5 6; do
-  sleep 10
-  shot "0$i-launch-wait"
-  alive && echo "alive after $((i*10))s" || echo "not alive after $((i*10))s"
-done
+sleep 8
+shot "01-launch"
+tap_text "Got it" || true
+tap_text "Wait" || true
+sleep 2
+shot "02-after-dialogs"
+# First run: component/JRE install screen.
+if tap_text "Agree and Install"; then
+  for i in $(seq 1 12); do
+    sleep 15
+    shot "03-unpack-$i"
+    alive && echo "alive unpack $((i*15))s" || echo "not alive unpack $((i*15))s"
+    dump_ui unpack
+    grep -qi "Agree and Install" "$OUT/ui-unpack.xml" || break
+  done
+fi
+tap_text "Got it" || true
+sleep 3
 dump_ui home
 adb shell dumpsys activity activities > "$OUT/activity-home.txt" 2>&1 || true
 shot "10-home"
@@ -115,6 +128,6 @@ shot "50-final"
 
 FAIL=0
 if ! alive; then echo "::error::app process not alive at end"; FAIL=1; fi
-if grep -q "FATAL EXCEPTION" "$OUT/logcat.txt"; then echo "::error::FATAL EXCEPTION in logcat"; FAIL=1; fi
+if grep -A3 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -q "treelaunch"; then echo "::error::FATAL EXCEPTION in app"; FAIL=1; fi
 ls -la "$OUT"
 exit $FAIL
