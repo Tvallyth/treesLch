@@ -140,7 +140,15 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
         if (selectedId == null) SkinLibrary.list().firstOrNull()?.let { select(it) }
     }
 
+    override fun onPause() {
+        // Leaving the Skins screen (including launching the game) stops the
+        // 3D preview completely: no frames, no thread, nothing in background.
+        if (_binding != null) binding.skinPreview.stop()
+        super.onPause()
+    }
+
     override fun onDestroyView() {
+        if (_binding != null) binding.skinPreview.setSkin(null, null)
         viewAlive = false
         previewGeneration++
         // Queued thumbnail work for this screen is stale now; let it skip itself.

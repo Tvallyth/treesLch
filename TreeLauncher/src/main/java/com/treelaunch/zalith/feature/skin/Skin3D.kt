@@ -306,9 +306,31 @@ class Skin3DView @JvmOverloads constructor(
 
     override fun onAttachedToWindow() { super.onAttachedToWindow(); postFrame() }
     override fun onDetachedFromWindow() {
+        stop()
+        super.onDetachedFromWindow()
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility == VISIBLE) postFrame() else stop()
+    }
+
+    override fun setVisibility(visibility: Int) {
+        super.setVisibility(visibility)
+        if (visibility == VISIBLE) postFrame() else stop()
+    }
+
+    /**
+     * Hard stop: no frame callbacks, no thread, no background work. The
+     * renderer only ever runs while the Skins screen is on screen, so it
+     * cannot touch the game process or cost anything during gameplay.
+     */
+    fun stop() {
         Choreographer.getInstance().removeFrameCallback(frameCallback)
         framePosted = false
-        super.onDetachedFromWindow()
+        dragging = false
+        velocityYaw = 0f
+        lastFrameTime = 0L
     }
 
     override fun onDraw(canvas: Canvas) {
