@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Skin showcase panel: near-opaque so the model and text stay readable over
+     any wallpaper, with a dim hairline outline (not bright, not black). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners android:radius="16dp" />
+    <gradient
+        android:angle="270"
+        android:endColor="#DCE8F1F7"
+        android:startColor="#EDF4FAFE"
+        android:type="linear" />
+    <stroke
+        android:width="1dp"
+        android:color="#381A2433" />
+</shape>

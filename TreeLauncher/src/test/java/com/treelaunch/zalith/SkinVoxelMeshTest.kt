@@ -93,6 +93,35 @@ class SkinVoxelMeshTest {
     }
 
     @Test
+    fun `flush slabs emit side walls only on exposed edges`() {
+        // Solid hat: twice the overlay pixels of the checkerboard hat, but
+        // interior pixels need no side walls, so total vertices must drop.
+        // That is the no-black-hitbox-outline contract: neighbours are flush
+        // and coplanar instead of inset with dark walls between every pixel.
+        val solid = fullSkin().apply {
+            for (y in 0 until 16) for (x in 32 until 64) setPixel(x, y, Color.rgb(35, 25, 20))
+        }
+        val checkerMesh = SkinVoxelMesh.build(fullSkin(), SkinTexture.MODEL_CLASSIC)
+        val solidMesh = SkinVoxelMesh.build(solid, SkinTexture.MODEL_CLASSIC)
+        assertTrue(solidMesh.overlayPixelCount > checkerMesh.overlayPixelCount)
+        assertTrue(
+            "solid ${solidMesh.opaqueVertexCount} vs checker ${checkerMesh.opaqueVertexCount}",
+            solidMesh.opaqueVertexCount < checkerMesh.opaqueVertexCount
+        )
+        // Relief depth is real geometry: hat front sits well proud of the
+        // base head box (z=4), not a flat texture offset.
+        var maxZ = 0f
+        for (chunk in solidMesh.chunks) {
+            var i = 2
+            while (i < chunk.vertices.size) {
+                maxZ = maxOf(maxZ, chunk.vertices[i])
+                i += SkinVoxelMesh.STRIDE_FLOATS
+            }
+        }
+        assertTrue("hat relief maxZ $maxZ", maxZ > 4.9f)
+    }
+
+    @Test
     fun `software render differs at four angles`() {
         val skin = fullSkin()
         val angles = listOf(0f, (PI / 2).toFloat(), PI.toFloat(), (PI * 1.5).toFloat())

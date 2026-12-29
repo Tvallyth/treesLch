@@ -641,6 +641,7 @@
 
     <!-- Skin Changer (lightweight, no preview) -->
     <string name="skin_changer_title">Skins</string>
+    <string name="skin_changer_drag_rotate">Drag to rotate</string>
     <string name="skin_changer_empty">No skins yet. Tap Upload skin — it goes straight into your library.</string>
     <string name="skin_changer_import">Upload skin</string>
     <string name="skin_changer_apply">Apply</string>
@@ -786,7 +787,7 @@
     <string name="tengine_reset_config_confirm">Reset MobileGlues config to upstream defaults? The current config is backed up to config.json.bak first.</string>
     <string name="tengine_reset_config_done">TEngine config reset to defaults (backup: config.json.bak)</string>
     <string name="tengine_sodium_title">Sodium (optional, per instance)</string>
-    <string name="tengine_sodium_explain">Sodium is not bundled and is never installed automatically (PolyForm Shield license). If you tap install, Tree Launcher downloads the matching release from the official Modrinth project, verifies its SHA-512, and puts it in the selected version's mods folder. You can disable it again here.</string>
+    <string name="tengine_sodium_explain">Sodium is not bundled and is never installed automatically (PolyForm Shield license). If you tap install, Tree Launcher downloads the matching release from the official Modrinth project, verifies its SHA-512, and puts it in the mods folder of the selected version. You can disable it again here.</string>
     <string name="tengine_sodium_install">Install Sodium for selected version</string>
     <string name="tengine_sodium_disable">Disable Sodium (%s)</string>
     <string name="tengine_sodium_enable">Enable Sodium (%s)</string>

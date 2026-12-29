@@ -232,8 +232,8 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
         }
         binding.skinModelClassicButton.isSelected = model == SkinTexture.MODEL_CLASSIC
         binding.skinModelSlimButton.isSelected = model == SkinTexture.MODEL_SLIM
-        binding.skinModelClassicButton.alpha = if (model == SkinTexture.MODEL_CLASSIC) 1f else 0.55f
-        binding.skinModelSlimButton.alpha = if (model == SkinTexture.MODEL_SLIM) 1f else 0.55f
+        binding.skinModelClassicButton.alpha = if (model == SkinTexture.MODEL_CLASSIC) 1f else 0.65f
+        binding.skinModelSlimButton.alpha = if (model == SkinTexture.MODEL_SLIM) 1f else 0.65f
         val appliedCount = entry.appliedTo().size
         binding.skinPreviewMeta.text = if (appliedCount > 0) {
             "$modelLabel • ${getString(R.string.skin_changer_selected)} $appliedCount"
@@ -503,7 +503,8 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
                 } else {
                     binding.root.context.getString(R.string.skin_changer_model_classic)
                 }
-                binding.root.alpha = if (selected) 1f else 0.82f
+                binding.root.isSelected = selected
+                binding.root.alpha = if (selected) 1f else 0.94f
             }
         }
     }

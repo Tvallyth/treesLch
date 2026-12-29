@@ -31,10 +31,13 @@ import kotlin.math.sin
  *
  * The base layer is the six textured faces of each body cuboid. The second
  * layer is not another inflated cuboid: every non-transparent outer-layer
- * pixel becomes its own shallow slab, inset slightly from its neighbours and
- * extruded along the face normal. That produces the relief/grooves users
- * expect from a 3D skin layer while keeping the geometry deterministic and
- * small (at most about sixteen hundred slabs for a 64x64 skin).
+ * pixel becomes a shallow slab extruded along the face normal, flush with
+ * its neighbours (no inset, so no black per-pixel hitbox outline). Side
+ * walls are emitted only on exposed edges -- where the neighbouring pixel
+ * is absent -- and shaded by their world direction against a fixed light,
+ * so relief reads from the silhouette and exposed steps, not from a grid.
+ * Geometry stays deterministic and small (at most about sixteen hundred
+ * slabs for a 64x64 skin, fewer triangles than a wall-per-pixel mesh).
  *
  * This code is written from the public Minecraft skin unwrap layout only; it
  * does not copy or port any mod implementation.
@@ -86,13 +89,13 @@ object SkinVoxelMesh {
         val mirror: Boolean = false,
         val overlayU: Int? = null,
         val overlayV: Int? = null,
-        val overlayInflate: Float = 0.25f,
-        val overlayDepth: Float = 0.28f
+        val overlayInflate: Float = 0.30f,
+        val overlayDepth: Float = 0.36f
     )
 
     private enum class Face(val shade: Float) {
-        FRONT(0.94f), BACK(0.72f), RIGHT(0.78f),
-        LEFT(0.84f), TOP(1.0f), BOTTOM(0.56f)
+        FRONT(0.98f), BACK(0.78f), RIGHT(0.85f),
+        LEFT(0.91f), TOP(1.0f), BOTTOM(0.64f)
     }
 
     private data class Frame(
@@ -108,7 +111,9 @@ object SkinVoxelMesh {
         val frame: Frame,
         val color: Int,
         val depth: Float,
-        val shade: Float
+        val shade: Float,
+        /** Exposed edges in corner order: 0=-V, 1=+U, 2=+V, 3=-U. */
+        val exposed: BooleanArray
     )
 
     private class Builder(private val transparent: Boolean) {
@@ -240,7 +245,7 @@ object SkinVoxelMesh {
         return listOf(
             Part(
                 Bounds(-4f, 4f, 24f, 32f, -4f, 4f), 0, 0, 8, 8, 8,
-                overlayU = 32, overlayV = 0, overlayInflate = 0.5f, overlayDepth = 0.34f
+                overlayU = 32, overlayV = 0, overlayInflate = 0.5f, overlayDepth = 0.44f
             ),
             Part(
                 Bounds(-4f, 4f, 12f, 24f, -2f, 2f), 16, 16, 8, 12, 4,
@@ -381,6 +386,7 @@ object SkinVoxelMesh {
         for (face in Face.entries) {
             val (cols, rows) = faceSize(part, face)
             val (u0, v0) = faceUvOrigin(part, face, overlay = true)
+            val grid = IntArray(cols * rows)
             for (j in 0 until rows) {
                 for (i in 0 until cols) {
                     val sampleI = if (part.mirror) cols - 1 - i else i
@@ -388,13 +394,35 @@ object SkinVoxelMesh {
                         .coerceIn(0, source.width - 1)
                     val sy = floor((v0 + j + 0.5f) * unit).toInt()
                         .coerceIn(0, source.height - 1)
-                    val color = pixels[sy * source.width + sx]
+                    grid[j * cols + i] = pixels[sy * source.width + sx]
+                }
+            }
+            fun present(i: Int, j: Int): Boolean =
+                i in 0 until cols && j in 0 until rows &&
+                    Color.alpha(grid[j * cols + i]) != 0
+            for (j in 0 until rows) {
+                for (i in 0 until cols) {
+                    val color = grid[j * cols + i]
                     if (Color.alpha(color) == 0) continue
+                    // A side wall exists only where the neighbour pixel is
+                    // absent. Between two present pixels the fronts are flush
+                    // and coplanar, so a wall there is pure black grid.
+                    // Semi-transparent neighbours still count as present for
+                    // opaque pixels only when they are (near-)opaque.
+                    val opaque = Color.alpha(color) >= 254
+                    fun exposedTo(ni: Int, nj: Int): Boolean {
+                        if (!present(ni, nj)) return true
+                        return opaque && Color.alpha(grid[nj * cols + ni]) < 254
+                    }
                     out += OverlayPixel(
                         frame(bounds, face, cols, rows, i, j),
                         color,
                         part.overlayDepth,
-                        face.shade
+                        face.shade,
+                        booleanArrayOf(
+                            exposedTo(i, j - 1), exposedTo(i + 1, j),
+                            exposedTo(i, j + 1), exposedTo(i - 1, j)
+                        )
                     )
                 }
             }
@@ -403,10 +431,10 @@ object SkinVoxelMesh {
 
     private fun addOverlaySlab(builder: Builder, pixel: OverlayPixel) {
         val f = pixel.frame
-        val insetU = min(0.035f, f.cellW * 0.08f)
-        val insetV = min(0.035f, f.cellH * 0.08f)
-        val halfU = max(0.01f, f.cellW / 2f - insetU)
-        val halfV = max(0.01f, f.cellH / 2f - insetV)
+        // Flush with neighbours: no inset. The old inset left a dark gap
+        // around every pixel, which read as a black hitbox outline.
+        val halfU = f.cellW / 2f
+        val halfV = f.cellH / 2f
 
         fun point(normalDistance: Float, du: Float, dv: Float): FloatArray = floatArrayOf(
             f.center[0] + f.normal[0] * normalDistance + f.tangentU[0] * du + f.tangentV[0] * dv,
@@ -429,9 +457,23 @@ object SkinVoxelMesh {
             point(frontDistance, -halfU, halfV)
         )
         builder.solidQuad(front, pixel.color, pixel.shade)
-        val sideShade = pixel.shade * 0.68f
+        // Exposed side walls only, shaded by world direction against a fixed
+        // key light (upper front-left): top steps catch light, undersides
+        // fall off, vertical steps sit in between. Same hue as the pixel,
+        // never a black outline.
+        val light = floatArrayOf(-0.35f, 0.80f, 0.49f)
+        val outward = arrayOf(
+            floatArrayOf(-f.tangentV[0], -f.tangentV[1], -f.tangentV[2]),
+            f.tangentU,
+            f.tangentV,
+            floatArrayOf(-f.tangentU[0], -f.tangentU[1], -f.tangentU[2])
+        )
         for (edge in 0 until 4) {
+            if (!pixel.exposed[edge]) continue
             val next = (edge + 1) % 4
+            val n = outward[edge]
+            val dot = n[0] * light[0] + n[1] * light[1] + n[2] * light[2]
+            val sideShade = (pixel.shade * (0.78f + 0.30f * dot)).coerceIn(0.45f, 1.05f)
             builder.solidQuad(
                 arrayOf(back[edge], back[next], front[next], front[edge]),
                 pixel.color,

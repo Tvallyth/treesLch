@@ -27,15 +27,15 @@
         android:layout_width="0dp" android:layout_height="0dp"
         android:layout_marginStart="@dimen/padding_heavy" android:layout_marginTop="@dimen/padding_medium"
         android:layout_marginEnd="@dimen/padding_medium" android:layout_marginBottom="@dimen/padding_heavy"
-        android:background="@drawable/background_card"
+        android:background="@drawable/background_skin_preview"
         app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toStartOf="@id/skin_split"
         app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toBottomOf="@id/skin_back_button">
         <com.treelaunch.zalith.feature.skin.Skin3DView android:id="@+id/skin_preview" android:layout_width="match_parent" android:layout_height="match_parent"
-            android:layout_above="@id/skin_preview_hint" android:layout_marginHorizontal="8dp" android:layout_marginTop="8dp"
+            android:layout_above="@id/skin_preview_hint" android:layout_marginHorizontal="12dp" android:layout_marginTop="10dp"
             android:contentDescription="@string/skin_changer_title" />
         <TextView android:id="@+id/skin_preview_hint" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_above="@id/skin_preview_name" android:gravity="center"
-            android:text="Drag to rotate" android:textColor="@color/secondary_text" android:textSize="11sp" />
+            android:text="@string/skin_changer_drag_rotate" android:textColor="@color/secondary_text" android:textSize="11sp" />
         <TextView android:id="@+id/skin_preview_name" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_above="@+id/skin_preview_meta" android:layout_marginHorizontal="14dp"
             android:ellipsize="end" android:gravity="center" android:maxLines="1"
@@ -73,7 +73,7 @@
             android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
             android:text="@string/skin_changer_import" />
         <com.treelaunch.zalith.ui.view.AnimButton android:id="@+id/skin_apply_button"
-            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginHorizontal="8dp" android:layout_weight="1"
             android:text="@string/skin_changer_apply" />
         <com.treelaunch.zalith.ui.view.AnimButton android:id="@+id/skin_reset_button"
             android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"

@@ -2,8 +2,8 @@
 <!-- Skin grid card: large preview, name and model below, selected state by alpha/stroke. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/skin_item_root" android:layout_width="match_parent" android:layout_height="wrap_content"
-    android:layout_margin="6dp" android:background="@drawable/background_item_2"
-    android:gravity="center_horizontal" android:orientation="vertical" android:padding="10dp">
+    android:layout_margin="5dp" android:background="@drawable/background_skin_item"
+    android:gravity="center_horizontal" android:orientation="vertical" android:paddingHorizontal="8dp" android:paddingVertical="12dp">
     <ImageView android:id="@+id/skin_item_preview" android:layout_width="76dp" android:layout_height="152dp"
         android:contentDescription="@string/skin_changer_title" android:scaleType="fitCenter"
         tools:ignore="ImageContrastCheck" />
