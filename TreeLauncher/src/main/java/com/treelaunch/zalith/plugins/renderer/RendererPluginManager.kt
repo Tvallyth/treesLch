@@ -260,8 +260,7 @@ object RendererPluginManager {
      */
     private fun applyMobileGluesDefaults(context: Context, packageName: String, envList: MutableMap<String, String>) {
         if (packageName == "com.fcl.plugin.mobileglues") {
-            val dir = com.treelaunch.zalith.tengine.TEngine.configDir(context)
-            runCatching { dir.mkdirs() }
+            val dir = com.treelaunch.zalith.tengine.TEngine.ensureConfigDir(context)
             envList["MG_DIR_PATH"] = dir.absolutePath
             envList.putIfAbsent("LIBGL_ES", "3")
         }

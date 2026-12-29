@@ -30,6 +30,7 @@ class TEngineRendererTest {
         assertEquals("1", env["MG_COUNT_LAUNCH"])
         assertEquals(File(dir, "mobileglues").absolutePath, env["MG_DIR_PATH"])
         assertTrue(File(dir, "mobileglues").isDirectory)
+        assertTrue(File(dir, "mobileglues/config.json").isFile)
     }
 
     @Test fun compatibilityPredicateTruthTable() {

@@ -111,6 +111,45 @@
                 </com.treelaunch.zalith.ui.layout.AnimRelativeLayout>
 
                 <com.treelaunch.zalith.ui.layout.AnimRelativeLayout
+                    android:id="@+id/tengine_button"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/_12sdp"
+                    android:layout_marginStart="@dimen/_12sdp"
+                    android:layout_marginEnd="@dimen/_8sdp"
+                    android:background="@drawable/background_item"
+                    android:paddingHorizontal="@dimen/_8sdp"
+                    android:paddingVertical="@dimen/_12sdp"
+                    app:ripple_for_relative="true">
+
+                    <ImageView
+                        android:id="@+id/tengine_icon"
+                        android:layout_width="@dimen/_24sdp"
+                        android:layout_height="@dimen/_24sdp"
+                        android:layout_marginStart="@dimen/_8sdp"
+                        android:layout_alignParentStart="true"
+                        android:layout_centerVertical="true"
+                        android:scaleX="0.93"
+                        android:scaleY="0.93"
+                        android:src="@drawable/ic_setting_video"
+                        app:tint="@color/primary_text"/>
+
+                    <TextView
+                        android:id="@+id/tengine_text"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/_16sdp"
+                        android:layout_marginEnd="@dimen/_8sdp"
+                        android:layout_alignParentEnd="true"
+                        android:layout_centerVertical="true"
+                        android:layout_toEndOf="@id/tengine_icon"
+                        android:text="@string/tengine_title"
+                        android:textSize="@dimen/_12sdp"
+                        android:textColor="@color/primary_text"/>
+
+                </com.treelaunch.zalith.ui.layout.AnimRelativeLayout>
+
+                <com.treelaunch.zalith.ui.layout.AnimRelativeLayout
                     android:id="@+id/custom_control_button"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

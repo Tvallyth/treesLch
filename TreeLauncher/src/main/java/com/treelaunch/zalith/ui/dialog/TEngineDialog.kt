@@ -15,16 +15,24 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import com.treelaunch.zalith.R
+import com.treelaunch.zalith.feature.version.VersionsManager
 import com.treelaunch.zalith.setting.AllSettings
+import com.treelaunch.zalith.tengine.SodiumInstaller
 import com.treelaunch.zalith.tengine.TEngine
+import com.treelaunch.zalith.tengine.TEngineConfig
 import com.treelaunch.zalith.tengine.TEngineConfigStore
 import com.treelaunch.zalith.tengine.TEngineCrashFallback
 import com.treelaunch.zalith.tengine.TEnginePreset
 import com.treelaunch.zalith.tengine.TEngineProfiles
+import java.io.File
+import java.util.Locale
 
 object TEngineDialog {
     fun show(activity: Activity) {
-        val store = TEngineConfigStore(TEngine.configDir(activity))
+        // Seed files/mobileglues + config.json before loading, so opening the
+        // dialog (from home or Settings) always finds a real config.
+        val dir = TEngine.ensureConfigDir(activity)
+        val store = TEngineConfigStore(dir)
         var cfg = store.load()
         var pendingResolution: Int? = null
         val pad = (16 * activity.resources.displayMetrics.density).toInt()
@@ -32,6 +40,17 @@ object TEngineDialog {
             orientation = LinearLayout.VERTICAL; setPadding(pad, pad, pad, pad)
         }
         fun text(s: String) = TextView(activity).apply { text = s }.also { root.addView(it) }
+        fun button(label: String, onClick: () -> Unit) = Button(activity).apply {
+            text = label
+            setOnClickListener { onClick() }
+        }.also { root.addView(it) }
+        fun formatBytes(bytes: Long): String = when {
+            bytes <= 0 -> "0 B"
+            bytes < 1024 -> "$bytes B"
+            bytes < 1024 * 1024 -> String.format(Locale.US, "%.1f KiB", bytes / 1024.0)
+            else -> String.format(Locale.US, "%.1f MiB", bytes / (1024.0 * 1024.0))
+        }
+
         val builtIn = TEngine.isBuiltInAvailable(activity)
         val plugin = TEngine.isPluginInstalled(activity)
         when {
@@ -41,69 +60,362 @@ object TEngineDialog {
             else -> text(activity.getString(R.string.tengine_unavailable))
         }
         val gpu = TEngineProfiles.detectGpu()
-        text(activity.getString(
-            R.string.tengine_gpu_detected, gpu.displayName,
-            gpu.vendor.name.lowercase(), gpu.tier.name.lowercase()
-        ))
+        text(
+            activity.getString(
+                R.string.tengine_gpu_detected, gpu.displayName,
+                gpu.vendor.name.lowercase(), gpu.tier.name.lowercase()
+            )
+        )
+        val diagnostics = text("")
+        fun refreshDiagnostics() {
+            diagnostics.text = activity.getString(
+                R.string.tengine_diagnostics,
+                TEngine.MOBILEGLUES_VERSION,
+                store.configFile.absolutePath,
+                activity.getString(
+                    if (store.isConfigReadable()) R.string.tengine_config_readable
+                    else R.string.tengine_config_unreadable
+                ),
+                formatBytes(store.glslCacheSizeBytes())
+            )
+        }
+        refreshDiagnostics()
         if (TEngineCrashFallback.isPending(activity)) {
             text(activity.getString(R.string.tengine_fallback_armed))
-            val clearButton = Button(activity).apply {
-                setText(R.string.tengine_fallback_clear)
-                setOnClickListener {
-                    TEngineCrashFallback.clear(activity)
-                    Toast.makeText(
-                        activity, R.string.tengine_fallback_cleared, Toast.LENGTH_SHORT
-                    ).show()
-                    isEnabled = false
-                }
-            }; root.addView(clearButton)
+            val clearButton = button(activity.getString(R.string.tengine_fallback_clear)) {}
+            clearButton.setOnClickListener {
+                TEngineCrashFallback.clear(activity)
+                Toast.makeText(
+                    activity, R.string.tengine_fallback_cleared, Toast.LENGTH_SHORT
+                ).show()
+                clearButton.isEnabled = false
+            }
         }
         text(activity.getString(R.string.tengine_credit))
-        val sourceButton = Button(activity).apply {
-            setText(R.string.tengine_source_offer)
-            setOnClickListener {
-                runCatching {
-                    activity.startActivity(Intent(Intent.ACTION_VIEW,
-                        Uri.parse("https://github.com/MobileGL-Dev/MobileGlues")))
+        button(activity.getString(R.string.tengine_source_offer)) {
+            runCatching {
+                activity.startActivity(
+                    Intent(
+                        Intent.ACTION_VIEW,
+                        Uri.parse("https://github.com/MobileGL-Dev/MobileGlues")
+                    )
+                )
+            }
+        }
+        text(activity.getString(R.string.tengine_gl43))
+
+        // ---- Sodium: opt-in, per selected instance, never bundled. ----
+        text(activity.getString(R.string.tengine_sodium_title))
+        text(activity.getString(R.string.tengine_sodium_explain))
+        val sodiumStatus = text("")
+        val sodiumButton = button("") {}
+        fun sodiumTarget(): SodiumInstaller.Target? {
+            val version = runCatching { VersionsManager.getCurrentVersion() }.getOrNull()
+                ?: return null
+            val info = runCatching { version.getVersionInfo() }.getOrNull()
+            val loaders = info?.loaderInfo?.map { it.name }.orEmpty()
+            val loader = listOf("NeoForge", "Fabric", "Quilt", "Forge", "OptiFine")
+                .firstOrNull { candidate -> loaders.any { it.equals(candidate, true) } }
+                ?: loaders.firstOrNull().orEmpty()
+            return SodiumInstaller.Target(
+                minecraftVersion = info?.minecraftVersion.orEmpty(),
+                loaderName = loader,
+                rendererId = runCatching { version.getRenderer() }.getOrDefault(""),
+                modsDir = File(runCatching { version.getGameDir() }.getOrNull() ?: return null, "mods")
+            ).also { target ->
+                // Keep the selected version name for the status line.
+                sodiumVersionName = version.getVersionName()
+                if (loaders.any { it.equals("OptiFine", true) } &&
+                    SodiumInstaller.loaderSlug(target.loaderName) != null
+                ) {
+                    sodiumOptiFineLoader = true
+                } else {
+                    sodiumOptiFineLoader = false
                 }
             }
-        }; root.addView(sourceButton)
+        }
+        fun refreshSodium() {
+            val target = sodiumTarget()
+            val scan = target?.let { SodiumInstaller.scan(it.modsDir) }
+            val conflicts = (scan?.conflicts.orEmpty() +
+                if (sodiumOptiFineLoader) listOf("OptiFine") else emptyList()).distinct()
+            val present = scan?.enabledSodium ?: scan?.disabledSodium
+            when {
+                scan?.enabledSodium != null -> {
+                    sodiumStatus.text = activity.getString(
+                        R.string.tengine_sodium_status_present, scan.enabledSodium.name
+                    )
+                    sodiumButton.text = activity.getString(
+                        R.string.tengine_sodium_disable, scan.enabledSodium.name
+                    )
+                    sodiumButton.isEnabled = true
+                    sodiumButton.setOnClickListener {
+                        runCatching { SodiumInstaller.setEnabled(scan.enabledSodium, false) }
+                            .onSuccess {
+                                Toast.makeText(
+                                    activity,
+                                    activity.getString(R.string.tengine_sodium_toggled, it.name),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                refreshSodium()
+                            }
+                            .onFailure {
+                                Toast.makeText(
+                                    activity,
+                                    activity.getString(
+                                        R.string.tengine_sodium_failed, it.message ?: ""
+                                    ),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                    }
+                }
+                scan?.disabledSodium != null &&
+                    SodiumInstaller.blocker(target, conflicts) == SodiumInstaller.Blocker.NONE -> {
+                    sodiumStatus.text = activity.getString(
+                        R.string.tengine_sodium_status_present, scan.disabledSodium.name
+                    )
+                    sodiumButton.text = activity.getString(
+                        R.string.tengine_sodium_enable, scan.disabledSodium.name
+                    )
+                    sodiumButton.isEnabled = true
+                    sodiumButton.setOnClickListener {
+                        runCatching { SodiumInstaller.setEnabled(scan.disabledSodium, true) }
+                            .onSuccess {
+                                Toast.makeText(
+                                    activity,
+                                    activity.getString(R.string.tengine_sodium_toggled, it.name),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                refreshSodium()
+                            }
+                            .onFailure {
+                                Toast.makeText(
+                                    activity,
+                                    activity.getString(
+                                        R.string.tengine_sodium_failed, it.message ?: ""
+                                    ),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                    }
+                }
+                else -> {
+                    sodiumButton.text = activity.getString(R.string.tengine_sodium_install)
+                    when (SodiumInstaller.blocker(target, conflicts)) {
+                        SodiumInstaller.Blocker.NONE -> {
+                            sodiumStatus.text = activity.getString(
+                                R.string.tengine_sodium_status_ready,
+                                sodiumVersionName,
+                                target!!.minecraftVersion,
+                                target.loaderName
+                            )
+                            sodiumButton.isEnabled = true
+                            sodiumButton.setOnClickListener {
+                                sodiumButton.isEnabled = false
+                                Thread {
+                                    val result = runCatching { SodiumInstaller.install(target) }
+                                    activity.runOnUiThread {
+                                        if (activity.isFinishing || activity.isDestroyed) {
+                                            return@runOnUiThread
+                                        }
+                                        result
+                                            .onSuccess { release ->
+                                                Toast.makeText(
+                                                    activity,
+                                                    activity.getString(
+                                                        R.string.tengine_sodium_installed,
+                                                        release.filename
+                                                    ),
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                            }
+                                            .onFailure { error ->
+                                                Toast.makeText(
+                                                    activity,
+                                                    activity.getString(
+                                                        R.string.tengine_sodium_failed,
+                                                        error.message ?: error.javaClass.simpleName
+                                                    ),
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                            }
+                                        refreshSodium()
+                                    }
+                                }.start()
+                            }
+                        }
+                        SodiumInstaller.Blocker.NO_VERSION_INFO -> {
+                            sodiumStatus.text =
+                                activity.getString(R.string.tengine_sodium_status_no_version)
+                            sodiumButton.isEnabled = false
+                        }
+                        SodiumInstaller.Blocker.UNSUPPORTED_LOADER -> {
+                            sodiumStatus.text = activity.getString(
+                                R.string.tengine_sodium_status_loader,
+                                target?.loaderName?.ifBlank { "vanilla" } ?: "vanilla"
+                            )
+                            sodiumButton.isEnabled = false
+                        }
+                        SodiumInstaller.Blocker.QUILT_TOO_NEW -> {
+                            sodiumStatus.text = activity.getString(
+                                R.string.tengine_sodium_status_quilt,
+                                target?.minecraftVersion ?: ""
+                            )
+                            sodiumButton.isEnabled = false
+                        }
+                        SodiumInstaller.Blocker.RENDERER_NOT_MOBILEGLUES -> {
+                            sodiumStatus.text =
+                                activity.getString(R.string.tengine_sodium_status_renderer)
+                            sodiumButton.isEnabled = false
+                        }
+                        SodiumInstaller.Blocker.CONFLICT -> {
+                            sodiumStatus.text = activity.getString(
+                                R.string.tengine_sodium_status_conflict,
+                                conflicts.joinToString(", ")
+                            )
+                            sodiumButton.isEnabled = false
+                        }
+                    }
+                    if (present != null && scan?.enabledSodium == null) {
+                        sodiumStatus.text = sodiumStatus.text.toString() + " (" +
+                            activity.getString(
+                                R.string.tengine_sodium_status_present, present.name
+                            ) + ")"
+                    }
+                }
+            }
+        }
+        refreshSodium()
+
+        // ---- MobileGlues options (verified keys only). ----
         val switches = linkedMapOf<String, Switch>()
         fun switch(label: Int, checked: Boolean): Switch {
             val sw = Switch(activity).apply { setText(label); isChecked = checked }
             root.addView(sw); return sw
         }
-        switches["noError"] = switch(R.string.tengine_no_error, cfg.enableNoError)
-        switches["gl43"] = switch(R.string.tengine_gl43, cfg.enableExtGL43)
         switches["compute"] = switch(R.string.tengine_compute, cfg.enableExtComputeShader)
         switches["timer"] = switch(R.string.tengine_timer, cfg.enableExtTimerQuery)
         switches["dsa"] = switch(R.string.tengine_dsa, cfg.enableExtDirectStateAccess)
 
-        text(activity.getString(R.string.tengine_angle))
-        val angleValues = listOf(0, 2, 3)
-        val angle = Spinner(activity).apply {
-            adapter = ArrayAdapter(activity, android.R.layout.simple_spinner_dropdown_item,
-                listOf("Off", "ANGLE mode 2", "ANGLE mode 3"))
-            setSelection(angleValues.indexOf(cfg.enableANGLE).coerceAtLeast(0))
-        }; root.addView(angle)
+        fun spinner(label: Int, options: List<String>, values: List<Int>, current: Int): Spinner {
+            text(activity.getString(label))
+            val sp = Spinner(activity).apply {
+                adapter = ArrayAdapter(
+                    activity, android.R.layout.simple_spinner_dropdown_item, options
+                )
+                setSelection(values.indexOf(current).coerceAtLeast(0))
+            }
+            root.addView(sp)
+            return sp
+        }
+        val noErrorValues = listOf(0, 1, 2, 3)
+        val noError = spinner(
+            R.string.tengine_no_error,
+            listOf(
+                "Auto", "Do not ignore errors",
+                "Ignore shader/program errors",
+                "Ignore shader/program + framebuffer errors"
+            ),
+            noErrorValues, cfg.enableNoError
+        )
+        val angleValues = listOf(0, 1, 2, 3)
+        val angle = spinner(
+            R.string.tengine_angle,
+            listOf(
+                "Disable if possible", "Enable if possible",
+                "Force disable", "Force enable"
+            ),
+            angleValues, cfg.enableANGLE
+        )
+        val depthValues = listOf(0, 1, 2)
+        val depthClear = spinner(
+            R.string.tengine_depth_clear,
+            listOf("Disabled", "Mode 1", "Mode 2 (existing configs only)"),
+            depthValues, cfg.angleDepthClearFixMode
+        )
+        val fsrValues = listOf(0, 1, 2, 3, 4)
+        val fsr = spinner(
+            R.string.tengine_fsr1,
+            listOf("Off", "Ultra Quality", "Quality", "Balanced", "Performance"),
+            fsrValues, cfg.fsr1Setting
+        )
+        val glValues = TEngineConfigStore.GL_VERSION_VALUES
+        val glVersion = spinner(
+            R.string.tengine_gl_version,
+            glValues.map { if (it == 0) "Default (4.0)" else "${it / 10}.${it % 10}" },
+            glValues, cfg.customGLVersion
+        )
 
         text(activity.getString(R.string.tengine_cache))
         val cache = EditText(activity).apply {
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or
+                android.text.InputType.TYPE_NUMBER_FLAG_SIGNED
             setText(cfg.maxGlslCacheSize.toString())
         }; root.addView(cache)
+        val clearCacheButton = button("") {}
+        fun refreshCacheButton() {
+            clearCacheButton.text = activity.getString(
+                R.string.tengine_cache_clear, formatBytes(store.glslCacheSizeBytes())
+            )
+        }
+        refreshCacheButton()
+        clearCacheButton.setOnClickListener {
+            val ok = store.clearGlslCache()
+            Toast.makeText(
+                activity,
+                if (ok) R.string.tengine_cache_cleared else R.string.tengine_cache_clear_failed,
+                Toast.LENGTH_SHORT
+            ).show()
+            refreshCacheButton(); refreshDiagnostics()
+        }
 
-        text(activity.getString(R.string.tengine_gl_version))
-        val glVersion = EditText(activity).apply { setText(cfg.customGLVersion); hint = "4.0" }
-        root.addView(glVersion)
+        val multidrawStatus = text("")
+        fun refreshMultidraw() {
+            multidrawStatus.text = cfg.multidrawOrder?.let {
+                activity.getString(R.string.tengine_multidraw_custom, it)
+            } ?: activity.getString(R.string.tengine_multidraw_auto)
+        }
+        refreshMultidraw()
+        button(activity.getString(R.string.tengine_multidraw_reset)) {
+            runCatching {
+                // Persist current UI state first would surprise; reset only
+                // the MultiDraw keys on disk and mirror Auto in memory.
+                store.resetMultidrawToAuto()
+                cfg.multidrawOrder = null
+                refreshMultidraw()
+                Toast.makeText(
+                    activity, R.string.tengine_multidraw_reset_done, Toast.LENGTH_SHORT
+                ).show()
+            }.onFailure {
+                Toast.makeText(
+                    activity,
+                    activity.getString(R.string.tengine_save_failed, it.message ?: ""),
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+
+        fun refreshControls() {
+            switches.getValue("compute").isChecked = cfg.enableExtComputeShader
+            switches.getValue("timer").isChecked = cfg.enableExtTimerQuery
+            switches.getValue("dsa").isChecked = cfg.enableExtDirectStateAccess
+            noError.setSelection(noErrorValues.indexOf(cfg.enableNoError).coerceAtLeast(0))
+            angle.setSelection(angleValues.indexOf(cfg.enableANGLE).coerceAtLeast(0))
+            depthClear.setSelection(
+                depthValues.indexOf(cfg.angleDepthClearFixMode).coerceAtLeast(0)
+            )
+            fsr.setSelection(fsrValues.indexOf(cfg.fsr1Setting).coerceAtLeast(0))
+            glVersion.setSelection(glValues.indexOf(cfg.customGLVersion).coerceAtLeast(0))
+            cache.setText(cfg.maxGlslCacheSize.toString())
+            refreshMultidraw(); refreshDiagnostics(); refreshCacheButton()
+        }
 
         text(activity.getString(R.string.tengine_preset_hint))
         val presetStatus = text("")
-        val presetRow = LinearLayout(activity).apply {
-            orientation = LinearLayout.HORIZONTAL
-        }
+        val presetRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
         fun presetButton(label: Int, preset: TEnginePreset) {
-            val button = Button(activity).apply {
+            val presetBtn = Button(activity).apply {
                 setText(label)
                 layoutParams = LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
@@ -112,68 +424,100 @@ object TEngineDialog {
                     val applied = TEngineProfiles.applyPreset(gpu, preset, cfg)
                     cfg = applied.config
                     pendingResolution = applied.resolutionRatio
-                    switches.getValue("noError").isChecked = cfg.enableNoError
-                    switches.getValue("gl43").isChecked = cfg.enableExtGL43
-                    switches.getValue("compute").isChecked = cfg.enableExtComputeShader
-                    switches.getValue("timer").isChecked = cfg.enableExtTimerQuery
-                    switches.getValue("dsa").isChecked = cfg.enableExtDirectStateAccess
-                    angle.setSelection(angleValues.indexOf(cfg.enableANGLE).coerceAtLeast(0))
-                    cache.setText(cfg.maxGlslCacheSize.toString())
+                    refreshControls()
                     presetStatus.text = activity.getString(
                         R.string.tengine_preset_applied,
                         activity.getString(label), applied.resolutionRatio
                     )
                 }
             }
-            presetRow.addView(button)
+            presetRow.addView(presetBtn)
         }
         presetButton(R.string.tengine_preset_safe, TEnginePreset.SAFE)
         presetButton(R.string.tengine_preset_balanced, TEnginePreset.BALANCED)
         presetButton(R.string.tengine_preset_performance, TEnginePreset.PERFORMANCE)
         root.addView(presetRow)
 
-        val logButton = Button(activity).apply {
-            setText(R.string.tengine_view_log)
-            setOnClickListener {
-                val log = store.readLogTail()
-                val tv = TextView(activity).apply {
-                    text = log.ifBlank { activity.getString(R.string.tengine_log_empty) }
-                    setPadding(pad, pad, pad, pad); textSize = 11f
-                    setTextIsSelectable(true)
-                }
-                AlertDialog.Builder(activity, R.style.CustomAlertDialogTheme)
-                    .setTitle(R.string.tengine_log_title)
-                    .setView(ScrollView(activity).apply { addView(tv) })
-                    .setPositiveButton(android.R.string.ok, null).show()
+        button(activity.getString(R.string.tengine_reset_config)) {
+            AlertDialog.Builder(activity, R.style.CustomAlertDialogTheme)
+                .setTitle(R.string.tengine_reset_config)
+                .setMessage(R.string.tengine_reset_config_confirm)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.generic_confirm) { _, _ ->
+                    runCatching { store.resetToDefaults() }
+                        .onSuccess { defaults: TEngineConfig ->
+                            cfg = defaults
+                            pendingResolution = null
+                            refreshControls()
+                            Toast.makeText(
+                                activity, R.string.tengine_reset_config_done, Toast.LENGTH_LONG
+                            ).show()
+                        }
+                        .onFailure {
+                            Toast.makeText(
+                                activity,
+                                activity.getString(
+                                    R.string.tengine_save_failed, it.message ?: ""
+                                ),
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                }.show()
+        }
+
+        button(activity.getString(R.string.tengine_view_log)) {
+            val log = store.readLogTail()
+            val tv = TextView(activity).apply {
+                text = log.ifBlank { activity.getString(R.string.tengine_log_empty) }
+                setPadding(pad, pad, pad, pad); textSize = 11f
+                setTextIsSelectable(true)
             }
-        }; root.addView(logButton)
+            AlertDialog.Builder(activity, R.style.CustomAlertDialogTheme)
+                .setTitle(R.string.tengine_log_title)
+                .setView(ScrollView(activity).apply { addView(tv) })
+                .setPositiveButton(android.R.string.ok, null).show()
+        }
 
         val scroll = ScrollView(activity).apply {
-            addView(root, ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(
+                root, ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            )
         }
         AlertDialog.Builder(activity, R.style.CustomAlertDialogTheme)
             .setTitle(R.string.tengine_title)
             .setView(scroll)
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.generic_confirm) { _, _ ->
-                cfg.enableNoError = switches.getValue("noError").isChecked
-                cfg.enableExtGL43 = switches.getValue("gl43").isChecked
                 cfg.enableExtComputeShader = switches.getValue("compute").isChecked
                 cfg.enableExtTimerQuery = switches.getValue("timer").isChecked
                 cfg.enableExtDirectStateAccess = switches.getValue("dsa").isChecked
+                cfg.enableNoError = noErrorValues[noError.selectedItemPosition]
                 cfg.enableANGLE = angleValues[angle.selectedItemPosition]
+                cfg.angleDepthClearFixMode = depthValues[depthClear.selectedItemPosition]
+                cfg.fsr1Setting = fsrValues[fsr.selectedItemPosition]
+                cfg.customGLVersion = glValues[glVersion.selectedItemPosition]
                 cfg.maxGlslCacheSize = cache.text.toString().toIntOrNull() ?: cfg.maxGlslCacheSize
-                cfg.customGLVersion = glVersion.text.toString()
                 runCatching {
+                    TEngine.ensureConfigDir(activity)
                     store.save(cfg)
-                    // Resolution only changes when a preset was explicitly tapped.
                     pendingResolution?.let { AllSettings.resolutionRatio.put(it).save() }
                 }
-                    .onSuccess { Toast.makeText(activity, R.string.tengine_saved, Toast.LENGTH_SHORT).show() }
-                    .onFailure { Toast.makeText(activity,
-                        activity.getString(R.string.tengine_save_failed, it.message ?: ""),
-                        Toast.LENGTH_LONG).show() }
+                    .onSuccess {
+                        Toast.makeText(activity, R.string.tengine_saved, Toast.LENGTH_SHORT).show()
+                    }
+                    .onFailure {
+                        Toast.makeText(
+                            activity,
+                            activity.getString(R.string.tengine_save_failed, it.message ?: ""),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
             }.show()
     }
+
+    // Transient status helpers for the Sodium section (single dialog at a time).
+    private var sodiumVersionName: String = ""
+    private var sodiumOptiFineLoader: Boolean = false
 }

@@ -24,6 +24,8 @@ import com.treelaunch.zalith.feature.version.utils.VersionIconUtils;
 import com.treelaunch.zalith.feature.version.VersionInfo;
 import com.treelaunch.zalith.feature.version.VersionsManager;
 import com.treelaunch.zalith.task.TaskExecutors;
+import com.treelaunch.zalith.tengine.TEngine;
+import com.treelaunch.zalith.ui.dialog.TEngineDialog;
 import com.treelaunch.zalith.ui.fragment.AboutFragment;
 import com.treelaunch.zalith.ui.fragment.ControlButtonFragment;
 import com.treelaunch.zalith.ui.fragment.FilesFragment;
@@ -66,6 +68,11 @@ public class MainMenuFragment extends FragmentWithAnim {
         binding.aboutText.setText(InfoCenter.replaceName(requireActivity(), R.string.about_tab));
         binding.skinChangerButton.setOnClickListener(v -> ZHTools.swapFragmentWithAnim(this, SkinChangerFragment.class, SkinChangerFragment.TAG, null));
         binding.aboutButton.setOnClickListener(v -> ZHTools.swapFragmentWithAnim(this, AboutFragment.class, AboutFragment.TAG, null));
+        // TEngine is a first-class home entry (Settings > Video keeps its own
+        // entry too). Seeding files/mobileglues here means the folder/config
+        // exist before any save, launch, or plugin scan.
+        TEngine.INSTANCE.ensureConfigDir(requireContext());
+        binding.tengineButton.setOnClickListener(v -> TEngineDialog.INSTANCE.show(requireActivity()));
         binding.customControlButton.setOnClickListener(v -> ZHTools.swapFragmentWithAnim(this, ControlButtonFragment.class, ControlButtonFragment.TAG, null));
         binding.openMainDirButton.setOnClickListener(v -> {
             Bundle bundle = new Bundle();

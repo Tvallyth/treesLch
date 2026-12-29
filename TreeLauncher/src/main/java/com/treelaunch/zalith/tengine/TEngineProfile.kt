@@ -96,8 +96,8 @@ object TEngineProfiles {
         val computeOk = (gpu.vendor == GpuVendor.ADRENO || gpu.vendor == GpuVendor.XCLIPSE) && capable
         val resolution = when (preset) {
             TEnginePreset.SAFE -> {
-                cfg.enableNoError = true
-                cfg.enableExtGL43 = false
+                // enableNoError is an enum: 0=Auto, 2/3 ignore errors.
+                cfg.enableNoError = 0
                 cfg.enableExtComputeShader = false
                 cfg.enableExtTimerQuery = false
                 cfg.enableExtDirectStateAccess = false
@@ -106,8 +106,7 @@ object TEngineProfiles {
                 75
             }
             TEnginePreset.BALANCED -> {
-                cfg.enableNoError = true
-                cfg.enableExtGL43 = knownModern
+                cfg.enableNoError = 2
                 cfg.enableExtComputeShader = false
                 cfg.enableExtTimerQuery = false
                 cfg.enableExtDirectStateAccess = knownModern
@@ -116,8 +115,7 @@ object TEngineProfiles {
                 if (gpu.tier == GpuTier.LOW) 75 else 85
             }
             TEnginePreset.PERFORMANCE -> {
-                cfg.enableNoError = true
-                cfg.enableExtGL43 = gpu.vendor != GpuVendor.UNKNOWN && gpu.vendor != GpuVendor.POWERVR
+                cfg.enableNoError = 3
                 cfg.enableExtComputeShader = computeOk
                 cfg.enableExtTimerQuery = false
                 cfg.enableExtDirectStateAccess =

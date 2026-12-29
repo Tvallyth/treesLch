@@ -43,23 +43,26 @@ class TEngineProfileTest {
 
     @Test fun safePresetDisablesRiskyExtensionsEverywhere() {
         val current = TEngineConfig(
-            enableANGLE = 3, enableExtGL43 = true, enableExtComputeShader = true,
+            enableANGLE = 3, enableExtComputeShader = true,
             enableExtTimerQuery = true, enableExtDirectStateAccess = true,
-            maxGlslCacheSize = 1024, customGLVersion = "4.0", fsr1Setting = 2
+            maxGlslCacheSize = 1024, customGLVersion = 44, fsr1Setting = 2,
+            angleDepthClearFixMode = 1, multidrawOrder = "compute,unroll"
         )
         for (renderer in listOf("Adreno (TM) 740", "Mali-G52", "SwiftShader")) {
             val applied = TEngineProfiles.applyPreset(
                 TEngineProfiles.classify("", renderer), TEnginePreset.SAFE, current
             )
             assertEquals(75, applied.resolutionRatio)
-            assertFalse(applied.config.enableExtGL43)
+            assertEquals(0, applied.config.enableNoError)
             assertFalse(applied.config.enableExtComputeShader)
             assertFalse(applied.config.enableExtTimerQuery)
             assertFalse(applied.config.enableExtDirectStateAccess)
             assertEquals(0, applied.config.enableANGLE)
             // Presets never own these keys.
-            assertEquals("4.0", applied.config.customGLVersion)
+            assertEquals(44, applied.config.customGLVersion)
             assertEquals(2, applied.config.fsr1Setting)
+            assertEquals(1, applied.config.angleDepthClearFixMode)
+            assertEquals("compute,unroll", applied.config.multidrawOrder)
         }
     }
 
@@ -82,7 +85,8 @@ class TEngineProfileTest {
             TEnginePreset.BALANCED, TEngineConfig()
         )
         assertEquals(75, lowMali.resolutionRatio)
-        assertFalse(lowMali.config.enableExtGL43)
+        assertEquals(2, lowMali.config.enableNoError)
+        assertFalse(lowMali.config.enableExtComputeShader)
     }
 
     @Test fun crashFallbackNeedsTwoEarlyGlCrashes() {

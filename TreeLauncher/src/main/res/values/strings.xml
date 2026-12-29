@@ -747,14 +747,14 @@
     <string name="tengine_unavailable">TEngine (MobileGlues) is not available on this device: the built-in renderer needs arm64 + OpenGL ES 3.0. Settings below will be saved but cannot take effect yet; installing the MobileGlues plugin may still work.</string>
     <string name="tengine_credit">TEngine is powered by MobileGlues 2.0.1.1 (LGPL-2.1) by MobileGL-Dev, bundled as a separate replaceable library. License and source offer: THIRD_PARTY_NOTICES in the Tree Launcher repository.</string>
     <string name="tengine_source_offer">MobileGlues source code (LGPL)</string>
-    <string name="tengine_no_error">Ignore shader/program errors</string>
-    <string name="tengine_gl43">Enable OpenGL 4.3 extensions</string>
+    <string name="tengine_no_error">Error handling (enableNoError)</string>
+    <string name="tengine_gl43">Legacy note: the old OpenGL 4.3 extensions switch (enableExtGL43) was removed in MobileGlues 2.x and no longer does anything, so it is not offered here.</string>
     <string name="tengine_compute">Enable compute shader extension</string>
     <string name="tengine_timer">Enable timer query extension</string>
     <string name="tengine_dsa">Enable direct state access</string>
     <string name="tengine_angle">ANGLE backend</string>
-    <string name="tengine_cache">GLSL cache size (MB)</string>
-    <string name="tengine_gl_version">Custom GL version (blank = default)</string>
+    <string name="tengine_cache">GLSL cache size limit (MiB, 0 or -1 = off)</string>
+    <string name="tengine_gl_version">Custom GL version</string>
     <string name="tengine_view_log">View MobileGlues log</string>
     <string name="tengine_log_title">MobileGlues latest.log</string>
     <string name="tengine_log_empty">No MobileGlues log yet. Launch the game with MobileGlues once.</string>
@@ -770,4 +770,34 @@
     <string name="tengine_fallback_clear">Cancel crash fallback</string>
     <string name="tengine_fallback_cleared">Crash fallback cancelled</string>
     <string name="tengine_fallback_launch_warning">TEngine crashed early twice, so this launch uses GL4ES once. Your renderer selection is unchanged; pick TEngine again or apply the Safe preset in Video Settings.</string>
+    <string name="tengine_diagnostics">Diagnostics: MobileGlues %1$s embedded, config %2$s (%3$s), GLSL cache %4$s</string>
+    <string name="tengine_config_readable">readable</string>
+    <string name="tengine_config_unreadable">not readable</string>
+    <string name="tengine_depth_clear">ANGLE depth clear workaround (angleDepthClearFixMode)</string>
+    <string name="tengine_fsr1">FSR1 upscaling (experimental, default off)</string>
+    <string name="tengine_multidraw_auto">MultiDraw: Auto (default order)</string>
+    <string name="tengine_multidraw_custom">MultiDraw: custom order (%s)</string>
+    <string name="tengine_multidraw_reset">Reset MultiDraw to Auto</string>
+    <string name="tengine_multidraw_reset_done">MultiDraw reset to Auto</string>
+    <string name="tengine_cache_clear">Clear GLSL cache (%s)</string>
+    <string name="tengine_cache_cleared">GLSL cache cleared</string>
+    <string name="tengine_cache_clear_failed">Could not clear GLSL cache</string>
+    <string name="tengine_reset_config">Reset TEngine config to defaults</string>
+    <string name="tengine_reset_config_confirm">Reset MobileGlues config to upstream defaults? The current config is backed up to config.json.bak first.</string>
+    <string name="tengine_reset_config_done">TEngine config reset to defaults (backup: config.json.bak)</string>
+    <string name="tengine_sodium_title">Sodium (optional, per instance)</string>
+    <string name="tengine_sodium_explain">Sodium is not bundled and is never installed automatically (PolyForm Shield license). If you tap install, Tree Launcher downloads the matching release from the official Modrinth project, verifies its SHA-512, and puts it in the selected version's mods folder. You can disable it again here.</string>
+    <string name="tengine_sodium_install">Install Sodium for selected version</string>
+    <string name="tengine_sodium_disable">Disable Sodium (%s)</string>
+    <string name="tengine_sodium_enable">Enable Sodium (%s)</string>
+    <string name="tengine_sodium_installed">Sodium installed: %s</string>
+    <string name="tengine_sodium_failed">Sodium install failed: %s</string>
+    <string name="tengine_sodium_toggled">Sodium updated: %s</string>
+    <string name="tengine_sodium_status_ready">Selected: %1$s, Minecraft %2$s, %3$s, MobileGlues renderer. Sodium can be installed for this instance.</string>
+    <string name="tengine_sodium_status_present">Sodium is present in the selected version: %s</string>
+    <string name="tengine_sodium_status_no_version">Select/install a Minecraft version first; Sodium is installed per instance.</string>
+    <string name="tengine_sodium_status_loader">Sodium needs Fabric, NeoForge, or Quilt (up to 1.20.6). The selected version uses %s, so no Sodium build matches.</string>
+    <string name="tengine_sodium_status_quilt">Quilt Sodium builds stop at Minecraft 1.20.6; the selected version is %s.</string>
+    <string name="tengine_sodium_status_renderer">Select TEngine (MobileGlues) or the MobileGlues plugin as renderer for the selected version first.</string>
+    <string name="tengine_sodium_status_conflict">Conflicting mod(s) found, remove/disable them first: %s</string>
 </resources>

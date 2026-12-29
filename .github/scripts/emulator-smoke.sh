@@ -221,6 +221,16 @@ sleep 3
 dump_ui home
 adb shell dumpsys activity activities > "$OUT/activity-home.txt" 2>&1 || true
 shot "10-home"
+# v1.28.1: TEngine must be a visible home entry (after About), and merely
+# reaching home must already have seeded files/mobileglues/config.json --
+# before any dialog, Confirm, save, launch, or plugin scan.
+TENGINE_FAIL=0
+grep -q 'text="TEngine (MobileGlues)"' "$OUT/ui-home.xml" \
+  || { echo "::error::TEngine home entry not visible on home screen"; TENGINE_FAIL=1; }
+adb shell run-as "$PKG" cat files/mobileglues/config.json > "$OUT/tengine-config-at-home.json" 2>&1 || true
+cat "$OUT/tengine-config-at-home.json" || true
+grep -q '"enableANGLE"' "$OUT/tengine-config-at-home.json" \
+  || { echo "::error::files/mobileglues/config.json not seeded at home"; TENGINE_FAIL=1; }
 
 # Skin voxel viewer: hard-fail stage. Four drag angles, five seed skins
 # (classic/slim/legacy/transparent/semi), mesh/frame log contract, PID
@@ -299,18 +309,22 @@ if tap_text "About"; then
 fi
 shot "14-home-after-skin-about"
 
-# TEngine stage 2: dialog state must match the device ABI. Built-in
-# MobileGlues is arm64-only, so on the x86_64 emulator the dialog must say
-# it is unavailable (never claim built-in readiness), and saving config to
-# the app-private files/mobileglues dir must still work.
-TENGINE_FAIL=0
+# TEngine: open from the HOME entry with an exact tap (Settings > Video
+# entry is checked afterwards and must remain). Dialog state must match the
+# device ABI: built-in MobileGlues is arm64-only, so on the x86_64 emulator
+# it must say unavailable, never claim built-in readiness.
 DEVICE_ABI="$(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
 echo "device abi: $DEVICE_ABI" | tee "$OUT/tengine.txt"
-adb shell input tap 2280 60 || true
-sleep 2; shot "16-settings"
-tap_text "Video" || true; sleep 2; shot "17-video-settings"
-if tap_text "TEngine (MobileGlues)"; then
+shot "14b-home-before-tengine"
+dump_ui "home-before-tengine"
+grep -q 'text="TEngine (MobileGlues)"' "$OUT/ui-home-before-tengine.xml" \
+  || { echo "::error::TEngine home entry missing before tap"; TENGINE_FAIL=1; }
+if tap_exact "TEngine (MobileGlues)"; then
   sleep 2; shot "18-tengine-dialog"; dump_ui "tengine"
+  # Config must already exist BEFORE Confirm is ever tapped.
+  adb shell run-as "$PKG" cat files/mobileglues/config.json > "$OUT/tengine-config-before-confirm.json" 2>&1 || true
+  grep -q '"enableANGLE"' "$OUT/tengine-config-before-confirm.json" \
+    || { echo "::error::config.json missing before Confirm"; TENGINE_FAIL=1; }
   if [ "$DEVICE_ABI" = "arm64-v8a" ]; then
     grep -q "Built-in TEngine (MobileGlues) is ready" "$OUT/ui-tengine.xml" \
       || { echo "::error::arm64 dialog does not report built-in ready"; TENGINE_FAIL=1; }
@@ -323,12 +337,26 @@ if tap_text "TEngine (MobileGlues)"; then
   fi
   grep -q "LGPL" "$OUT/ui-tengine.xml" \
     || { echo "::error::LGPL credit/source offer missing in dialog"; TENGINE_FAIL=1; }
-  # Stage 3: GPU line + Safe preset must be reachable and apply.
   grep -q "GPU:" "$OUT/ui-tengine.xml" \
     || { echo "::error::GPU detection line missing in dialog"; TENGINE_FAIL=1; }
-  adb shell input swipe 1200 820 1200 280 400 || true; sleep 1
-  adb shell input swipe 1200 820 1200 280 400 || true; sleep 1
+  grep -q "Diagnostics:" "$OUT/ui-tengine.xml" \
+    || { echo "::error::diagnostics line missing in dialog"; TENGINE_FAIL=1; }
+  grep -q "Sodium" "$OUT/ui-tengine.xml" \
+    || { echo "::error::Sodium opt-in section missing in dialog"; TENGINE_FAIL=1; }
+  grep -q "not bundled" "$OUT/ui-tengine.xml" \
+    || { echo "::error::Sodium not-bundled explanation missing"; TENGINE_FAIL=1; }
+  if grep -q 'text="Enable OpenGL 4.3 extensions"' "$OUT/ui-tengine.xml"; then
+    echo "::error::legacy GL43 switch still offered"; TENGINE_FAIL=1
+  fi
+  # Scroll until the preset row is reachable (dialog grew in v1.28.1).
+  for i in 1 2 3 4 5 6 7 8; do
+    dump_ui "tengine-scroll"
+    grep -q 'text="Safe"' "$OUT/ui-tengine-scroll.xml" && break
+    adb shell input swipe 1200 820 1200 280 400 || true; sleep 1
+  done
   shot "18b-tengine-presets"; dump_ui "tengine-presets"
+  grep -q "MultiDraw" "$OUT/ui-tengine-presets.xml" \
+    || { echo "::error::MultiDraw status missing in dialog"; TENGINE_FAIL=1; }
   if tap_exact "Safe"; then
     sleep 1; dump_ui "tengine-safe"
     grep -q "preset ready" "$OUT/ui-tengine-safe.xml" \
@@ -338,16 +366,28 @@ if tap_text "TEngine (MobileGlues)"; then
   fi
   tap_exact "Confirm" || tap_text "Confirm" || true; sleep 2; shot "19-tengine-saved"
 else
-  echo "::error::TEngine settings row not reachable"; TENGINE_FAIL=1
+  echo "::error::TEngine home entry not tappable"; TENGINE_FAIL=1
 fi
-adb shell input keyevent 4 || true; sleep 1
-adb shell input keyevent 4 || true; sleep 1
 adb shell run-as "$PKG" cat files/mobileglues/config.json > "$OUT/tengine-config.json" 2>&1 || true
 cat "$OUT/tengine-config.json" || true
 grep -q "enableANGLE" "$OUT/tengine-config.json" \
   || { echo "::error::TEngine config.json not saved to app-private dir"; TENGINE_FAIL=1; }
 grep -q '"enableExtComputeShader": 0' "$OUT/tengine-config.json" \
   || { echo "::error::Safe preset config does not disable compute shader"; TENGINE_FAIL=1; }
+grep -q '"enableNoError": 0' "$OUT/tengine-config.json" \
+  || { echo "::error::Safe preset config enableNoError is not Auto (0)"; TENGINE_FAIL=1; }
+if grep -q "enableExtGL43" "$OUT/tengine-config.json"; then
+  echo "::error::legacy enableExtGL43 written to config"; TENGINE_FAIL=1
+fi
+# Settings > Video entry must still exist alongside the home entry.
+adb shell input tap 2280 60 || true
+sleep 2; shot "16-settings"
+tap_text "Video" || true; sleep 2; shot "17-video-settings"
+dump_ui "video-settings"
+grep -q "TEngine (MobileGlues)" "$OUT/ui-video-settings.xml" \
+  || { echo "::error::TEngine Settings>Video entry missing"; TENGINE_FAIL=1; }
+adb shell input keyevent 4 || true; sleep 1
+adb shell input keyevent 4 || true; sleep 1
 
 
 # Stage-1 lifecycle stress: hammer HOME -> resume. Plugin scanning must stay
