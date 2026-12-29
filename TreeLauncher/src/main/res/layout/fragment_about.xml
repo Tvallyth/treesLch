@@ -19,7 +19,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        app:layout_constraintGuide_percent="0.69" />
+        app:layout_constraintGuide_percent="0.72" />
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/operate_layout"

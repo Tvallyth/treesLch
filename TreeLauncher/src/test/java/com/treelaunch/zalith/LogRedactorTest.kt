@@ -65,6 +65,15 @@ class LogRedactorTest {
     }
 
     @Test
+    fun jsonBasicUrlAndEmptyEqualsVariantsAreMasked() {
+        assertFalse(LogRedactor.redact("{\"accessToken\":\"$secret\"}").contains(secret))
+        assertFalse(LogRedactor.redact("Authorization: Basic $secret").contains(secret))
+        assertFalse(LogRedactor.redact("https://user:$secret@example.com/x").contains(secret))
+        assertNull(LogRedactor.redactArg("--accessToken=", secret))
+        assertFalse(LogRedactor.redact("--accessToken='$secret'").contains(secret))
+    }
+
+    @Test
     fun ordinaryArgsSurvive() {
         val args = "-Xmx2048M --username Steve --version 1.21.3 --gameDir /data/games"
         assertEquals(args, LogRedactor.redact(args))

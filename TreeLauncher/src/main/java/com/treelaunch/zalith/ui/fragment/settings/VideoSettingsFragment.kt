@@ -16,6 +16,7 @@ import com.treelaunch.zalith.R
 import com.treelaunch.zalith.databinding.SettingsFragmentVideoBinding
 import com.treelaunch.zalith.event.single.LauncherIgnoreNotchEvent
 import com.treelaunch.zalith.feature.log.Logging
+import com.treelaunch.zalith.plugins.PluginLoader
 import com.treelaunch.zalith.plugins.driver.DriverPluginManager
 import com.treelaunch.zalith.plugins.renderer.RendererPluginManager
 import com.treelaunch.zalith.renderer.Renderers
@@ -105,6 +106,20 @@ class VideoSettingsFragment : AbstractSettingsFragment(R.layout.settings_fragmen
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        // Plugin scan is asynchronous: if this screen opened mid-scan, the renderer
+        // list below may miss plugins. Rebind once when the scan settles instead of
+        // showing a plugin-less list until the screen is reopened.
+        if (PluginLoader.isScanning()) {
+            PluginLoader.addOnScanCompleteListener {
+                TaskExecutors.runInUIThread {
+                    if (isAdded) {
+                        parentFragmentManager.beginTransaction()
+                            .detach(this).attach(this)
+                            .commitNowAllowingStateLoss()
+                    }
+                }
+            }
+        }
         val context = requireActivity()
 
         val renderers = Renderers.getCompatibleRenderers(context).first

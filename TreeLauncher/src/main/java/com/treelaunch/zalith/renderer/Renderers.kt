@@ -49,6 +49,7 @@ object Renderers {
             renderers.clear()
             compatibleRenderers = null
             currentRenderer = null
+            lastFallback = null
         }
 
         addRenderers(
@@ -63,6 +64,7 @@ object Renderers {
     /**
      * 获取兼容当前设备的所有渲染器
      */
+    @Synchronized
     fun getCompatibleRenderers(context: Context): Pair<RenderersList, List<RendererInterface>> = compatibleRenderers ?: run {
         val deviceHasVulkan = Tools.checkVulkanSupport(context.packageManager)
         // Currently, only 32-bit x86 does not have the Zink binary
@@ -109,6 +111,8 @@ object Renderers {
             false
         } else {
             this.renderers.add(renderer)
+            // A list cached mid-scan (before this plugin was added) must not stick.
+            compatibleRenderers = null
             Logging.i("Renderers", "Renderer loaded: ${renderer.getRendererName()} (${renderer.getRendererId()} - ${renderer.getUniqueIdentifier()})")
             true
         }

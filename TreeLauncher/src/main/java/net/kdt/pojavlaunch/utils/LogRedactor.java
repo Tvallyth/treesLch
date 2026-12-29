@@ -11,7 +11,8 @@ import java.util.regex.Pattern;
  * The old argument loop only skipped the token *after* "--accessToken", so
  * the "--accessToken=&lt;token&gt;" form (and every spelling variant) was
  * written to the log in clear text. Everything log-bound that can carry a
- * secret now goes through here.
+ * secret now goes through here, and Logging redacts again at the file writer
+ * so exception messages embedding URLs/arguments are covered too.
  */
 public final class LogRedactor {
     public static final String MASK = "***";
@@ -28,16 +29,20 @@ public final class LogRedactor {
                     + "|api[_\\-]?key|password|passwd|secret|token|credential"
                     + "|private[_\\-]?key)[A-Za-z0-9_\\-.]*";
 
-    /** key=value / key:value forms, incl. --accessToken= and -Dfoo.token= */
+    /** key=value / key:value / "key":"value" forms, incl. --accessToken=, -Dfoo.token=, JSON. */
     private static final Pattern KEY_VALUE = Pattern.compile(
-            "(?i)(--?|\\b)(" + SENSITIVE_NAME + ")"
-                    + "(\\s*[=:]\\s*)(\\\"[^\\\"]*\\\"|'[^']*'|\\S+)");
+            "(?i)(--?|\\b)(\"?)" + "(" + SENSITIVE_NAME + ")" + "(\")?"
+                    + "(\\s*[=:]\\s*)(\"[^\"]*\"|'[^']*'|\\S+)");
 
     /** --flag value form (space separator only for dashed flags, not prose). */
     private static final Pattern FLAG_VALUE = Pattern.compile(
-            "(?i)(--+)(" + SENSITIVE_NAME + ")(\\s+)(\\\"[^\\\"]*\\\"|'[^']*'|\\S+)");
+            "(?i)(--+)(" + SENSITIVE_NAME + ")(\\s+)(\"[^\"]*\"|'[^']*'|\\S+)");
 
-    private static final Pattern BEARER = Pattern.compile("(?i)\\bBearer\\s+\\S+");
+    private static final Pattern AUTH_HEADER = Pattern.compile("(?i)\\b(Bearer|Basic)\\s+\\S+");
+
+    /** https://user:password@host userinfo in URLs embedded in errors. */
+    private static final Pattern URL_USERINFO = Pattern.compile(
+            "(?i)(\\b[a-z][a-z0-9+.-]*://[^\\s/:@]+:)([^\\s/@]+)(@)");
 
     /** JWTs (Microsoft/Xbox tokens) even when they appear without a key. */
     private static final Pattern JWT = Pattern.compile(
@@ -60,9 +65,10 @@ public final class LogRedactor {
     /** Redact every credential pattern in free text (argument strings, env dumps). */
     public static String redact(String text) {
         if (text == null) return "null";
-        String out = KEY_VALUE.matcher(text).replaceAll("$1$2$3" + MASK);
+        String out = KEY_VALUE.matcher(text).replaceAll("$1$2$3$4$5" + MASK);
         out = FLAG_VALUE.matcher(out).replaceAll("$1$2$3" + MASK);
-        out = BEARER.matcher(out).replaceAll("Bearer " + MASK);
+        out = AUTH_HEADER.matcher(out).replaceAll("$1 " + MASK);
+        out = URL_USERINFO.matcher(out).replaceAll("$1" + MASK + "$3");
         out = JWT.matcher(out).replaceAll(MASK);
         return out;
     }
@@ -80,10 +86,16 @@ public final class LogRedactor {
         return redact(arg);
     }
 
-    /** True for a flag like --accessToken / --access-token / --password with no '='. */
+    /**
+     * True for a flag like --accessToken / --access-token / --password whose value
+     * is the next argument, including the "--accessToken=" empty-value form.
+     */
     public static boolean isSensitiveFlag(String arg) {
-        if (arg == null || arg.contains("=")) return false;
-        String name = arg.replaceFirst("^-+", "").toLowerCase(Locale.ROOT);
+        if (arg == null) return false;
+        int eq = arg.indexOf('=');
+        if (eq >= 0 && eq != arg.length() - 1) return false;
+        String name = arg.replaceFirst("^-+", "").replaceFirst("=$", "")
+                .toLowerCase(Locale.ROOT);
         return SENSITIVE_KEY.matcher(name).find();
     }
 }

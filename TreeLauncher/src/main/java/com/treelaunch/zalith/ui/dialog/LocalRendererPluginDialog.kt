@@ -28,21 +28,24 @@ class LocalRendererPluginDialog(
     private class LocalRendererPluginAdapter(
         private val onNoPlugin: () -> Unit
     ) : RecyclerView.Adapter<LocalRendererPluginAdapter.ViewHolder>() {
+        // Local snapshot: the registry rebuild is asynchronous now, so reading it
+        // right after a delete would still show the deleted plugin.
+        private val plugins = RendererPluginManager.getAllLocalRendererList().toMutableList()
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
             return ViewHolder(ItemLocalRendererViewBinding.inflate(LayoutInflater.from(parent.context), parent, false))
         }
 
         override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-            holder.bind(RendererPluginManager.getAllLocalRendererList()[position])
+            holder.bind(plugins[position], position)
         }
 
-        override fun getItemCount(): Int = RendererPluginManager.getAllLocalRendererList().size
+        override fun getItemCount(): Int = plugins.size
 
         inner class ViewHolder(
             private val binding: ItemLocalRendererViewBinding
         ) : RecyclerView.ViewHolder(binding.root) {
             @SuppressLint("NotifyDataSetChanged")
-            fun bind(renderer: LocalRendererPlugin) {
+            fun bind(renderer: LocalRendererPlugin, position: Int) {
                 binding.apply {
                     rendererIdentifier.text = renderer.uniqueIdentifier
                     rendererName.text = renderer.displayName
@@ -59,8 +62,9 @@ class LocalRendererPluginDialog(
                                 // signature, so the registry is rebuilt in the background.
                                 // Wiping Renderers here would leave it empty until then.
                                 PluginLoader.loadAllPlugins(root.context, true)
-                                if (RendererPluginManager.getAllLocalRendererList().isNotEmpty()) {
-                                    notifyDataSetChanged()
+                                plugins.remove(renderer)
+                                if (plugins.isNotEmpty()) {
+                                    notifyItemRemoved(position)
                                 } else onNoPlugin()
                             }.showDialog()
                     }

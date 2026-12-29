@@ -62,7 +62,7 @@ public abstract class BaseActivity extends AppCompatActivity {
         // background thread, coalesces repeat resumes and keeps the registry when the plugin
         // set is unchanged, so resume never janks. The :game process must not scan at all;
         // its registry was loaded once at start and is awaited before the renderer is picked.
-        if (!PluginLoader.isGameProcess()) {
+        if (PluginLoader.isLauncherProcess()) {
             PluginLoader.loadAllPlugins(this, true);
             AccountsManager.INSTANCE.reloadAsync();
         }

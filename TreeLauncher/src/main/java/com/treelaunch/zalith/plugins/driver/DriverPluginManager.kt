@@ -16,7 +16,7 @@ object DriverPluginManager {
     fun getDriverNameList(): List<String> = driverList.map { it.driver }
 
     @Volatile
-    private lateinit var currentDriver: Driver
+    private var currentDriver: Driver = Driver("Turnip", "")
 
     @JvmStatic
     fun setDriverByName(driverName: String) {

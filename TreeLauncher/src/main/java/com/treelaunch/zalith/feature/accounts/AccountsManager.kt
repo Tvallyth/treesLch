@@ -82,23 +82,32 @@ object AccountsManager {
     ) {
         // Every path must call exactly one callback. An unknown account type used to fall
         // through the when with no callback at all, leaving the login progress spinning
-        // forever and Play looking dead.
+        // forever and Play looking dead. The guard also stops a login implementation
+        // that reports an error and then throws (or a throwing done-listener) from
+        // firing the second callback.
+        val callbackFired = java.util.concurrent.atomic.AtomicBoolean(false)
+        val guardedDone = DoneListener { account ->
+            if (callbackFired.compareAndSet(false, true)) doneListener1.onLoginDone(account)
+        }
+        val guardedError = ErrorListener { error ->
+            if (callbackFired.compareAndSet(false, true)) errorListener1.onLoginError(error)
+        }
         try {
             when {
-                isNoLoginRequired(minecraftAccount) -> doneListener1.onLoginDone(minecraftAccount)
-                isOtherLoginAccount(minecraftAccount) -> otherLogin(context, minecraftAccount, doneListener1, errorListener1)
-                isMicrosoftAccount(minecraftAccount) -> microsoftLogin(context, minecraftAccount, doneListener1, errorListener1)
+                isNoLoginRequired(minecraftAccount) -> guardedDone.onLoginDone(minecraftAccount)
+                isOtherLoginAccount(minecraftAccount) -> otherLogin(context, minecraftAccount, guardedDone, guardedError)
+                isMicrosoftAccount(minecraftAccount) -> microsoftLogin(context, minecraftAccount, guardedDone, guardedError)
                 else -> {
                     val error = IllegalStateException(
                         "Unknown account type: ${minecraftAccount.accountType}"
                     )
                     Logging.e("AccountsManager", "Login refused for unknown account type", error)
-                    errorListener1.onLoginError(error)
+                    guardedError.onLoginError(error)
                 }
             }
         } catch (t: Throwable) {
             Logging.e("AccountsManager", "Login failed to start", t)
-            errorListener1.onLoginError(
+            guardedError.onLoginError(
                 if (t is Exception) t else RuntimeException(t.message, t)
             )
         }
@@ -108,18 +117,27 @@ object AccountsManager {
         Thread(runnable, "accounts-reload").apply { isDaemon = true }
     }
     private val reloadQueued = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val reloadPending = java.util.concurrent.atomic.AtomicBoolean(false)
 
     /**
-     * Reload account files off the main thread (resume path). Repeat requests while a
-     * reload is queued/running are coalesced into that one reload.
+     * Reload account files off the main thread (resume path). Requests while a reload
+     * is running are coalesced into exactly one follow-up, so an account saved during
+     * the reload is never missed until the next resume.
      */
     fun reloadAsync() {
-        if (!reloadQueued.compareAndSet(false, true)) return
+        if (!reloadQueued.compareAndSet(false, true)) {
+            reloadPending.set(true)
+            return
+        }
         reloadExecutor.execute {
             try {
-                reload()
+                do {
+                    reloadPending.set(false)
+                    reload()
+                } while (reloadPending.get())
             } finally {
                 reloadQueued.set(false)
+                if (reloadPending.get()) reloadAsync()
             }
         }
     }

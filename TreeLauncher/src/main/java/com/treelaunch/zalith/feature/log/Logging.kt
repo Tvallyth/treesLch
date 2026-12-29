@@ -13,6 +13,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import net.kdt.pojavlaunch.Tools
+import net.kdt.pojavlaunch.utils.LogRedactor
 import java.io.BufferedWriter
 import java.io.File
 import java.io.FileWriter
@@ -127,7 +128,9 @@ object Logging {
 
         // Formatting happens here on the single consumer thread, so one SimpleDateFormat is safe.
         val timeString = timeFormat.format(Date(System.currentTimeMillis()))
-        out.append("[$timeString] (${line.tag.name}) <${line.mark}> ${line.message}").append("\r\n")
+        // Redact here, on the consumer thread: exception messages can embed URLs or
+        // arguments carrying tokens, and this file is what users share for help.
+        out.append("[$timeString] (${line.tag.name}) <${line.mark}> ${LogRedactor.redact(line.message)}").append("\r\n")
 
         // Urgent lines (warnings/errors) must survive a crash, so they go straight to disk.
         if (line.urgent || ++unflushed >= FLUSH_EVERY) flushWriter()
@@ -195,7 +198,7 @@ object Logging {
 
     @JvmStatic
     fun w(mark: String, warn: String) {
-        Log.w(mark, warn)
+        Log.w(mark, LogRedactor.redact(warn))
         writeToFile(warn, Tag.WARN, mark)
     }
 
@@ -207,7 +210,7 @@ object Logging {
 
     @JvmStatic
     fun e(mark: String, error: String) {
-        Log.e(mark, error)
+        Log.e(mark, LogRedactor.redact(error))
         writeToFile(error, Tag.ERROR, mark)
     }
 

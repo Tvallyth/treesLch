@@ -106,7 +106,8 @@ object VersionsManager {
                 var refreshInfo = refreshVersionInfo
                 while (again) {
                     lastRefreshTime = ZHTools.getCurrentTimeMillis()
-                    handleRefreshOperation(refreshInfo)
+                    runCatching { handleRefreshOperation(refreshInfo) }
+                        .onFailure { Logging.e("VersionsManager", "Version refresh failed", it) }
                     again = pendingRefresh
                     refreshInfo = pendingRefreshVersionInfo
                     pendingRefresh = false
@@ -138,8 +139,12 @@ object VersionsManager {
                 sort
             }
 
-            currentGameInfo = CurrentGameInfo.refreshCurrentInfo()
-            snapshot = Snapshot(refreshed.toList(), currentGameInfo.version)
+            // Publish under the same lock saveCurrentVersion uses, so a selection
+            // saved mid-refresh cannot be overwritten by the stale snapshot.
+            synchronized(this@VersionsManager) {
+                currentGameInfo = CurrentGameInfo.refreshCurrentInfo()
+                snapshot = Snapshot(refreshed.toList(), currentGameInfo.version)
+            }
         } finally {
             //使用事件通知版本已刷新
             EventBus.getDefault().post(RefreshVersionsEvent(END))
@@ -251,13 +256,16 @@ object VersionsManager {
      */
     @Synchronized
     fun saveCurrentVersion(versionName: String) {
+        // Keep the published snapshot's selection in step, atomically, even if the
+        // first refresh has not populated currentGameInfo yet.
+        snapshot = snapshot.copy(currentVersionName = versionName)
         runCatching {
-            currentGameInfo.apply {
-                version = versionName
-                saveCurrentInfo()
+            if (::currentGameInfo.isInitialized) {
+                currentGameInfo.apply {
+                    version = versionName
+                    saveCurrentInfo()
+                }
             }
-            // Keep the published snapshot's selection in step, atomically.
-            snapshot = snapshot.copy(currentVersionName = versionName)
         }.onFailure { e -> Logging.e("Save Current Version", Tools.printToString(e)) }
     }
 

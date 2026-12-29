@@ -16,7 +16,7 @@ class FoundationStage1Test {
     @Test
     fun resumeNeverScansPluginsSynchronouslyOrInGameProcess() {
         val base = source("com/treelaunch/zalith/ui/activity/BaseActivity.java")
-        assertTrue(base.contains("if (!PluginLoader.isGameProcess())"))
+        assertTrue(base.contains("if (PluginLoader.isLauncherProcess())"))
         assertTrue(base.contains("AccountsManager.INSTANCE.reloadAsync()"))
         assertFalse(base.contains("AccountsManager.INSTANCE.reload();"))
 

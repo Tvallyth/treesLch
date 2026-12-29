@@ -62,10 +62,30 @@ object PluginLoader {
     @Volatile
     private var lastSignature: String? = null
 
-    /** True in the :game process, where a resume must never trigger a scan. */
+    /** One-shot listeners notified (on the loader thread) when a scan settles. */
+    private val completionListeners = mutableListOf<() -> Unit>()
+
     @JvmStatic
-    fun isGameProcess(): Boolean {
-        val processName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+    fun isScanning(): Boolean = scanning
+
+    /**
+     * Run [listener] once the current/next scan finishes, so a settings screen
+     * opened mid-scan can refresh its renderer list instead of showing a
+     * plugin-less list until it is reopened. Runs immediately if idle.
+     */
+    @JvmStatic
+    fun addOnScanCompleteListener(listener: () -> Unit) {
+        val runNow = synchronized(stateLock) {
+            if (scanning) {
+                completionListeners.add(listener)
+                false
+            } else true
+        }
+        if (runNow) runCatching { listener() }
+    }
+
+    private fun processName(): String? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             Application.getProcessName()
         } else {
             runCatching {
@@ -73,8 +93,18 @@ object PluginLoader {
                 activityThread.getMethod("currentProcessName").invoke(null) as? String
             }.getOrNull()
         }
-        return processName?.endsWith(":game") == true
-    }
+
+    /** True in the :game process, where a resume must never trigger a scan. */
+    @JvmStatic
+    fun isGameProcess(): Boolean = processName()?.endsWith(":game") == true
+
+    /**
+     * True only in the :launcher process. Resume-triggered rescans belong there
+     * alone: :game and :gui_installer load the registry once at start (awaited
+     * before use) and must not pay for, or mutate, it on every resume.
+     */
+    @JvmStatic
+    fun isLauncherProcess(): Boolean = processName()?.endsWith(":launcher") == true
 
     /**
      * Request a plugin scan. Always asynchronous and safe to call from the
@@ -113,7 +143,13 @@ object PluginLoader {
                     Logging.w("PluginLoader", "Timed out waiting for plugin scan")
                     return false
                 }
-                stateLock.wait(remainingMs)
+                try {
+                    stateLock.wait(remainingMs)
+                } catch (e: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    Logging.w("PluginLoader", "Interrupted waiting for plugin scan")
+                    return false
+                }
             }
         }
         return true
@@ -130,17 +166,23 @@ object PluginLoader {
                 // launcher down with it; the previous registry stays usable.
                 Logging.e("PluginLoader", "Plugin scan failed", t)
             }
+            val listeners: List<() -> Unit>
             synchronized(stateLock) {
-                if (pendingContext == null) {
-                    scanning = false
-                    stateLock.notifyAll()
-                    return
+                if (pendingContext != null) {
+                    context = pendingContext!!
+                    force = pendingForce
+                    pendingContext = null
+                    pendingForce = false
+                    continue
                 }
-                context = pendingContext!!
-                force = pendingForce
-                pendingContext = null
-                pendingForce = false
+                scanning = false
+                stateLock.notifyAll()
+                listeners = completionListeners.toList()
+                completionListeners.clear()
             }
+            // Outside the lock: a listener may itself request a scan.
+            listeners.forEach { runCatching { it() } }
+            return
         }
     }
 
@@ -233,7 +275,11 @@ object PluginLoader {
             runCatching { Renderers.setCurrentRenderer(context, previousRendererId) }
         }
 
-        lastSignature = signature
+        val parsedSomething = RendererPluginManager.getRendererList().isNotEmpty() ||
+            DriverPluginManager.getDriverNameList().size > 1
+        // If candidates exist but none parsed, a transient failure (plugin mid-update)
+        // must not be cached as "unchanged" forever; retry on the next resume.
+        lastSignature = if (candidates.isEmpty() || parsedSomething) signature else null
         isInitialized = true
         Logging.i(
             "PluginLoader",
@@ -260,15 +306,27 @@ object PluginLoader {
         candidates.sortedBy { it.packageName }.forEach { info ->
             builder.append(info.packageName).append('|')
                 .append(info.sourceDir).append('|')
-                .append(info.nativeLibraryDir).append(';')
+                .append(info.nativeLibraryDir).append('|')
+                .append(info.enabled).append(';')
         }
         localFiles.forEach { file ->
             builder.append(file.name).append('|')
-                .append(file.lastModified()).append('|')
-                .append(if (file.isDirectory) file.list()?.size ?: 0 else file.length())
-                .append(';')
+            // Deep fingerprint: editing a local plugin's config inside its folder
+            // changes neither the folder mtime nor its entry count.
+            appendFingerprint(builder, file, depth = 0)
+            builder.append(';')
         }
         return builder.toString()
+    }
+
+    private fun appendFingerprint(builder: StringBuilder, file: File, depth: Int) {
+        builder.append(file.lastModified()).append(':').append(file.length()).append(',')
+        if (file.isDirectory && depth < 4) {
+            file.listFiles()?.sortedBy { it.name }?.forEach { child ->
+                builder.append(child.name).append('=')
+                appendFingerprint(builder, child, depth + 1)
+            }
+        }
     }
 
     private fun elapsedMs(startedAtNanos: Long): Long =

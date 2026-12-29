@@ -57,7 +57,7 @@
     <color name="glass_scrim">#1A000000</color>
     <color name="glass_selected_stroke">#66FFFFFF</color>
     <color name="glass_rim_outer">#8CFFFFFF</color>
-    <color name="glass_rim_inner">#33FFFFFF</color>
+    <color name="glass_rim_inner">#1FFFFFFF</color>
     <color name="glass_sheen">#0DFFFFFF</color>
     <color name="glass_shade">#1A000000</color>
 

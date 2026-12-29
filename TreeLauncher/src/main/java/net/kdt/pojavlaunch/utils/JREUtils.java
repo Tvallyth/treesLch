@@ -139,9 +139,20 @@ public final class JREUtils {
 
                     byte[] buf = new byte[1024];
                     int len;
+                    // Line-buffer before redacting: a token split across two
+                    // 1024-byte chunks would otherwise leak in two halves.
+                    StringBuilder pending = new StringBuilder();
                     while ((len = p.getInputStream().read(buf)) != -1) {
-                        String currStr = new String(buf, 0, len);
-                        Logger.appendToLog(currStr);
+                        pending.append(new String(buf, 0, len));
+                        int lastNewline = pending.lastIndexOf("\n");
+                        if (lastNewline >= 0) {
+                            Logger.appendToLog(LogRedactor.redact(
+                                    pending.substring(0, lastNewline + 1)));
+                            pending.delete(0, lastNewline + 1);
+                        }
+                    }
+                    if (pending.length() > 0) {
+                        Logger.appendToLog(LogRedactor.redact(pending.toString()));
                     }
 
                     if (p.waitFor() != 0) {

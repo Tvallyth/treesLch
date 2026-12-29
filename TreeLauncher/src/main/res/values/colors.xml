@@ -53,7 +53,7 @@
          above transparent and the work is done by the two rims: a dark outer hairline that
          separates the pane from the backdrop, and a bright inner hairline that catches the light
          along the edge. Higher alpha here is exactly what turned the old panes into grey pills. -->
-    <color name="glass_surface_top">#1FFFFFFF</color>
+    <color name="glass_surface_top">#14FFFFFF</color>
     <color name="glass_surface_bottom">#0AFFFFFF</color>
     <color name="glass_surface_selected_top">#33FFFFFF</color>
     <color name="glass_surface_selected_bottom">#1FFFFFFF</color>
@@ -64,7 +64,7 @@
     <color name="glass_scrim">#12000000</color>
     <color name="glass_selected_stroke">#66FFFFFF</color>
     <color name="glass_rim_outer">#8C1A2433</color>
-    <color name="glass_rim_inner">#40FFFFFF</color>
+    <color name="glass_rim_inner">#26FFFFFF</color>
     <color name="glass_sheen">#0FFFFFFF</color>
     <color name="glass_shade">#08000000</color>
 
