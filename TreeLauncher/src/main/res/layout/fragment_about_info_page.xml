@@ -137,7 +137,6 @@
                 android:layout_marginHorizontal="@dimen/_12sdp"
                 android:background="@drawable/background_card"
                 android:padding="@dimen/_2sdp"
-                android:visibility="gone"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toBottomOf="@id/constraintLayout3">

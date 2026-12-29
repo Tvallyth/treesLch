@@ -90,69 +90,185 @@ object RendererPluginManager {
 
     /**
      * 解析 ZalithLauncher、FCL 渲染器插件
+     * V2 (`fclPlugin_V2` meta-data -> string resource JSON) diprioritaskan;
+     * bila V2 tidak ada / gagal diparse, fallback ke skema legacy
+     * (`fclPlugin`/`zalithRendererPlugin`). Plugin rusak tidak boleh crash:
+     * semua kegagalan parse hanya di-log dan plugin dilewati.
      */
     fun parseApkPlugin(context: Context, info: ApplicationInfo) {
-        if (info.flags and ApplicationInfo.FLAG_SYSTEM == 0) {
-            val metaData = info.metaData ?: return
+        if (info.flags and ApplicationInfo.FLAG_SYSTEM != 0) return
+        val metaData = info.metaData ?: return
+        runCatching {
+            val v2ResId = metaData.getInt("fclPlugin_V2", 0)
+            if (v2ResId != 0 && parseApkPluginV2(context, info, v2ResId)) return
             if (
                 metaData.getBoolean("fclPlugin", false) ||
                 metaData.getBoolean("zalithRendererPlugin", false)
             ) {
-                val rendererString = metaData.getString("renderer") ?: return
-                val des = metaData.getString("des") ?: return
-                val pojavEnvString = metaData.getString("pojavEnv") ?: return
-                val nativeLibraryDir = info.nativeLibraryDir
-                val renderer = rendererString.split(":")
-
-                var rendererId: String = renderer[0]
-                val envList = mutableMapOf<String, String>()
-                val dlopenList = mutableListOf<String>()
-                pojavEnvString.split(":").forEach { envString ->
-                    if (envString.contains("=")) {
-                        val stringList = envString.split("=")
-                        val key = stringList[0]
-                        val value = stringList[1]
-                        when (key) {
-                            "POJAV_RENDERER" -> rendererId = value
-                            "DLOPEN" -> {
-                                value.split(",").forEach { lib ->
-                                    dlopenList.add(lib)
-                                }
-                            }
-                            "LIB_MESA_NAME", "MESA_LIBRARY" -> envList[key] = "$nativeLibraryDir/$value"
-                            else -> envList[key] = value
-                        }
-                    }
-                }
-
-                val packageName = info.packageName
-
-                val plugin = ApkRendererPlugin(
-                    rendererId,
-                    "$des (${
-                        context.getString(
-                            R.string.setting_renderer_from_plugins,
-                            runCatching {
-                                context.packageManager.getApplicationLabel(info)
-                            }.getOrElse {
-                                context.getString(R.string.generic_unknown)
-                            }
-                        )
-                    })",
-                    packageName,
-                    renderer[1],
-                    renderer[2].progressEglName(nativeLibraryDir),
-                    nativeLibraryDir,
-                    envList,
-                    dlopenList,
-                    packageName
-                )
-
-                rendererPluginList.add(plugin)
-                apkRendererPluginList.add(plugin)
+                parseApkPluginLegacy(context, info)
             }
+        }.onFailure { e ->
+            Logging.e("RendererPluginManager", "Failed to parse renderer plugin ${info.packageName}", e)
         }
     }
+
+    /**
+     * Parse plugin V2: meta-data `fclPlugin_V2` adalah resource id string
+     * berisi JSON config di APK plugin.
+     * @return true bila berhasil terdaftar
+     */
+    private fun parseApkPluginV2(context: Context, info: ApplicationInfo, configResId: Int): Boolean {
+        val configJson = runCatching {
+            context.packageManager.getResourcesForApplication(info).getString(configResId)
+        }.getOrElse { e ->
+            Logging.e("RendererPluginManager", "Failed to read V2 config of ${info.packageName}", e)
+            return false
+        }
+        val config = runCatching {
+            Tools.GLOBAL_GSON.fromJson(configJson, RendererConfigV2::class.java)
+        }.getOrElse { e ->
+            Logging.e("RendererPluginManager", "Failed to parse V2 config of ${info.packageName}", e)
+            return false
+        } ?: return false
+
+        val rendererId = config.rendererId?.takeIf { it.isNotBlank() } ?: return false
+        val glPath = config.rendererGLPath?.takeIf { it.isNotBlank() } ?: return false
+        val eglPath = config.rendererEGLPath?.takeIf { it.isNotBlank() } ?: return false
+        val nativeLibraryDir = info.nativeLibraryDir ?: return false
+        val packageName = info.packageName
+
+        val envList = mutableMapOf<String, String>()
+        val dlopenList = mutableListOf<String>()
+        config.dlopenLibPaths.orEmpty()
+            .filter { it.isNotBlank() }
+            .forEach { dlopenList.add(it.resolveNativePath(nativeLibraryDir)) }
+        config.env.orEmpty().forEach { env ->
+            val key = env.key?.takeIf { it.isNotBlank() } ?: return@forEach
+            // POJAV_RENDERER sudah diwakili rendererId
+            if (key == "POJAV_RENDERER") return@forEach
+            val value = when (env.type) {
+                "SelectableEnv" -> if (env.check == false) null else env.items?.defaultValue
+                "CustomizableEnv" -> env.defaultValue?.takeIf { it.isNotEmpty() }
+                "ToggleableEnv" -> if (env.toggle == false) null
+                    else env.value?.resolveNativePath(nativeLibraryDir)
+                // NormalEnv dan tipe tak dikenal yang punya value: perlakukan fixed
+                else -> env.value?.resolveNativePath(nativeLibraryDir)
+            } ?: return@forEach
+            if (key == "DLOPEN") {
+                value.split(",").filter { it.isNotBlank() }.forEach { dlopenList.add(it) }
+            } else {
+                envList[key] = value
+            }
+        }
+        applyMobileGluesDefaults(packageName, envList)
+
+        // min/maxMCVer terparse tapi belum ditegakkan: RendererPlugin tidak
+        // punya field versi dan tidak ada filter versi di jalur ini.
+        if (config.minMCVer != null || config.maxMCVer != null) {
+            Logging.i(
+                "RendererPluginManager",
+                "Renderer plugin $packageName MC version range: ${config.minMCVer}..${config.maxMCVer} (not enforced)"
+            )
+        }
+
+        val displayName = config.displayName?.takeIf { it.isNotBlank() } ?: rendererId
+        val plugin = ApkRendererPlugin(
+            rendererId,
+            "$displayName (${pluginSourceLabel(context, info)})",
+            packageName,
+            glPath.resolveNativePath(nativeLibraryDir),
+            eglPath.resolveNativePath(nativeLibraryDir),
+            nativeLibraryDir,
+            envList,
+            dlopenList,
+            packageName
+        )
+        rendererPluginList.add(plugin)
+        apkRendererPluginList.add(plugin)
+        return true
+    }
+
+    /** Parse plugin legacy `renderer` = "<id>:<glName>:<eglName>". */
+    private fun parseApkPluginLegacy(context: Context, info: ApplicationInfo) {
+        val metaData = info.metaData ?: return
+        val rendererString = metaData.getString("renderer") ?: return
+        val renderer = rendererString.split(":")
+        if (renderer.size < 3 || renderer[0].isBlank() || renderer[1].isBlank() || renderer[2].isBlank()) {
+            Logging.i(
+                "RendererPluginManager",
+                "Invalid legacy renderer string from ${info.packageName}: $rendererString"
+            )
+            return
+        }
+        val nativeLibraryDir = info.nativeLibraryDir ?: return
+        val packageName = info.packageName
+
+        var rendererId: String = renderer[0]
+        val envList = mutableMapOf<String, String>()
+        val dlopenList = mutableListOf<String>()
+        (metaData.getString("pojavEnv") ?: "").split(":").forEach { envString ->
+            val separator = envString.indexOf('=')
+            if (separator <= 0) return@forEach
+            val key = envString.substring(0, separator)
+            val value = envString.substring(separator + 1)
+            when (key) {
+                "POJAV_RENDERER" -> if (value.isNotBlank()) rendererId = value
+                "DLOPEN" -> value.split(",").filter { it.isNotBlank() }
+                    .forEach { dlopenList.add(it.resolveNativePath(nativeLibraryDir)) }
+                "LIB_MESA_NAME", "MESA_LIBRARY" ->
+                    envList[key] = value.resolveNativePath(nativeLibraryDir, forceNativeDir = true)
+                else -> envList[key] = value.resolveNativePath(nativeLibraryDir)
+            }
+        }
+        applyMobileGluesDefaults(packageName, envList)
+
+        val des = metaData.getString("des")?.takeIf { it.isNotBlank() } ?: rendererId
+        val plugin = ApkRendererPlugin(
+            rendererId,
+            "$des (${pluginSourceLabel(context, info)})",
+            packageName,
+            renderer[1].resolveNativePath(nativeLibraryDir),
+            renderer[2].progressEglName(nativeLibraryDir),
+            nativeLibraryDir,
+            envList,
+            dlopenList,
+            packageName
+        )
+        rendererPluginList.add(plugin)
+        apkRendererPluginList.add(plugin)
+    }
+
+    private fun pluginSourceLabel(context: Context, info: ApplicationInfo): String =
+        context.getString(
+            R.string.setting_renderer_from_plugins,
+            runCatching {
+                context.packageManager.getApplicationLabel(info)
+            }.getOrElse {
+                context.getString(R.string.generic_unknown)
+            }
+        )
+
+    /** MobileGlues membaca config.json dari MG_DIR_PATH; default /sdcard/MG. */
+    private fun applyMobileGluesDefaults(packageName: String, envList: MutableMap<String, String>) {
+        if (packageName == "com.fcl.plugin.mobileglues" && "MG_DIR_PATH" !in envList) {
+            envList["MG_DIR_PATH"] = "/sdcard/MG"
+        }
+    }
+
+    /**
+     * Prefix `**` (format DSL V2: `**|libxxx.so`) dan awalan `/` (legacy)
+     * diganti nativeLibraryDir plugin. [forceNativeDir] untuk nama library
+     * polos yang memang harus ditempel nativeLibraryDir (LIB_MESA_NAME dll).
+     */
+    private fun String.resolveNativePath(libPath: String, forceNativeDir: Boolean = false): String =
+        when {
+            startsWith("**|") -> "$libPath/${removePrefix("**|")}"
+            startsWith("**/") -> "$libPath/${removePrefix("**/")}"
+            startsWith("**") -> "$libPath/${removePrefix("**")}"
+            startsWith("/") -> "$libPath$this"
+            forceNativeDir -> "$libPath/$this"
+            else -> this
+        }
 
     /**
      * 从本地 `/files/renderer_plugins/` 目录下尝试解析渲染器插件
@@ -263,3 +379,31 @@ object RendererPluginManager {
         }
     }
 }
+
+/** Model JSON config V2; semua nullable karena Gson mengisi via refleksi. */
+private data class RendererConfigV2(
+    val displayName: String? = null,
+    val rendererId: String? = null,
+    val rendererGLPath: String? = null,
+    val rendererEGLPath: String? = null,
+    val dlopenLibPaths: List<String>? = null,
+    val env: List<EnvV2>? = null,
+    val minMCVer: String? = null,
+    val maxMCVer: String? = null
+)
+
+/** Satu entri env V2 (Normal/Selectable/Customizable/Toggleable digabung). */
+private data class EnvV2(
+    val type: String? = null,
+    val key: String? = null,
+    val value: String? = null,
+    val check: Boolean? = null,
+    val toggle: Boolean? = null,
+    val defaultValue: String? = null,
+    val items: EnvItemsV2? = null
+)
+
+private data class EnvItemsV2(
+    val defaultValue: String? = null,
+    val values: List<String>? = null
+)

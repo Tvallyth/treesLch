@@ -1,6 +1,7 @@
 package com.treelaunch.zalith.ui.fragment
 
 import android.graphics.Bitmap
+import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.util.LruCache
@@ -58,6 +59,23 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
         const val TAG = "SkinChangerFragment"
         private const val MIME_PNG = "image/png"
         private const val PAYLOAD_SELECTION = "selection"
+        // Render at (or above) display size so the ImageView never upscales pixel art:
+        // the preview is shown at 64x128dp and thumbnails at 32x64dp, which is 192x384 /
+        // 96x192 physical pixels on an xxhdpi phone.
+        private const val PREVIEW_WIDTH = 192
+        private const val PREVIEW_HEIGHT = 384
+        private const val THUMB_WIDTH = 96
+        private const val THUMB_HEIGHT = 192
+        // Byte budget for the thumbnail cache (one 96x192 ARGB thumb is 72 KiB, so this
+        // holds roughly 56 thumbnails) instead of an entry count that ignores bitmap size.
+        private const val THUMB_CACHE_BYTES = 4 * 1024 * 1024
+        // Shared silhouettes shown while a render is in flight; never recycled.
+        private val previewPlaceholder: Bitmap by lazy {
+            SkinPreview.placeholder(PREVIEW_WIDTH, PREVIEW_HEIGHT)
+        }
+        private val thumbPlaceholder: Bitmap by lazy {
+            SkinPreview.placeholder(THUMB_WIDTH, THUMB_HEIGHT)
+        }
         // One daemon thread for the whole app. Thumbnails are tiny and cached; a per-row thread
         // made fast scrolling spawn dozens of decoders on low-end devices.
         private val THUMB_EXECUTOR: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
@@ -71,6 +89,9 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
     private var selectedId: String? = null
     private var picker: ActivityResultLauncher<Array<String>>? = null
     private var viewAlive = false
+    // Bumped on every preview request (and on destroy) so a slow render for an earlier
+    // selection can never overwrite a newer one, even for the same skin id.
+    private var previewGeneration = 0
 
     private val thumbnails = SkinThumbnails()
     private val adapter = SkinAdapter(
@@ -113,6 +134,9 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
 
     override fun onDestroyView() {
         viewAlive = false
+        previewGeneration++
+        // Queued thumbnail work for this screen is stale now; let it skip itself.
+        thumbnails.cancelAll()
         binding.skinList.adapter = null
         _binding = null
         super.onDestroyView()
@@ -177,24 +201,31 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
      */
     private fun updatePreview(entry: SkinLibrary.Entry) {
         if (!viewAlive) return
+        val generation = ++previewGeneration
         binding.skinPreviewName.text = entry.name.orEmpty()
-        val model = if (SkinLibrary.modelOf(entry) == SkinTexture.MODEL_SLIM) {
+        val model = SkinLibrary.modelOf(entry)
+        val modelLabel = if (model == SkinTexture.MODEL_SLIM) {
             getString(R.string.skin_changer_model_slim)
         } else {
             getString(R.string.skin_changer_model_classic)
         }
         val appliedCount = entry.appliedTo().size
         binding.skinPreviewMeta.text = if (appliedCount > 0) {
-            "$model • ${getString(R.string.skin_changer_selected)} $appliedCount"
-        } else model
-        binding.skinPreview.setImageBitmap(null)
+            "$modelLabel • ${getString(R.string.skin_changer_selected)} $appliedCount"
+        } else modelLabel
+        // Placeholder instead of a blank flash while the render runs.
+        setSharpBitmap(binding.skinPreview, previewPlaceholder)
 
         Task.runTask {
             val file = SkinLibrary.fileOf(entry)
             val source: Bitmap? = file?.let { SkinDecoder.decode(it) }
-            if (source != null) SkinPreview.render(source, 64, 128) else null
+            if (source != null) {
+                SkinPreview.render(source, PREVIEW_WIDTH, PREVIEW_HEIGHT, model)
+            } else null
         }.ended(TaskExecutors.getAndroidUI()) { preview ->
-            if (viewAlive && selectedId == entry.id) binding.skinPreview.setImageBitmap(preview)
+            if (viewAlive && generation == previewGeneration && selectedId == entry.id) {
+                setSharpBitmap(binding.skinPreview, preview)
+            }
         }.onThrowable { e ->
             Logging.w(TAG, "Could not render the skin preview", e)
         }.execute()
@@ -419,27 +450,108 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
         }
     }
 
-    /** Cached, off-UI-thread thumbnails for the skin list. */
+    /**
+     * Cached, off-UI-thread thumbnails for the skin list.
+     *
+     * Cache keys include the skin file's modification time and length, so replacing a skin
+     * file under the same id cannot serve a stale thumbnail. The cache is budgeted in bytes
+     * (see [THUMB_CACHE_BYTES]), every load carries a generation token, and queued work
+     * whose row has already been recycled (or whose screen is gone) skips rendering instead
+     * of piling up behind a fast scroll.
+     */
     private class SkinThumbnails {
-        private val cache = LruCache<String, Bitmap>(256)
+
+        /** One load request; identity is the token, so an older request never matches. */
+        private class LoadToken(val key: String, val generation: Int)
+
+        private val cache = object : LruCache<String, Bitmap>(THUMB_CACHE_BYTES) {
+            override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+        }
+
+        // Last cache key seen per skin id, so a changed file evicts its old thumbnail
+        // instead of leaving it to age out of the cache on its own.
+        private val keyById = HashMap<String, String>()
+
+        @Volatile
+        private var generation = 0
+
+        /** Invalidates every queued load; in-flight renders finish but are not shown. */
+        fun cancelAll() {
+            generation++
+        }
 
         fun load(entry: SkinLibrary.Entry, view: ImageView) {
-            view.tag = entry.id
-            cache.get(entry.id)?.let { view.setImageBitmap(it); return }
-            view.setImageBitmap(null)
+            val key = cacheKey(entry)
+            val token = LoadToken(key, generation)
+            view.tag = token
+            cache.get(key)?.let { setSharpBitmap(view, it); return }
+            // Placeholder, not blank and not the recycled row's previous skin.
+            setSharpBitmap(view, thumbPlaceholder)
+            val model = SkinLibrary.modelOf(entry)
             THUMB_EXECUTOR.execute {
-                val thumb = render(entry) ?: return@execute
-                cache.put(entry.id, thumb)
-                view.post {
-                    if (view.isAttachedToWindow && view.tag == entry.id) view.setImageBitmap(thumb)
+                // Another queued load may have rendered this exact key already.
+                cache.get(key)?.let { cached ->
+                    postIfCurrent(view, token, cached)
+                    return@execute
+                }
+                // Stale queue entry: the row was recycled, rebound, or the screen is gone.
+                // Skip the decode/render entirely instead of working through the backlog.
+                if (!isCurrent(view, token)) return@execute
+                val thumb = render(entry, model) ?: return@execute
+                cache.put(key, thumb)
+                postIfCurrent(view, token, thumb)
+            }
+        }
+
+        private fun isCurrent(view: ImageView, token: LoadToken): Boolean =
+            token.generation == generation && view.tag === token
+
+        private fun postIfCurrent(view: ImageView, token: LoadToken, bitmap: Bitmap) {
+            view.post {
+                if (view.isAttachedToWindow && isCurrent(view, token)) {
+                    setSharpBitmap(view, bitmap)
                 }
             }
         }
 
-        private fun render(entry: SkinLibrary.Entry): Bitmap? {
+        /**
+         * `id@mtime:length` for the skin file. Statting the file here (one syscall pair on
+         * bind) is what makes the key trustworthy; a missing file keys as `id@0:0` and
+         * simply never caches, because its render returns null.
+         */
+        private fun cacheKey(entry: SkinLibrary.Entry): String {
+            val file = runCatching { SkinLibrary.fileOf(entry) }.getOrNull()
+            val key = if (file != null) {
+                "${entry.id}@${file.lastModified()}:${file.length()}"
+            } else {
+                "${entry.id}@0:0"
+            }
+            synchronized(keyById) {
+                val previous = keyById.put(entry.id.toString(), key)
+                if (previous != null && previous != key) cache.remove(previous)
+            }
+            return key
+        }
+
+        private fun render(entry: SkinLibrary.Entry, model: String?): Bitmap? {
             val file = SkinLibrary.fileOf(entry) ?: return null
             val source = SkinDecoder.decode(file) ?: return null
-            return runCatching { SkinPreview.render(source, 32, 64) }.getOrNull()
+            return runCatching {
+                SkinPreview.render(source, THUMB_WIDTH, THUMB_HEIGHT, model)
+            }.getOrNull()
         }
+    }
+}
+
+/**
+ * Sets [bitmap] on [view] with bitmap filtering and anti-aliasing disabled on the drawable,
+ * so any scaling the ImageView still has to do stays nearest-neighbour and the pixel art
+ * remains sharp instead of being smoothed.
+ */
+private fun setSharpBitmap(view: ImageView, bitmap: Bitmap?) {
+    view.setImageBitmap(bitmap)
+    (view.drawable as? BitmapDrawable)?.paint?.apply {
+        isFilterBitmap = false
+        isAntiAlias = false
     }
 }

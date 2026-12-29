@@ -80,6 +80,28 @@ dump_ui home
 adb shell dumpsys activity activities > "$OUT/activity-home.txt" 2>&1 || true
 shot "10-home"
 
+# Skin + About screens (labels from strings.xml: skin_changer_title="Skins",
+# about_tab="About %s"; both buttons live on the home/launcher screen).
+# Best-effort like the rest of the navigation: a missing label is logged,
+# never a hard failure, and we always return to home afterwards.
+if tap_text "Skins"; then
+  shot "11-skin"
+  dump_ui "skin"
+  adb shell input keyevent 4 || true
+  sleep 2
+fi
+if tap_text "About"; then
+  shot "12-about"
+  dump_ui "about"
+  # About is a ViewPager; swipe once to capture the next info page too.
+  adb shell input swipe 900 1200 200 1200 300 || true
+  sleep 2
+  shot "13-about-page2"
+  adb shell input keyevent 4 || true
+  sleep 2
+fi
+shot "14-home-after-skin-about"
+
 # Walk main screens (labels guessed from launcher UI; best-effort).
 for label in Account Accounts Profile Settings Download Downloads Versions Home; do
   if tap_text "$label"; then
