@@ -41,6 +41,7 @@ import net.kdt.pojavlaunch.services.GameService
 import net.kdt.pojavlaunch.tasks.AsyncMinecraftDownloader
 import net.kdt.pojavlaunch.tasks.MinecraftDownloader
 import net.kdt.pojavlaunch.utils.JREUtils
+import net.kdt.pojavlaunch.utils.LogRedactor
 import net.kdt.pojavlaunch.value.MinecraftAccount
 import org.apache.commons.io.FileUtils
 import org.greenrobot.eventbus.EventBus
@@ -245,7 +246,7 @@ class LaunchGame {
             Logger.appendToLog("Info: Minecraft Info: $mcInfo")
             Logger.appendToLog("Info: Game Path: ${minecraftVersion.getGameDir().absolutePath} (Isolation: ${minecraftVersion.isIsolation()})")
             Logger.appendToLog("Info: Custom Java arguments: " +
-                net.kdt.pojavlaunch.utils.LogRedactor.redact(javaArguments))
+                LogRedactor.redact(javaArguments))
             Logger.appendToLog("Info: Java Runtime: $javaRuntime")
             Logger.appendToLog("Info: Account: ${account.username} (${account.accountType})")
             Logger.appendToLog("---------\r\n")
