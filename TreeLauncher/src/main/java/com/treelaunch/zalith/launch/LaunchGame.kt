@@ -205,12 +205,16 @@ class LaunchGame {
             // crashes arm a one-shot GL4ES launch (see TEngineCrashFallback).
             runCatching {
                 val logFile = File(PathManager.DIR_GAME_HOME, "latestlog.txt")
+                // Read only the last 256 KB; latestlog.txt can grow to tens
+                // of MB and must never be loaded whole after a crash.
                 val tail = if (logFile.isFile) {
-                    val bytes = logFile.readBytes()
-                    String(
-                        bytes.copyOfRange(maxOf(0, bytes.size - 256 * 1024), bytes.size),
-                        Charsets.UTF_8
-                    )
+                    java.io.RandomAccessFile(logFile, "r").use { raf ->
+                        val len = minOf(raf.length(), 256L * 1024)
+                        val bytes = ByteArray(len.toInt())
+                        raf.seek(raf.length() - len)
+                        raf.readFully(bytes)
+                        String(bytes, Charsets.UTF_8)
+                    }
                 } else ""
                 TEngineCrashFallback.recordLaunchOutcome(
                     activity, launchedRendererId,
