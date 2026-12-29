@@ -68,7 +68,11 @@ class AboutInfoPageFragment() : Fragment(R.layout.fragment_about_info_page) {
 
             // GitHub profile of the developer and the GPL-3.0 license text.
             githubButton.visibility = View.VISIBLE
+            githubButton.text = "GitHub @Tvallyth"
             githubButton.setOnClickListener { openUrl(GITHUB_URL) }
+            aboutAvatar.setOnClickListener { openUrl(GITHUB_URL) }
+            aboutDeveloper.setOnClickListener { openUrl(GITHUB_URL) }
+            aboutBanner.setOnClickListener { openUrl(REPO_URL) }
 
             licenseButton.visibility = View.VISIBLE
             licenseButton.setOnClickListener { openUrl(LICENSE_URL) }
@@ -157,6 +161,7 @@ class AboutInfoPageFragment() : Fragment(R.layout.fragment_about_info_page) {
 
     companion object {
         private const val GITHUB_URL = "https://github.com/Tvallyth"
+        private const val REPO_URL = "https://github.com/Tvallyth/treesLch"
         private const val LICENSE_URL = "https://www.gnu.org/licenses/gpl-3.0.html"
     }
 }

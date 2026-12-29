@@ -14,7 +14,7 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.recyclerview.widget.DiffUtil
-import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.movtery.anim.AnimPlayer
@@ -62,10 +62,10 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
         // Render at (or above) display size so the ImageView never upscales pixel art:
         // the preview is shown at 64x128dp and thumbnails at 32x64dp, which is 192x384 /
         // 96x192 physical pixels on an xxhdpi phone.
-        private const val PREVIEW_WIDTH = 192
-        private const val PREVIEW_HEIGHT = 384
-        private const val THUMB_WIDTH = 96
-        private const val THUMB_HEIGHT = 192
+        private const val PREVIEW_WIDTH = 640
+        private const val PREVIEW_HEIGHT = 640
+        private const val THUMB_WIDTH = 152
+        private const val THUMB_HEIGHT = 304
         // Byte budget for the thumbnail cache (one 96x192 ARGB thumb is 72 KiB, so this
         // holds roughly 56 thumbnails) instead of an entry count that ignores bitmap size.
         private const val THUMB_CACHE_BYTES = 4 * 1024 * 1024
@@ -103,8 +103,10 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            uri?.let { importSkin(it) }
+        // Upload one or many PNGs; every valid skin lands in the library automatically
+        // and the last one becomes the selection, no extra steps.
+        picker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+            if (uris.isNotEmpty()) importSkins(uris)
         }
     }
 
@@ -119,7 +121,7 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         viewAlive = true
-        binding.skinList.layoutManager = LinearLayoutManager(requireContext())
+        binding.skinList.layoutManager = GridLayoutManager(requireContext(), 3)
         RecyclerViewPerf.optimize(binding.skinList)
         binding.skinList.adapter = adapter
 
@@ -127,6 +129,8 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
         binding.skinImportButton.setOnClickListener { picker?.launch(arrayOf(MIME_PNG)) }
         binding.skinApplyButton.setOnClickListener { applySelected() }
         binding.skinResetButton.setOnClickListener { resetSkin() }
+        binding.skinModelClassicButton.setOnClickListener { setSelectedModel(SkinTexture.MODEL_CLASSIC) }
+        binding.skinModelSlimButton.setOnClickListener { setSelectedModel(SkinTexture.MODEL_SLIM) }
 
         refresh()
         selectAppliedSkin()
@@ -209,6 +213,10 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
         } else {
             getString(R.string.skin_changer_model_classic)
         }
+        binding.skinModelClassicButton.isSelected = model == SkinTexture.MODEL_CLASSIC
+        binding.skinModelSlimButton.isSelected = model == SkinTexture.MODEL_SLIM
+        binding.skinModelClassicButton.alpha = if (model == SkinTexture.MODEL_CLASSIC) 1f else 0.55f
+        binding.skinModelSlimButton.alpha = if (model == SkinTexture.MODEL_SLIM) 1f else 0.55f
         val appliedCount = entry.appliedTo().size
         binding.skinPreviewMeta.text = if (appliedCount > 0) {
             "$modelLabel • ${getString(R.string.skin_changer_selected)} $appliedCount"
@@ -220,7 +228,7 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
             val file = SkinLibrary.fileOf(entry)
             val source: Bitmap? = file?.let { SkinDecoder.decode(it) }
             if (source != null) {
-                SkinPreview.render(source, PREVIEW_WIDTH, PREVIEW_HEIGHT, model)
+                SkinPreview.renderShowcase(source, PREVIEW_WIDTH, PREVIEW_HEIGHT, model)
             } else null
         }.ended(TaskExecutors.getAndroidUI()) { preview ->
             if (viewAlive && generation == previewGeneration && selectedId == entry.id) {
@@ -268,6 +276,43 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
         }.finallyTask(TaskExecutors.getAndroidUI()) {
             runCatching { dialog.dismiss() }
         }.execute()
+    }
+
+    private fun setSelectedModel(model: String) {
+        val entry = selectedEntry() ?: return
+        if (SkinLibrary.modelOf(entry) == model) return
+        SkinLibrary.setModel(entry, model)
+        refresh()
+        updatePreview(entry)
+    }
+
+    private fun importSkins(uris: List<Uri>) {
+        val context = requireContext()
+        val dialog = ZHTools.showTaskRunningDialog(context)
+        Task.runTask {
+            var last: SkinLibrary.Entry? = null
+            var imported = 0
+            for (uri in uris) {
+                val temp = File(context.cacheDir, "skin_import_${System.currentTimeMillis()}_$imported.png")
+                runCatching {
+                    FileTools.copyFileInBackground(context, uri, temp)
+                    val bitmap = SkinDecoder.decode(temp)
+                    if (bitmap != null && SkinTexture.isSupportedSkin(bitmap)) {
+                        val name = runCatching { Tools.getFileName(context, uri) }.getOrNull()
+                            ?.substringBeforeLast('.')?.takeIf { it.isNotBlank() }
+                            ?: temp.nameWithoutExtension
+                        SkinLibrary.importSkin(temp, name)?.let { last = it; imported++ }
+                    }
+                }
+                temp.delete()
+            }
+            Pair(last, imported)
+        }.ended(TaskExecutors.getAndroidUI()) { result ->
+            val (entry, imported) = result ?: Pair(null, 0)
+            if (entry == null) toast(R.string.skin_changer_import_failed)
+            else { select(entry); refresh(); toast(R.string.skin_changer_imported) }
+        }.onThrowable { e -> Tools.showErrorRemote(e) }
+        .finallyTask(TaskExecutors.getAndroidUI()) { runCatching { dialog.dismiss() } }.execute()
     }
 
     private fun applySelected() {

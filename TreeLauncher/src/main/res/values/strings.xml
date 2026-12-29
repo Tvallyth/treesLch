@@ -640,8 +640,8 @@
 
     <!-- Skin Changer (lightweight, no preview) -->
     <string name="skin_changer_title">Skins</string>
-    <string name="skin_changer_empty">No skins yet. Tap Import to add one.</string>
-    <string name="skin_changer_import">Import</string>
+    <string name="skin_changer_empty">No skins yet. Tap Upload skin — it goes straight into your library.</string>
+    <string name="skin_changer_import">Upload skin</string>
     <string name="skin_changer_apply">Apply</string>
     <string name="skin_changer_reset">Restore</string>
     <string name="skin_changer_no_account">Add an account first, then apply the skin to it.</string>
