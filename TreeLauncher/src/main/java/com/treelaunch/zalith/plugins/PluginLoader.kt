@@ -166,22 +166,23 @@ object PluginLoader {
                 // launcher down with it; the previous registry stays usable.
                 Logging.e("PluginLoader", "Plugin scan failed", t)
             }
-            val listeners: List<() -> Unit>
+            var listeners: List<() -> Unit>? = null
             synchronized(stateLock) {
                 if (pendingContext != null) {
                     context = pendingContext!!
                     force = pendingForce
                     pendingContext = null
                     pendingForce = false
-                    continue
+                } else {
+                    scanning = false
+                    stateLock.notifyAll()
+                    listeners = completionListeners.toList()
+                    completionListeners.clear()
                 }
-                scanning = false
-                stateLock.notifyAll()
-                listeners = completionListeners.toList()
-                completionListeners.clear()
             }
+            val settled = listeners ?: continue
             // Outside the lock: a listener may itself request a scan.
-            listeners.forEach { runCatching { it() } }
+            settled.forEach { runCatching { it() } }
             return
         }
     }
