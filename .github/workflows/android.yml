@@ -108,6 +108,30 @@ jobs:
           echo "name=$(basename "$APK")" >> "$GITHUB_OUTPUT"
           ls -la "$APK"
 
+      - name: Verify bundled MobileGlues (TEngine)
+        env:
+          ARCH: ${{ matrix.arch }}
+          APK_PATH: ${{ steps.apk.outputs.path }}
+        run: |
+          python3 - <<'PYEOF'
+          import hashlib, os, sys, zipfile
+          arch, apk = os.environ["ARCH"], os.environ["APK_PATH"]
+          names = zipfile.ZipFile(apk).namelist()
+          mg = [n for n in names if n.endswith("libmobileglues.so")]
+          print("libmobileglues entries:", mg)
+          if arch == "arm64":
+              assert mg == ["lib/arm64-v8a/libmobileglues.so"], mg
+              assert "assets/licenses/LGPL-2.1.txt" in names, "LGPL text missing from APK"
+              data = zipfile.ZipFile(apk).read(mg[0])
+              open("/tmp/libmobileglues.so", "wb").write(data)
+              print("sha256", hashlib.sha256(data).hexdigest(), "size", len(data))
+          else:
+              assert not mg, f"MobileGlues must be arm64-only, found {mg} in {arch} APK"
+          PYEOF
+          if [ "$ARCH" = "arm64" ]; then
+            python3 tools/mobileglues/verify-elf.py /tmp/libmobileglues.so libmobileglues.so
+          fi
+
       - name: Upload artifact ${{ matrix.arch }}
         id: apk_upload
         uses: actions/upload-artifact@v4
