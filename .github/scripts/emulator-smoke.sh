@@ -259,6 +259,22 @@ if tap_text "About"; then
 fi
 shot "14-home-after-skin-about"
 
+# TEngine stage 1: open Video settings if reachable, open dialog, save, verify config.
+if tap_text "Settings"; then
+  sleep 2; shot "16-settings"
+  tap_text "Video" || true; sleep 2; shot "17-video-settings"
+  if tap_text "TEngine (MobileGlues)"; then
+    sleep 2; shot "18-tengine-dialog"; dump_ui "tengine"
+    grep -q "MobileGlues plugin is not installed" "$OUT/ui-tengine.xml" && echo "TEngine missing-plugin error shown" | tee "$OUT/tengine.txt"
+    tap_text "Confirm" || true; sleep 2; shot "19-tengine-saved"
+  fi
+  adb shell input keyevent 4 || true; sleep 1
+  adb shell input keyevent 4 || true; sleep 1
+fi
+adb shell run-as "$PKG" cat files/mobileglues/config.json > "$OUT/tengine-config.json" 2>&1 || true
+cat "$OUT/tengine-config.json" || true
+
+
 # Stage-1 lifecycle stress: hammer HOME -> resume. Plugin scanning must stay
 # off the main thread and coalesce, so resumes stay responsive and crash-free.
 for i in 1 2 3 4 5; do

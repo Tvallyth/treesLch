@@ -164,7 +164,7 @@ object RendererPluginManager {
                 envList[key] = value
             }
         }
-        applyMobileGluesDefaults(packageName, envList)
+        applyMobileGluesDefaults(context, packageName, envList)
 
         // min/maxMCVer terparse tapi belum ditegakkan: RendererPlugin tidak
         // punya field versi dan tidak ada filter versi di jalur ini.
@@ -224,7 +224,7 @@ object RendererPluginManager {
                 else -> envList[key] = value.resolveNativePath(nativeLibraryDir)
             }
         }
-        applyMobileGluesDefaults(packageName, envList)
+        applyMobileGluesDefaults(context, packageName, envList)
 
         val des = metaData.getString("des")?.takeIf { it.isNotBlank() } ?: rendererId
         val plugin = ApkRendererPlugin(
@@ -252,10 +252,18 @@ object RendererPluginManager {
             }
         )
 
-    /** MobileGlues membaca config.json dari MG_DIR_PATH; default /sdcard/MG. */
-    private fun applyMobileGluesDefaults(packageName: String, envList: MutableMap<String, String>) {
-        if (packageName == "com.fcl.plugin.mobileglues" && "MG_DIR_PATH" !in envList) {
-            envList["MG_DIR_PATH"] = "/sdcard/MG"
+    /**
+     * TEngine: MobileGlues membaca config.json/latest.log dari MG_DIR_PATH.
+     * Paksa app-private files/mobileglues agar UI config TEngine dan game
+     * selalu membaca folder yang sama (plugin default /sdcard/MG membuat
+     * config user diabaikan diam-diam).
+     */
+    private fun applyMobileGluesDefaults(context: Context, packageName: String, envList: MutableMap<String, String>) {
+        if (packageName == "com.fcl.plugin.mobileglues") {
+            val dir = com.treelaunch.zalith.tengine.TEngine.configDir(context)
+            runCatching { dir.mkdirs() }
+            envList["MG_DIR_PATH"] = dir.absolutePath
+            envList.putIfAbsent("LIBGL_ES", "3")
         }
     }
 

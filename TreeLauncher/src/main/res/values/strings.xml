@@ -739,4 +739,22 @@
     <!-- Sponsorship Related -->
     <string name="request_sponsorship_title">Support My Development</string>
     <string name="request_sponsorship_message">Most of the content in this software is developed and maintained by me alone. If you find this software helpful and are in a position to do so, I hope you will consider sponsoring me to give me more motivation to continue developing and improving it. Thank you for your support!</string>
+    <string name="tengine_title">TEngine (MobileGlues)</string>
+    <string name="tengine_summary">Configure MobileGlues rendering, cache and logs</string>
+    <string name="tengine_plugin_missing">MobileGlues plugin is not installed. Install it first; settings below will be saved but cannot take effect yet.</string>
+    <string name="tengine_plugin_found">MobileGlues plugin detected.</string>
+    <string name="tengine_credit">TEngine is powered by MobileGlues (LGPL-2.1) by MobileGL-Dev.</string>
+    <string name="tengine_no_error">Ignore shader/program errors</string>
+    <string name="tengine_gl43">Enable OpenGL 4.3 extensions</string>
+    <string name="tengine_compute">Enable compute shader extension</string>
+    <string name="tengine_timer">Enable timer query extension</string>
+    <string name="tengine_dsa">Enable direct state access</string>
+    <string name="tengine_angle">ANGLE backend</string>
+    <string name="tengine_cache">GLSL cache size (MB)</string>
+    <string name="tengine_gl_version">Custom GL version (blank = default)</string>
+    <string name="tengine_view_log">View MobileGlues log</string>
+    <string name="tengine_log_title">MobileGlues latest.log</string>
+    <string name="tengine_log_empty">No MobileGlues log yet. Launch the game with MobileGlues once.</string>
+    <string name="tengine_saved">TEngine settings saved</string>
+    <string name="tengine_save_failed">Failed to save TEngine settings: %s</string>
 </resources>

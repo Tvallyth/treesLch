@@ -25,6 +25,7 @@ import com.treelaunch.zalith.setting.AllStaticSettings
 import com.treelaunch.zalith.task.Task
 import com.treelaunch.zalith.task.TaskExecutors
 import com.treelaunch.zalith.ui.dialog.LocalRendererPluginDialog
+import com.treelaunch.zalith.ui.dialog.TEngineDialog
 import com.treelaunch.zalith.ui.dialog.TipDialog
 import com.treelaunch.zalith.ui.fragment.settings.wrapper.BaseSettingsWrapper
 import com.treelaunch.zalith.ui.fragment.settings.wrapper.ListSettingsWrapper
@@ -147,6 +148,8 @@ class VideoSettingsFragment : AbstractSettingsFragment(R.layout.settings_fragmen
                 LocalRendererPluginDialog(requireActivity()).show()
             }
         }
+
+        BaseSettingsWrapper(context, binding.tengineLayout) { TEngineDialog.show(requireActivity()) }
 
         val driverNames = DriverPluginManager.getDriverNameList().toTypedArray()
         ListSettingsWrapper(
