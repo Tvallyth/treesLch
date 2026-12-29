@@ -20,7 +20,11 @@ class SkinPreviewTest {
 
     private fun skin(): Bitmap =
         Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply {
-            eraseColor(Color.RED)
+            eraseColor(Color.TRANSPARENT)
+            // Body + head faces red; overlays stay transparent.
+            for (y in 8 until 20) for (x in 20 until 28) setPixel(x, y, Color.RED)
+            for (y in 0 until 8) for (x in 8 until 16) setPixel(x, y, Color.RED)
+            for (y in 20 until 32) for (x in 44 until 48) setPixel(x, y, Color.RED)
             // Right-arm front face (44,20)-(48,32): paint columns distinct colors.
             for (y in 20 until 32) {
                 setPixel(44, y, Color.GREEN)
