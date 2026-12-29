@@ -135,12 +135,12 @@ class UiSmokeTest {
     }
 
     /**
-     * The user's latest requirement: the glass *edges* must stay translucent, but the panel
-     * body must be nearly opaque so the wallpaper cannot be read through the UI. This test pins
-     * both halves of that contract so neither regress into a grey slab nor a see-through pane.
+     * User requirement (v1.27.1): glass must stay subtle — translucent panel fill so the
+     * user's wallpaper stays bright like v1.26.2, never the near-opaque dark slab that
+     * covered it in v1.27.0 screenshots.
      */
     @Test
-    fun glassEdgesStayTranslucentAndPanelFillIsSolid() {
+    fun glassStaysTranslucentSoWallpaperStaysBright() {
         val fills = intArrayOf(
             R.color.glass_fill,
             R.color.glass_fill_selected,
@@ -151,7 +151,7 @@ class UiSmokeTest {
         )
         for (id in fills) {
             val alpha = Color.alpha(ContextCompat.getColor(context, id))
-            assertTrue("panel fill 0x${Integer.toHexString(id)} has alpha $alpha", alpha >= 0xCC)
+            assertTrue("panel fill 0x${Integer.toHexString(id)} has alpha $alpha", alpha in 0x33..0x99)
         }
 
         val edges = intArrayOf(
@@ -167,7 +167,7 @@ class UiSmokeTest {
         }
 
         val scrimAlpha = Color.alpha(ContextCompat.getColor(context, R.color.content_scrim))
-        assertTrue("content scrim alpha $scrimAlpha", scrimAlpha in 0x40..0xA0)
+        assertTrue("content scrim alpha $scrimAlpha", scrimAlpha <= 0x40)
     }
 
     @Test

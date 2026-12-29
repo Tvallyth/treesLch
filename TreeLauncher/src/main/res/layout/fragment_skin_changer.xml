@@ -1,169 +1,79 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-  Skin manager with a flat, cached Canvas preview. No 3D surface and no blur: a full 3D preview
-  was one of the heaviest things in the old Skin Manager on low-end phones.
--->
+<!-- Skin manager, landscape-first: big ely.by-style showcase left, library grid right. -->
 <androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@android:color/transparent"
-    android:clipChildren="false"
-    android:clipToPadding="false">
-
-    <!-- Header -->
-    <com.treelaunch.zalith.ui.view.AnimButton
-        android:id="@+id/skin_back_button"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/padding_heavy"
-        android:layout_marginTop="@dimen/padding_heavy"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@android:color/transparent">
+    <com.treelaunch.zalith.ui.view.AnimButton android:id="@+id/skin_back_button"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/padding_heavy" android:layout_marginTop="@dimen/padding_heavy"
         android:text="@string/generic_return"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
-
-    <TextView
-        android:id="@+id/skin_title"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/padding_medium"
-        android:layout_marginEnd="@dimen/padding_heavy"
-        android:text="@string/skin_changer_title"
-        android:textColor="@color/primary_text"
-        android:textSize="18sp"
-        android:textStyle="bold"
+        app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toTopOf="parent" />
+    <TextView android:id="@+id/skin_title" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/padding_medium" android:text="@string/skin_changer_title"
+        android:textColor="@color/primary_text" android:textSize="20sp" android:textStyle="bold"
         app:layout_constraintBottom_toBottomOf="@id/skin_back_button"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toEndOf="@id/skin_back_button"
-        app:layout_constraintTop_toTopOf="@id/skin_back_button" />
-
-    <!-- Status of the account / selected skin -->
-    <TextView
-        android:id="@+id/skin_status"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="@dimen/padding_heavy"
-        android:layout_marginTop="@dimen/padding_medium"
-        android:textColor="@color/primary_text"
-        android:textSize="13sp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/skin_title" />
-
-    <!-- Selected skin preview: a flat, cached Canvas render (no 3D, no blur). -->
-    <com.treelaunch.zalith.ui.layout.AnimRelativeLayout
-        android:id="@+id/skin_preview_card"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="@dimen/padding_heavy"
-        android:layout_marginTop="@dimen/padding_medium"
+        app:layout_constraintStart_toEndOf="@id/skin_back_button" app:layout_constraintTop_toTopOf="@id/skin_back_button" />
+    <TextView android:id="@+id/skin_status" android:layout_width="0dp" android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/padding_medium" android:layout_marginEnd="@dimen/padding_heavy"
+        android:ellipsize="end" android:maxLines="1" android:textColor="@color/primary_text" android:textSize="13sp"
+        app:layout_constraintBottom_toBottomOf="@id/skin_back_button" app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toEndOf="@id/skin_title" app:layout_constraintTop_toTopOf="@id/skin_back_button" />
+    <androidx.constraintlayout.widget.Guideline android:id="@+id/skin_split"
+        android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical"
+        app:layout_constraintGuide_percent="0.40" />
+    <com.treelaunch.zalith.ui.layout.AnimRelativeLayout android:id="@+id/skin_preview_card"
+        android:layout_width="0dp" android:layout_height="0dp"
+        android:layout_marginStart="@dimen/padding_heavy" android:layout_marginTop="@dimen/padding_medium"
+        android:layout_marginEnd="@dimen/padding_medium" android:layout_marginBottom="@dimen/padding_heavy"
         android:background="@drawable/background_card"
-        android:minHeight="150dp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/skin_status">
-
-        <ImageView
-            android:id="@+id/skin_preview"
-            android:layout_width="64dp"
-            android:layout_height="128dp"
-            android:layout_alignParentStart="true"
-            android:layout_centerVertical="true"
-            android:layout_margin="@dimen/padding_medium"
-            android:contentDescription="@string/skin_changer_title"
-            android:scaleType="fitCenter" />
-
-        <TextView
-            android:id="@+id/skin_preview_name"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_alignParentTop="true"
-            android:layout_marginTop="@dimen/padding_medium"
-            android:layout_marginEnd="@dimen/padding_medium"
-            android:layout_toEndOf="@id/skin_preview"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:textColor="@color/primary_text"
-            android:textSize="15sp"
-            android:textStyle="bold"
-            tools:text="Skin name" />
-
-        <TextView
-            android:id="@+id/skin_preview_meta"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_below="@id/skin_preview_name"
-            android:layout_marginTop="@dimen/padding_small"
-            android:layout_marginEnd="@dimen/padding_medium"
-            android:layout_toEndOf="@id/skin_preview"
-            android:textColor="@color/secondary_text"
-            android:textSize="12sp"
-            tools:text="Classic" />
-
+        app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toStartOf="@id/skin_split"
+        app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toBottomOf="@id/skin_back_button">
+        <ImageView android:id="@+id/skin_preview" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:layout_above="@+id/skin_preview_name" android:layout_marginHorizontal="8dp" android:layout_marginTop="8dp"
+            android:contentDescription="@string/skin_changer_title" android:scaleType="fitCenter" />
+        <TextView android:id="@+id/skin_preview_name" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_above="@+id/skin_preview_meta" android:layout_marginHorizontal="14dp"
+            android:ellipsize="end" android:gravity="center" android:maxLines="1"
+            android:textColor="@color/primary_text" android:textSize="16sp" android:textStyle="bold" tools:text="Skin name" />
+        <TextView android:id="@+id/skin_preview_meta" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_above="@+id/skin_model_row" android:layout_marginHorizontal="14dp" android:layout_marginBottom="6dp"
+            android:gravity="center" android:textColor="@color/secondary_text" android:textSize="12sp" tools:text="Classic" />
+        <LinearLayout android:id="@+id/skin_model_row" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_alignParentBottom="true" android:layout_marginHorizontal="12dp" android:layout_marginBottom="12dp"
+            android:orientation="horizontal" android:weightSum="2">
+            <com.treelaunch.zalith.ui.view.AnimButton android:id="@+id/skin_model_classic_button"
+                android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="4dp"
+                android:layout_weight="1" android:text="@string/skin_changer_model_classic" />
+            <com.treelaunch.zalith.ui.view.AnimButton android:id="@+id/skin_model_slim_button"
+                android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="4dp"
+                android:layout_weight="1" android:text="@string/skin_changer_model_slim" />
+        </LinearLayout>
     </com.treelaunch.zalith.ui.layout.AnimRelativeLayout>
-
-    <!-- The skin list. -->
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/skin_list"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:layout_marginTop="@dimen/padding_medium"
-        android:clipToPadding="false"
-        android:paddingHorizontal="@dimen/padding_heavy"
-        android:paddingBottom="@dimen/padding_heavy"
-        app:layout_constraintBottom_toTopOf="@id/skin_actions"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/skin_preview_card" />
-
-    <TextView
-        android:id="@+id/skin_empty_view"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:text="@string/skin_changer_empty"
-        android:textColor="@color/primary_text"
-        android:textSize="13sp"
-        android:gravity="center"
-        android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="@id/skin_list"
-        app:layout_constraintEnd_toEndOf="@id/skin_list"
-        app:layout_constraintStart_toStartOf="@id/skin_list"
-        app:layout_constraintTop_toTopOf="@id/skin_list" />
-
-    <!-- Import / Apply / Reset -->
-    <LinearLayout
-        android:id="@+id/skin_actions"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="@dimen/padding_heavy"
-        android:layout_marginBottom="@dimen/padding_heavy"
-        android:orientation="horizontal"
-        android:weightSum="3"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent">
-
-        <com.treelaunch.zalith.ui.view.AnimButton
-            android:id="@+id/skin_import_button"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
+    <androidx.recyclerview.widget.RecyclerView android:id="@+id/skin_list"
+        android:layout_width="0dp" android:layout_height="0dp" android:layout_marginTop="@dimen/padding_medium"
+        android:clipToPadding="false" android:paddingHorizontal="@dimen/padding_medium" android:paddingBottom="@dimen/padding_medium"
+        app:layout_constraintBottom_toTopOf="@id/skin_actions" app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="@id/skin_split" app:layout_constraintTop_toBottomOf="@id/skin_back_button" />
+    <TextView android:id="@+id/skin_empty_view" android:layout_width="0dp" android:layout_height="wrap_content"
+        android:gravity="center" android:text="@string/skin_changer_empty" android:textColor="@color/primary_text"
+        android:textSize="14sp" android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="@id/skin_list" app:layout_constraintEnd_toEndOf="@id/skin_list"
+        app:layout_constraintStart_toStartOf="@id/skin_list" app:layout_constraintTop_toTopOf="@id/skin_list" />
+    <LinearLayout android:id="@+id/skin_actions" android:layout_width="0dp" android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/padding_medium" android:layout_marginEnd="@dimen/padding_heavy"
+        android:layout_marginBottom="@dimen/padding_heavy" android:orientation="horizontal" android:weightSum="3"
+        app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="@id/skin_split">
+        <com.treelaunch.zalith.ui.view.AnimButton android:id="@+id/skin_import_button"
+            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
             android:text="@string/skin_changer_import" />
-
-        <com.treelaunch.zalith.ui.view.AnimButton
-            android:id="@+id/skin_apply_button"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
+        <com.treelaunch.zalith.ui.view.AnimButton android:id="@+id/skin_apply_button"
+            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
             android:text="@string/skin_changer_apply" />
-
-        <com.treelaunch.zalith.ui.view.AnimButton
-            android:id="@+id/skin_reset_button"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
+        <com.treelaunch.zalith.ui.view.AnimButton android:id="@+id/skin_reset_button"
+            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
             android:text="@string/skin_changer_reset" />
     </LinearLayout>
-
 </androidx.constraintlayout.widget.ConstraintLayout>

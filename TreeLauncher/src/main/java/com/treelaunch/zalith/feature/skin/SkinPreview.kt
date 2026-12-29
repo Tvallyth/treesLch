@@ -59,7 +59,42 @@ object SkinPreview {
      *   arm column happens to be transparent looks slim — so an explicit choice always wins.
      */
     @JvmStatic
-    fun render(source: Bitmap, width: Int, height: Int, model: String?): Bitmap {
+    fun render(source: Bitmap, width: Int, height: Int, model: String?): Bitmap =
+        renderSide(source, width, height, model, back = false)
+
+    /** Back view, same proportions/model rules as [render]. */
+    @JvmStatic
+    fun renderBack(source: Bitmap, width: Int, height: Int, model: String?): Bitmap =
+        renderSide(source, width, height, model, back = true)
+
+    /**
+     * Ely.by-style showcase: a large front character with the back view standing behind it,
+     * offset to the side and slightly smaller/darker, plus a soft ground shadow. Still one
+     * cached Canvas bitmap — no live 3D surface — so it stays cheap on low-end phones while
+     * filling the wide landscape preview panel instead of a tiny figure in an empty card.
+     */
+    @JvmStatic
+    fun renderShowcase(source: Bitmap, width: Int, height: Int, model: String?): Bitmap {
+        val outWidth = width.coerceAtLeast(1)
+        val outHeight = height.coerceAtLeast(1)
+        val out = Bitmap.createBitmap(outWidth, outHeight, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val frontH = (outHeight * 0.96f).roundToInt()
+        val frontW = frontH / 2
+        val backH = (outHeight * 0.82f).roundToInt()
+        val backW = backH / 2
+        val front = render(source, frontW, frontH, model)
+        val back = renderBack(source, backW, backH, model)
+        val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(70, 0, 0, 0) }
+        val groundY = outHeight * 0.985f
+        canvas.drawOval(outWidth * 0.18f, groundY - outHeight * 0.035f, outWidth * 0.82f, groundY, shadow)
+        val backPaint = Paint().apply { isFilterBitmap = false; alpha = 215 }
+        canvas.drawBitmap(back, outWidth * 0.56f, outHeight - backH.toFloat(), backPaint)
+        canvas.drawBitmap(front, outWidth * 0.20f, outHeight - frontH.toFloat(), paint)
+        return out
+    }
+
+    private fun renderSide(source: Bitmap, width: Int, height: Int, model: String?, back: Boolean): Bitmap {
         val outWidth = width.coerceAtLeast(1)
         val outHeight = height.coerceAtLeast(1)
         val out = Bitmap.createBitmap(outWidth, outHeight, Bitmap.Config.ARGB_8888)
@@ -97,24 +132,30 @@ object SkinPreview {
         }
 
         fun arm(src: Rect, x: Float) = part(armSource(src, slim), x, 8f, armWidth, 12f)
+        val head = if (back) skin.headBack else skin.headFront
+        val body = if (back) skin.bodyBack else skin.bodyFront
+        val rArm = if (back) skin.rightArmBack else skin.rightArmFront
+        val lArm = if (back) skin.leftArmBack else skin.leftArmFront
+        val rLeg = if (back) skin.rightLegBack else skin.rightLegFront
+        val lLeg = if (back) skin.leftLegBack else skin.leftLegFront
 
         // Base layer: back-to-front is irrelevant for a flat front view, but draw the torso
         // first so the head and limbs overlap it cleanly at small sizes.
-        part(skin.bodyFront, 4f, 8f, 8f, 12f)
-        arm(skin.rightArmFront, rightArmX)
-        arm(skin.leftArmFront, leftArmX)
-        part(skin.rightLegFront, 4f, 20f, 4f, 12f)
-        part(skin.leftLegFront, 8f, 20f, 4f, 12f)
-        part(skin.headFront, 4f, 0f, 8f, 8f)
+        part(body, 4f, 8f, 8f, 12f)
+        arm(rArm, rightArmX)
+        arm(lArm, leftArmX)
+        part(rLeg, 4f, 20f, 4f, 12f)
+        part(lLeg, 8f, 20f, 4f, 12f)
+        part(head, 4f, 0f, 8f, 8f)
 
         // Second layer (hat / jacket / sleeves / pants). Empty rects are skipped for compact
         // 64x32 skins, so the same code handles both layouts.
-        part(skin.bodyOverlay, 4f, 8f, 8f, 12f)
-        arm(skin.rightArmOverlay, rightArmX)
-        arm(skin.leftArmOverlay, leftArmX)
-        part(skin.rightLegOverlay, 4f, 20f, 4f, 12f)
-        part(skin.leftLegOverlay, 8f, 20f, 4f, 12f)
-        part(skin.headOverlay, 4f, 0f, 8f, 8f)
+        part(if (back) skin.bodyOverlayBack else skin.bodyOverlay, 4f, 8f, 8f, 12f)
+        arm(if (back) skin.rightArmOverlayBack else skin.rightArmOverlay, rightArmX)
+        arm(if (back) skin.leftArmOverlayBack else skin.leftArmOverlay, leftArmX)
+        part(if (back) skin.rightLegOverlayBack else skin.rightLegOverlay, 4f, 20f, 4f, 12f)
+        part(if (back) skin.leftLegOverlayBack else skin.leftLegOverlay, 8f, 20f, 4f, 12f)
+        part(if (back) skin.headOverlayBack else skin.headOverlay, 4f, 0f, 8f, 8f)
 
         return out
     }

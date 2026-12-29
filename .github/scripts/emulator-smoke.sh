@@ -25,6 +25,41 @@ adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || true
 adb shell appops set --uid "$PKG" MANAGE_EXTERNAL_STORAGE allow || true
 adb logcat -c || true
 
+# Landscape like a real phone in game, and seed example skins so the skin
+# showcase/library screenshots show real content instead of an empty screen.
+adb shell settings put system accelerometer_rotation 0 || true
+adb shell settings put system user_rotation 1 || true
+python3 - << 'PYEOF'
+import struct,zlib,json,os
+def png(path,body,arms,legs,hair):
+    W=H=64; px=[[ (0,0,0,0)]*W for _ in range(H)]
+    def rect(x,y,w,h,c):
+        for yy in range(y,y+h):
+            for xx in range(x,x+w): px[yy][xx]=c
+    skin=(198,150,110,255)
+    rect(8,8,8,8,skin); rect(24,8,8,8,skin); rect(40,8,8,3,hair); rect(56,8,8,3,hair); rect(8,0,8,8,hair); rect(9,11,2,2,(40,30,90,255)); rect(13,11,2,2,(40,30,90,255))
+    rect(20,20,8,12,body); rect(32,20,8,12,body); rect(20,36,8,12,body); rect(32,36,8,12,body)
+    for (x,y) in [(44,20),(36,52),(44,36),(52,52)]: rect(x,y,4,12,arms)
+    for (x,y) in [(52,20),(44,52),(52,36),(60,52)]: rect(x,y,4,12,arms)
+    for (x,y) in [(4,20),(20,52),(4,36),(4,52)]: rect(x,y,4,12,legs)
+    for (x,y) in [(12,20),(28,52),(12,36),(12,52)]: rect(x,y,4,12,legs)
+    raw=b''.join(b'\x00'+b''.join(struct.pack('4B',*c) for c in row) for row in px)
+    def chunk(t,d): return struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff)
+    data=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',W,H,8,6,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b'')
+    open(path,'wb').write(data)
+os.makedirs('/tmp/seedskins',exist_ok=True)
+entries=[]
+for i,(name,model,body) in enumerate([('Crimson Classic','classic',(190,30,40,255)),('Ocean Slim','slim',(30,90,200,255)),('Forest Classic','classic',(35,140,70,255))]):
+    fn=f'seed{i}.png'; png('/tmp/seedskins/'+fn,body,body,(35,35,45,255),(45,30,20,255))
+    entries.append({"id":f"seed-{i}","name":name,"fileName":fn,"addedAt":1700000000000+i,"appliedAccounts":[],"model":model})
+open('/tmp/seedskins/index.json','w').write(json.dumps(entries))
+PYEOF
+adb push /tmp/seedskins /data/local/tmp/seedskins >/dev/null 2>&1 || true
+adb shell run-as "$PKG" mkdir -p files/user_skin_lib || true
+adb shell run-as "$PKG" cp /data/local/tmp/seedskins/seed0.png /data/local/tmp/seedskins/seed1.png /data/local/tmp/seedskins/seed2.png /data/local/tmp/seedskins/index.json files/user_skin_lib/ || true
+adb shell run-as "$PKG" ls -la files/user_skin_lib || true
+
+
 shot() { adb exec-out screencap -p > "$OUT/$1.png" || true; echo "screenshot $1"; }
 dump_ui() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true

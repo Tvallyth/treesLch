@@ -149,6 +149,12 @@ class SkinTexture(val bitmap: Bitmap) {
     /** Second layer of the right leg (the pants). */
     val rightLegOverlay: Rect = secondRow(4f, 36f, 4f, 12f)
 
+    /** Back of the second layer (hat/jacket/sleeve/pants backs). */
+    val headOverlayBack: Rect = rect(56f, 8f, 8f, 8f)
+    val bodyOverlayBack: Rect = secondRow(32f, 36f, 8f, 12f)
+    val rightArmOverlayBack: Rect = secondRow(52f, 36f, 4f, 12f)
+    val rightLegOverlayBack: Rect = secondRow(12f, 36f, 4f, 12f)
+
     // --- Left side, layout dependent -------------------------------------------------
 
     /**
@@ -179,6 +185,11 @@ class SkinTexture(val bitmap: Bitmap) {
     /** Second layer of the left leg (the pants). */
     val leftLegOverlay: Rect =
         if (hasSecondRow) rect(4f, 52f, 4f, 12f) else Rect()
+
+    val leftArmOverlayBack: Rect =
+        if (hasSecondRow) rect(60f, 52f, 4f, 12f) else Rect()
+    val leftLegOverlayBack: Rect =
+        if (hasSecondRow) rect(12f, 52f, 4f, 12f) else Rect()
 
     /** True when the left arm and leg have to be drawn mirrored. */
     val mirrorLeftSide: Boolean = !hasSecondRow
