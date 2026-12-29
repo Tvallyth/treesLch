@@ -1,6 +1,8 @@
 package com.treelaunch.zalith.tengine
 
+import android.app.ActivityManager
 import android.content.Context
+import android.os.Build
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
@@ -9,13 +11,69 @@ import java.io.FileOutputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
-/** TEngine stage 1: integration layer over the external MobileGlues plugin. */
+/**
+ * TEngine: MobileGlues integration layer. Stage 2 bundles MobileGlues
+ * (LGPL-2.1, by MobileGL-Dev) as a built-in arm64 renderer; the external
+ * plugin remains selectable as an override. See THIRD_PARTY_NOTICES.md.
+ */
 object TEngine {
     const val MOBILEGLUES_PACKAGE = "com.fcl.plugin.mobileglues"
-    fun configDir(context: Context): File = File(context.filesDir, "mobileglues")
+    const val MOBILEGLUES_VERSION = "2.0.1.1"
+    const val DISPLAY_NAME = "TEngine (MobileGlues)"
+    const val RENDERER_ID = "opengles3"
+    const val LIBRARY_NAME = "libmobileglues.so"
+
+    /**
+     * Stable, version-free unique identifier for the built-in renderer.
+     * Must never equal [MOBILEGLUES_PACKAGE]: Renderers rejects duplicate
+     * identifiers, so reusing the package id would silently unregister the
+     * external plugin and break the override.
+     */
+    const val BUILTIN_UNIQUE_ID = "com.treelaunch.zalith.tengine.builtin"
+
+    fun configDir(filesDir: File): File = File(filesDir, "mobileglues")
+    fun configDir(context: Context): File = configDir(context.filesDir)
+
     fun isPluginInstalled(context: Context): Boolean = runCatching {
         context.packageManager.getPackageInfo(MOBILEGLUES_PACKAGE, 0); true
     }.getOrDefault(false)
+
+    /**
+     * Environment for the built-in renderer, mirroring the official plugin
+     * manifest (LIBGL_ES=3, POJAVEXEC_EGL/LIBGL_EGL=libmobileglues.so,
+     * MG_COUNT_LAUNCH=1) plus the app-private MG_DIR_PATH shared with the
+     * settings dialog and the external plugin override.
+     */
+    fun builtinEnv(filesDir: File): Map<String, String> {
+        val dir = configDir(filesDir)
+        dir.mkdirs()
+        return linkedMapOf(
+            "LIBGL_ES" to "3",
+            "POJAVEXEC_EGL" to LIBRARY_NAME,
+            "LIBGL_EGL" to LIBRARY_NAME,
+            "MG_COUNT_LAUNCH" to "1",
+            "MG_DIR_PATH" to dir.absolutePath
+        )
+    }
+
+    /** Pure compatibility predicate (unit-testable). */
+    fun isBuiltInCompatible(primaryAbi: String?, reqGlEsVersion: Int, libraryPresent: Boolean): Boolean =
+        primaryAbi == "arm64-v8a" && reqGlEsVersion >= 0x30000 && libraryPresent
+
+    /**
+     * Built-in availability on this device/process. Uses the process ABI
+     * (SUPPORTED_ABIS[0]), not device capability: a 32-bit process on an
+     * arm64 phone cannot load the arm64 library.
+     */
+    fun isBuiltInAvailable(context: Context): Boolean {
+        val primaryAbi = Build.SUPPORTED_ABIS.firstOrNull()
+        val reqGlEs = runCatching {
+            (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager)
+                .deviceConfigurationInfo.reqGlEsVersion
+        }.getOrDefault(0)
+        val libraryPresent = File(context.applicationInfo.nativeLibraryDir, LIBRARY_NAME).isFile
+        return isBuiltInCompatible(primaryAbi, reqGlEs, libraryPresent)
+    }
 }
 
 data class TEngineConfig(

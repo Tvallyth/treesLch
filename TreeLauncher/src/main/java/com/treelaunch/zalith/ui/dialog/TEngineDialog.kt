@@ -1,6 +1,8 @@
 package com.treelaunch.zalith.ui.dialog
 
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.Button
@@ -25,12 +27,24 @@ object TEngineDialog {
             orientation = LinearLayout.VERTICAL; setPadding(pad, pad, pad, pad)
         }
         fun text(s: String) = TextView(activity).apply { text = s }.also { root.addView(it) }
-        if (!TEngine.isPluginInstalled(activity)) {
-            text(activity.getString(R.string.tengine_plugin_missing))
-        } else {
-            text(activity.getString(R.string.tengine_plugin_found))
+        val builtIn = TEngine.isBuiltInAvailable(activity)
+        val plugin = TEngine.isPluginInstalled(activity)
+        when {
+            builtIn && plugin -> text(activity.getString(R.string.tengine_plugin_override))
+            builtIn -> text(activity.getString(R.string.tengine_builtin_available))
+            plugin -> text(activity.getString(R.string.tengine_plugin_found))
+            else -> text(activity.getString(R.string.tengine_unavailable))
         }
         text(activity.getString(R.string.tengine_credit))
+        val sourceButton = Button(activity).apply {
+            setText(R.string.tengine_source_offer)
+            setOnClickListener {
+                runCatching {
+                    activity.startActivity(Intent(Intent.ACTION_VIEW,
+                        Uri.parse("https://github.com/MobileGL-Dev/MobileGlues")))
+                }
+            }
+        }; root.addView(sourceButton)
         val switches = linkedMapOf<String, Switch>()
         fun switch(label: Int, checked: Boolean): Switch {
             val sw = Switch(activity).apply { setText(label); isChecked = checked }

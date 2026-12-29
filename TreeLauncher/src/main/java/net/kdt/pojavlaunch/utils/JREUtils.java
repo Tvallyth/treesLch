@@ -29,6 +29,7 @@ import com.treelaunch.zalith.plugins.renderer.RendererPlugin;
 import com.treelaunch.zalith.renderer.RendererInterface;
 import com.treelaunch.zalith.renderer.Renderers;
 import com.treelaunch.zalith.setting.AllSettings;
+import com.treelaunch.zalith.tengine.TEngine;
 import com.treelaunch.zalith.ui.activity.ErrorActivity;
 import com.treelaunch.zalith.utils.CustomEnvParser;
 import com.treelaunch.zalith.utils.ZHTools;
@@ -264,7 +265,10 @@ public final class JREUtils {
 
         envMap.put("POJAV_RENDERER", rendererId);
 
+        // External plugin and built-in TEngine (MobileGlues) both supply their
+        // complete env above; Mesa/Zink env must never leak into MobileGlues.
         if (RendererPluginManager.getSelectedRendererPlugin() != null) return;
+        if (TEngine.BUILTIN_UNIQUE_ID.equals(currentRenderer.getUniqueIdentifier())) return;
 
         if (!rendererId.startsWith("opengles")) {
             envMap.put("MESA_LOADER_DRIVER_OVERRIDE", "zink");
@@ -373,7 +377,15 @@ public final class JREUtils {
         RendererPlugin customRenderer = RendererPluginManager.getSelectedRendererPlugin();
 
         if (customRenderer != null) {
-            customRenderer.getDlopen().forEach(lib -> dlopen(customRenderer.getPath() + "/" + lib));
+            customRenderer.getDlopen().forEach(lib -> dlopen(joinNativePath(customRenderer.getPath(), lib)));
+        } else if (Renderers.INSTANCE.isCurrentRendererValid()) {
+            // Honor the built-in renderer's dlopen list (interface contract;
+            // previously only plugin dlopen entries were loaded).
+            Renderers.INSTANCE.getCurrentRenderer().getDlopenLibrary().getValue().forEach(lib -> {
+                if (!dlopen(lib) && !dlopen(findInLdLibPath(lib))) {
+                    Logging.e("RENDER_LIBRARY", "Failed to dlopen renderer companion " + lib);
+                }
+            });
         }
 
         if (!dlopen(rendererLib) && !dlopen(findInLdLibPath(rendererLib))) {
@@ -584,6 +596,12 @@ public final class JREUtils {
         return parsedArguments;
     }
 
+    /** V2 plugin configs already resolve to absolute paths; only bare names need the plugin dir. */
+    private static String joinNativePath(String dir, String name) {
+        if (name == null) return null;
+        return name.startsWith("/") ? name : dir + "/" + name;
+    }
+
     /**
      * Open the render library in accordance to the settings.
      * It will fallback if it fails to load the library.
@@ -594,7 +612,7 @@ public final class JREUtils {
         else {
             RendererPlugin rendererPlugin = RendererPluginManager.getSelectedRendererPlugin();
             if (rendererPlugin != null) {
-                return rendererPlugin.getPath() + "/" + rendererPlugin.getGlName();
+                return joinNativePath(rendererPlugin.getPath(), rendererPlugin.getGlName());
             } else {
                 return Renderers.INSTANCE.getCurrentRenderer().getRendererLibrary();
             }

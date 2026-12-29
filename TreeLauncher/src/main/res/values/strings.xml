@@ -412,7 +412,7 @@
     <string name="setting_category_experimental_patches">Experimental Patches</string>
     <string name="setting_category_support">External Support</string>
     <string name="setting_renderer_title">Renderer</string>
-    <string name="renderer_fallback_warning">Selected renderer %1$s is not installed. Falling back to %2$s. Reinstall the plugin or choose another renderer in settings.</string>
+    <string name="renderer_fallback_warning">Selected renderer %1$s is not available on this device. Falling back to %2$s. Choose another renderer in settings.</string>
     <string name="setting_renderer_from_plugins">From %s Plugin</string>
     <string name="setting_renderer_local_import_title">Local Renderer Import</string>
     <string name="setting_renderer_local_import_desc">In addition to installing software-rendering plugins, the launcher also supports importing renderer plugins locally. However, some devices may not be able to use local renderer plugins, so use with caution!</string>
@@ -741,9 +741,12 @@
     <string name="request_sponsorship_message">Most of the content in this software is developed and maintained by me alone. If you find this software helpful and are in a position to do so, I hope you will consider sponsoring me to give me more motivation to continue developing and improving it. Thank you for your support!</string>
     <string name="tengine_title">TEngine (MobileGlues)</string>
     <string name="tengine_summary">Configure MobileGlues rendering, cache and logs</string>
-    <string name="tengine_plugin_missing">MobileGlues plugin is not installed. Install it first; settings below will be saved but cannot take effect yet.</string>
-    <string name="tengine_plugin_found">MobileGlues plugin detected.</string>
-    <string name="tengine_credit">TEngine is powered by MobileGlues (LGPL-2.1) by MobileGL-Dev.</string>
+    <string name="tengine_builtin_available">Built-in TEngine (MobileGlues) is ready. Select it under Renderer to use it; no separate plugin download needed.</string>
+    <string name="tengine_plugin_override">Built-in TEngine (MobileGlues) is ready, and the external MobileGlues plugin is also detected. Whichever renderer you select is used; the plugin acts as an override. Settings below are shared.</string>
+    <string name="tengine_plugin_found">MobileGlues plugin detected. Built-in TEngine needs arm64 + OpenGL ES 3.0, so on this device the plugin is used.</string>
+    <string name="tengine_unavailable">TEngine (MobileGlues) is not available on this device: the built-in renderer needs arm64 + OpenGL ES 3.0. Settings below will be saved but cannot take effect yet; installing the MobileGlues plugin may still work.</string>
+    <string name="tengine_credit">TEngine is powered by MobileGlues 2.0.1.1 (LGPL-2.1) by MobileGL-Dev, bundled as a separate replaceable library. License and source offer: THIRD_PARTY_NOTICES in the Tree Launcher repository.</string>
+    <string name="tengine_source_offer">MobileGlues source code (LGPL)</string>
     <string name="tengine_no_error">Ignore shader/program errors</string>
     <string name="tengine_gl43">Enable OpenGL 4.3 extensions</string>
     <string name="tengine_compute">Enable compute shader extension</string>

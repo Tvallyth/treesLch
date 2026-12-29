@@ -5,6 +5,8 @@ import com.treelaunch.zalith.feature.log.Logging
 import com.treelaunch.zalith.renderer.renderers.FreedrenoRenderer
 import com.treelaunch.zalith.renderer.renderers.GL4ESRenderer
 import com.treelaunch.zalith.renderer.renderers.PanfrostRenderer
+import com.treelaunch.zalith.renderer.renderers.TEngineRenderer
+import com.treelaunch.zalith.tengine.TEngine
 import com.treelaunch.zalith.renderer.renderers.VirGLRenderer
 import com.treelaunch.zalith.renderer.renderers.VulkanZinkRenderer
 import net.kdt.pojavlaunch.Architecture
@@ -54,6 +56,7 @@ object Renderers {
 
         addRenderers(
             GL4ESRenderer(),
+            TEngineRenderer(),
             VulkanZinkRenderer(),
             VirGLRenderer(),
             FreedrenoRenderer(),
@@ -72,6 +75,11 @@ object Renderers {
 
         val compatibleRenderers1: MutableList<RendererInterface> = mutableListOf()
         renderers.toList().forEach { renderer ->
+            // Built-in MobileGlues is arm64 + GLES 3.0 only; hiding it here also
+            // makes a stored selection on an incompatible device fall back loudly.
+            // The external plugin entry is NOT gated: it may ship other ABIs.
+            if (renderer.getUniqueIdentifier() == TEngine.BUILTIN_UNIQUE_ID &&
+                !TEngine.isBuiltInAvailable(context)) return@forEach
             if (renderer.getRendererId().contains("vulkan") && !deviceHasVulkan) return@forEach
             if (renderer.getRendererId().contains("zink") && !deviceHasZinkBinary) return@forEach
             compatibleRenderers1.add(renderer)
@@ -134,7 +142,13 @@ object Renderers {
     fun setCurrentRenderer(context: Context, uniqueIdentifier: String, retryToFirstOnFailure: Boolean = true): Boolean {
         if (!isInitialized) throw IllegalStateException("Uninitialized renderer!")
         val compatibleRenderers = getCompatibleRenderers(context).second
-        val found = compatibleRenderers.find { it.getUniqueIdentifier() == uniqueIdentifier }
+        // Legacy stored value: the old default was the rendererId "opengles2",
+        // which never matched GL4ES's unique identifier and always fell back.
+        val requested = if (uniqueIdentifier == "opengles2")
+            compatibleRenderers.firstOrNull { it.getRendererId() == "opengles2" }
+                ?.getUniqueIdentifier() ?: uniqueIdentifier
+        else uniqueIdentifier
+        val found = compatibleRenderers.find { it.getUniqueIdentifier() == requested }
         if (found != null) {
             currentRenderer = found
             lastFallback = null

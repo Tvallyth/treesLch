@@ -259,21 +259,40 @@ if tap_text "About"; then
 fi
 shot "14-home-after-skin-about"
 
-# TEngine stage 1: open Video settings if reachable, open dialog, save, verify config.
+# TEngine stage 2: dialog state must match the device ABI. Built-in
+# MobileGlues is arm64-only, so on the x86_64 emulator the dialog must say
+# it is unavailable (never claim built-in readiness), and saving config to
+# the app-private files/mobileglues dir must still work.
+TENGINE_FAIL=0
+DEVICE_ABI="$(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
+echo "device abi: $DEVICE_ABI" | tee "$OUT/tengine.txt"
 adb shell input tap 2280 60 || true
-if true; then
-  sleep 2; shot "16-settings"
-  tap_text "Video" || true; sleep 2; shot "17-video-settings"
-  if tap_text "TEngine (MobileGlues)"; then
-    sleep 2; shot "18-tengine-dialog"; dump_ui "tengine"
-    grep -q "MobileGlues plugin is not installed" "$OUT/ui-tengine.xml" && echo "TEngine missing-plugin error shown" | tee "$OUT/tengine.txt"
-    tap_text "Confirm" || true; sleep 2; shot "19-tengine-saved"
+sleep 2; shot "16-settings"
+tap_text "Video" || true; sleep 2; shot "17-video-settings"
+if tap_text "TEngine (MobileGlues)"; then
+  sleep 2; shot "18-tengine-dialog"; dump_ui "tengine"
+  if [ "$DEVICE_ABI" = "arm64-v8a" ]; then
+    grep -q "Built-in TEngine (MobileGlues) is ready" "$OUT/ui-tengine.xml" \
+      || { echo "::error::arm64 dialog does not report built-in ready"; TENGINE_FAIL=1; }
+  else
+    grep -q "not available on this device" "$OUT/ui-tengine.xml" \
+      || { echo "::error::non-arm64 dialog does not report built-in unavailable"; TENGINE_FAIL=1; }
+    if grep -q "Built-in TEngine (MobileGlues) is ready" "$OUT/ui-tengine.xml"; then
+      echo "::error::non-arm64 dialog falsely claims built-in ready"; TENGINE_FAIL=1
+    fi
   fi
-  adb shell input keyevent 4 || true; sleep 1
-  adb shell input keyevent 4 || true; sleep 1
+  grep -q "LGPL" "$OUT/ui-tengine.xml" \
+    || { echo "::error::LGPL credit/source offer missing in dialog"; TENGINE_FAIL=1; }
+  tap_text "Confirm" || true; sleep 2; shot "19-tengine-saved"
+else
+  echo "::error::TEngine settings row not reachable"; TENGINE_FAIL=1
 fi
+adb shell input keyevent 4 || true; sleep 1
+adb shell input keyevent 4 || true; sleep 1
 adb shell run-as "$PKG" cat files/mobileglues/config.json > "$OUT/tengine-config.json" 2>&1 || true
 cat "$OUT/tengine-config.json" || true
+grep -q "enableANGLE" "$OUT/tengine-config.json" \
+  || { echo "::error::TEngine config.json not saved to app-private dir"; TENGINE_FAIL=1; }
 
 
 # Stage-1 lifecycle stress: hammer HOME -> resume. Plugin scanning must stay
@@ -346,6 +365,7 @@ grep -E "FATAL EXCEPTION|AndroidRuntime" -A 15 "$OUT/logcat.txt" > "$OUT/crashes
 shot "50-final"
 
 FAIL=$VOXEL_FAIL
+if [ "${TENGINE_FAIL:-0}" != "0" ]; then FAIL=1; fi
 if ! alive; then echo "::error::app process not alive at end"; FAIL=1; fi
 if grep -A3 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -q "treelaunch"; then echo "::error::FATAL EXCEPTION in app"; FAIL=1; fi
 if grep -Eq "Fatal signal|SIGSEGV" "$OUT/logcat.txt"; then echo "::error::native fatal signal in logcat"; FAIL=1; fi

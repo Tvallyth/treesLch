@@ -1,0 +1,34 @@
+name: Build MobileGlues (arm64, 16 KB)
+
+# Manual only: rebuilds the bundled libmobileglues.so from pinned upstream
+# source with 16 KB ELF alignment (official 2.0.1.1 binary is 4 KB aligned).
+# The artifact is inspected and committed deliberately, never auto-pushed.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install NDK 27.3.13750724
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "ndk;27.3.13750724" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.3.13750724" >> "$GITHUB_ENV"
+      - name: Build + verify 16 KB alignment
+        env:
+          OUT_DIR: ${{ github.workspace }}/out
+          WORK_DIR: ${{ github.workspace }}/mobileglues-build
+        run: bash tools/mobileglues/build-mobileglues.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libmobileglues-arm64-16kb
+          path: |
+            out/libmobileglues.so
+            out/build-info.txt
+          if-no-files-found: error

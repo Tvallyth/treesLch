@@ -14,7 +14,7 @@ class AllSettings {
     companion object {
         // Video
         @JvmStatic
-        val renderer = StringSettingUnit("renderer", "opengles2")
+        val renderer = StringSettingUnit("renderer", "8b52d82d-8f6d-4d3a-a767-dc93f8b72fc7")
 
         @JvmStatic
         val driver = StringSettingUnit("driver", "Turnip")
