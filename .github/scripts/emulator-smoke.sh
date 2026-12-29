@@ -119,6 +119,30 @@ PY
   echo "tap '$1': not found"
   return 1
 }
+# tap element whose text/content-desc equals $1 exactly (case-insensitive);
+# needed when a hint sentence contains the button label as a substring.
+tap_exact() {
+  dump_ui "tap"
+  python3 - "$OUT/ui-tap.xml" "$1" <<'PY' > /tmp/tap.txt
+import re, sys
+try: xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+except Exception: sys.exit(1)
+want = sys.argv[2].lower()
+for m in re.finditer(r'(?:text|content-desc)="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml):
+    if m.group(1).strip().lower() == want:
+        x=(int(m.group(2))+int(m.group(4)))//2; y=(int(m.group(3))+int(m.group(5)))//2
+        print(x, y); break
+PY
+  if [ -s /tmp/tap.txt ]; then
+    read -r X Y < /tmp/tap.txt
+    echo "tap exact '$1' at $X,$Y"
+    adb shell input tap "$X" "$Y"
+    sleep 3
+    return 0
+  fi
+  echo "tap exact '$1': not found"
+  return 1
+}
 alive() { adb shell pidof "$PKG:launcher" >/dev/null 2>&1 || adb shell pidof "$PKG" >/dev/null 2>&1; }
 # Pixel Launcher ANR dialog steals focus on loaded emulator runners and the
 # install screen never progresses behind it. Dismiss + bring app to front.
@@ -305,14 +329,14 @@ if tap_text "TEngine (MobileGlues)"; then
   adb shell input swipe 1200 820 1200 280 400 || true; sleep 1
   adb shell input swipe 1200 820 1200 280 400 || true; sleep 1
   shot "18b-tengine-presets"; dump_ui "tengine-presets"
-  if tap_text "Safe"; then
+  if tap_exact "Safe"; then
     sleep 1; dump_ui "tengine-safe"
     grep -q "preset ready" "$OUT/ui-tengine-safe.xml" \
       || { echo "::error::Safe preset did not apply"; TENGINE_FAIL=1; }
   else
     echo "::error::Safe preset button not reachable"; TENGINE_FAIL=1
   fi
-  tap_text "Confirm" || true; sleep 2; shot "19-tengine-saved"
+  tap_exact "Confirm" || tap_text "Confirm" || true; sleep 2; shot "19-tengine-saved"
 else
   echo "::error::TEngine settings row not reachable"; TENGINE_FAIL=1
 fi
