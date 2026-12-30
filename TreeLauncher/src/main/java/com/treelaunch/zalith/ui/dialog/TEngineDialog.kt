@@ -309,13 +309,13 @@ object TEngineDialog {
         switches["hideMg"] = switch(R.string.tengine_hide_mg, cfg.hideMGEnvLevel > 0)
 
         current = advancedBox
-        fun spinner(label: Int, options: List<String>, values: List<Int>, current: Int): Spinner {
+        fun spinner(label: Int, options: List<String>, values: List<Int>, cur: Int): Spinner {
             text(activity.getString(label))
             val sp = Spinner(activity).apply {
                 adapter = ArrayAdapter(
                     activity, android.R.layout.simple_spinner_dropdown_item, options
                 )
-                setSelection(values.indexOf(current).coerceAtLeast(0))
+                setSelection(values.indexOf(cur).coerceAtLeast(0))
             }
             current.addView(sp)
             return sp
