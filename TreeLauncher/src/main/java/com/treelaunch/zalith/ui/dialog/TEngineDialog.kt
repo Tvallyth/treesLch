@@ -30,7 +30,8 @@ import java.util.Locale
 object TEngineDialog {
     fun show(activity: Activity) {
         // Seed files/mobileglues + config.json before loading, so opening the
-        // dialog (from home or Settings) always finds a real config.
+        // dialog (the single TEngine entry point, on the home screen)
+        // always finds a real config.
         val dir = TEngine.ensureConfigDir(activity)
         val store = TEngineConfigStore(dir)
         var cfg = store.load()
@@ -76,7 +77,8 @@ object TEngineDialog {
                     if (store.isConfigReadable()) R.string.tengine_config_readable
                     else R.string.tengine_config_unreadable
                 ),
-                formatBytes(store.glslCacheSizeBytes())
+                formatBytes(store.glslCacheSizeBytes()),
+                store.launchCount()
             )
         }
         refreshDiagnostics()
@@ -297,6 +299,7 @@ object TEngineDialog {
         switches["compute"] = switch(R.string.tengine_compute, cfg.enableExtComputeShader)
         switches["timer"] = switch(R.string.tengine_timer, cfg.enableExtTimerQuery)
         switches["dsa"] = switch(R.string.tengine_dsa, cfg.enableExtDirectStateAccess)
+        switches["hideMg"] = switch(R.string.tengine_hide_mg, cfg.hideMGEnvLevel > 0)
 
         fun spinner(label: Int, options: List<String>, values: List<Int>, current: Int): Spinner {
             text(activity.getString(label))
@@ -400,6 +403,7 @@ object TEngineDialog {
             switches.getValue("compute").isChecked = cfg.enableExtComputeShader
             switches.getValue("timer").isChecked = cfg.enableExtTimerQuery
             switches.getValue("dsa").isChecked = cfg.enableExtDirectStateAccess
+            switches.getValue("hideMg").isChecked = cfg.hideMGEnvLevel > 0
             noError.setSelection(noErrorValues.indexOf(cfg.enableNoError).coerceAtLeast(0))
             angle.setSelection(angleValues.indexOf(cfg.enableANGLE).coerceAtLeast(0))
             depthClear.setSelection(
@@ -493,6 +497,7 @@ object TEngineDialog {
                 cfg.enableExtComputeShader = switches.getValue("compute").isChecked
                 cfg.enableExtTimerQuery = switches.getValue("timer").isChecked
                 cfg.enableExtDirectStateAccess = switches.getValue("dsa").isChecked
+                cfg.hideMGEnvLevel = if (switches.getValue("hideMg").isChecked) 1 else 0
                 cfg.enableNoError = noErrorValues[noError.selectedItemPosition]
                 cfg.enableANGLE = angleValues[angle.selectedItemPosition]
                 cfg.angleDepthClearFixMode = depthValues[depthClear.selectedItemPosition]

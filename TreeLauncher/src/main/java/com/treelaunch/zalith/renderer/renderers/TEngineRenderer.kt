@@ -25,7 +25,7 @@ class TEngineRenderer(
     override fun getRendererName(): String = TEngine.DISPLAY_NAME
 
     override fun getRendererEnv(): Lazy<Map<String, String>> = lazy {
-        TEngine.builtinEnv(filesDirProvider())
+        TEngine.builtinEnv(filesDirProvider(), nativeLibDirProvider())
     }
 
     override fun getDlopenLibrary(): Lazy<List<String>> = lazy { emptyList() }

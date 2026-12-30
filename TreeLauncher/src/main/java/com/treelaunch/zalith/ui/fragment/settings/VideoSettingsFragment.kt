@@ -25,7 +25,6 @@ import com.treelaunch.zalith.setting.AllStaticSettings
 import com.treelaunch.zalith.task.Task
 import com.treelaunch.zalith.task.TaskExecutors
 import com.treelaunch.zalith.ui.dialog.LocalRendererPluginDialog
-import com.treelaunch.zalith.ui.dialog.TEngineDialog
 import com.treelaunch.zalith.ui.dialog.TipDialog
 import com.treelaunch.zalith.ui.fragment.settings.wrapper.BaseSettingsWrapper
 import com.treelaunch.zalith.ui.fragment.settings.wrapper.ListSettingsWrapper
@@ -149,8 +148,8 @@ class VideoSettingsFragment : AbstractSettingsFragment(R.layout.settings_fragmen
             }
         }
 
-        BaseSettingsWrapper(context, binding.tengineLayout) { TEngineDialog.show(requireActivity()) }
-
+        // No TEngine config row here: TEngine has a single entry point on
+        // the home screen. Selecting it as the renderer stays above.
         val driverNames = DriverPluginManager.getDriverNameList().toTypedArray()
         ListSettingsWrapper(
             context,

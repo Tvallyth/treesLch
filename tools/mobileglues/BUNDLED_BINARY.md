@@ -30,3 +30,11 @@ devices. The size difference is alignment padding.
 `libmobileglues_info_getter.so` from the official plugin APK is not
 bundled: it serves the plugin's own info UI and is not a runtime
 dependency of the game renderer (DT_NEEDED above is system-only).
+
+Audit 2026-12-30 (Tree Launcher v1.28.2): the latest release on
+https://github.com/MobileGL-Dev/MobileGlues-release/releases is still
+MobileGlues v2.0.1.1, a hotfix whose renderer is identical to v2.0.1 —
+exactly the pinned source above, so the bundled binary was not rebuilt.
+Re-verified against the file in this repo: 6,451,960 bytes, SHA-256
+`36384bd6cba8e61d78924a28d78aea958c0a4f6634c3f41c70db9005130d5124`,
+ELF AArch64, all LOAD segments aligned `0x4000` (16 KB).

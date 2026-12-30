@@ -33,6 +33,23 @@ class TEngineRendererTest {
         assertTrue(File(dir, "mobileglues/config.json").isFile)
     }
 
+    @Test fun angleDirOnlyWhenBothAngleLibsPresent() {
+        val dir = Files.createTempDirectory("tengine-angle").toFile()
+        val libDir = Files.createTempDirectory("tengine-lib").toFile()
+        // No ANGLE halves: MG_ANGLE_DIR must stay unset so the core keeps
+        // its soname lookup instead of falling back to the system driver.
+        assertFalse(TEngine.builtinEnv(dir, libDir.absolutePath).containsKey("MG_ANGLE_DIR"))
+        File(libDir, "libGLESv2_angle.so").writeBytes(byteArrayOf(1))
+        assertFalse(TEngine.builtinEnv(dir, libDir.absolutePath).containsKey("MG_ANGLE_DIR"))
+        File(libDir, "libEGL_angle.so").writeBytes(byteArrayOf(1))
+        assertEquals(
+            libDir.absolutePath,
+            TEngine.builtinEnv(dir, libDir.absolutePath)["MG_ANGLE_DIR"]
+        )
+        assertNull(TEngine.angleDirOrNull(null))
+        assertNull(TEngine.angleDirOrNull(""))
+    }
+
     @Test fun compatibilityPredicateTruthTable() {
         assertTrue(TEngine.isBuiltInCompatible("arm64-v8a", 0x30000, true))
         assertTrue(TEngine.isBuiltInCompatible("arm64-v8a", 0x30200, true))

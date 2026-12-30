@@ -309,8 +309,9 @@ if tap_text "About"; then
 fi
 shot "14-home-after-skin-about"
 
-# TEngine: open from the HOME entry with an exact tap (Settings > Video
-# entry is checked afterwards and must remain). Dialog state must match the
+# TEngine: open from the HOME entry with an exact tap (the duplicate
+# Settings > Video config row was removed in v1.28.2 and is checked
+# afterwards). Dialog state must match the
 # device ABI: built-in MobileGlues is arm64-only, so on the x86_64 emulator
 # it must say unavailable, never claim built-in readiness.
 DEVICE_ABI="$(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
@@ -379,13 +380,18 @@ grep -q '"enableNoError": 0' "$OUT/tengine-config.json" \
 if grep -q "enableExtGL43" "$OUT/tengine-config.json"; then
   echo "::error::legacy enableExtGL43 written to config"; TENGINE_FAIL=1
 fi
-# Settings > Video entry must still exist alongside the home entry.
+# Settings > Video must NOT duplicate the TEngine config row any more
+# (single entry point on home), but the Renderer selector must remain so
+# TEngine (MobileGlues) stays selectable as a renderer.
 adb shell input tap 2280 60 || true
 sleep 2; shot "16-settings"
 tap_text "Video" || true; sleep 2; shot "17-video-settings"
 dump_ui "video-settings"
-grep -q "TEngine (MobileGlues)" "$OUT/ui-video-settings.xml" \
-  || { echo "::error::TEngine Settings>Video entry missing"; TENGINE_FAIL=1; }
+if grep -q "Configure MobileGlues rendering, cache and logs" "$OUT/ui-video-settings.xml"; then
+  echo "::error::duplicate TEngine config row still in Video Settings"; TENGINE_FAIL=1
+fi
+grep -q 'text="Renderer"' "$OUT/ui-video-settings.xml" \
+  || { echo "::error::Renderer selector missing from Video Settings"; TENGINE_FAIL=1; }
 adb shell input keyevent 4 || true; sleep 1
 adb shell input keyevent 4 || true; sleep 1
 

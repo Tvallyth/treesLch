@@ -741,7 +741,6 @@
     <string name="request_sponsorship_title">Support My Development</string>
     <string name="request_sponsorship_message">Most of the content in this software is developed and maintained by me alone. If you find this software helpful and are in a position to do so, I hope you will consider sponsoring me to give me more motivation to continue developing and improving it. Thank you for your support!</string>
     <string name="tengine_title">TEngine (MobileGlues)</string>
-    <string name="tengine_summary">Configure MobileGlues rendering, cache and logs</string>
     <string name="tengine_builtin_available">Built-in TEngine (MobileGlues) is ready. Select it under Renderer to use it; no separate plugin download needed.</string>
     <string name="tengine_plugin_override">Built-in TEngine (MobileGlues) is ready, and the external MobileGlues plugin is also detected. Whichever renderer you select is used; the plugin acts as an override. Settings below are shared.</string>
     <string name="tengine_plugin_found">MobileGlues plugin detected. Built-in TEngine needs arm64 + OpenGL ES 3.0, so on this device the plugin is used.</string>
@@ -753,6 +752,7 @@
     <string name="tengine_compute">Enable compute shader extension</string>
     <string name="tengine_timer">Enable timer query extension</string>
     <string name="tengine_dsa">Enable direct state access</string>
+    <string name="tengine_hide_mg">Hide MobileGlues environment (hideMGEnvLevel, experimental)</string>
     <string name="tengine_angle">ANGLE backend</string>
     <string name="tengine_cache">GLSL cache size limit (MiB, 0 or -1 = off)</string>
     <string name="tengine_gl_version">Custom GL version</string>
@@ -770,8 +770,8 @@
     <string name="tengine_fallback_armed">Crash fallback is armed: the next launch will use GL4ES once because TEngine crashed early twice. Your renderer selection stays unchanged.</string>
     <string name="tengine_fallback_clear">Cancel crash fallback</string>
     <string name="tengine_fallback_cleared">Crash fallback cancelled</string>
-    <string name="tengine_fallback_launch_warning">TEngine crashed early twice, so this launch uses GL4ES once. Your renderer selection is unchanged; pick TEngine again or apply the Safe preset in Video Settings.</string>
-    <string name="tengine_diagnostics">Diagnostics: MobileGlues %1$s embedded, config %2$s (%3$s), GLSL cache %4$s</string>
+    <string name="tengine_fallback_launch_warning">TEngine crashed early twice, so this launch uses GL4ES once. Your renderer selection is unchanged; pick TEngine again or apply the Safe preset in TEngine on the home screen.</string>
+    <string name="tengine_diagnostics">Diagnostics: MobileGlues %1$s embedded, config %2$s (%3$s), GLSL cache %4$s, MobileGlues launches %5$d</string>
     <string name="tengine_config_readable">readable</string>
     <string name="tengine_config_unreadable">not readable</string>
     <string name="tengine_depth_clear">ANGLE depth clear workaround (angleDepthClearFixMode)</string>

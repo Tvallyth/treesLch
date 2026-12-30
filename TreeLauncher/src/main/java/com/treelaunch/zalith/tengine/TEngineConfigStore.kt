@@ -97,15 +97,37 @@ object TEngine {
         context.packageManager.getPackageInfo(MOBILEGLUES_PACKAGE, 0); true
     }.getOrDefault(false)
 
-    fun builtinEnv(filesDir: File): Map<String, String> {
+    /**
+     * ANGLE ships with the launcher, not with MobileGlues (upstream
+     * `gles/loader.cpp`): the core dlopens `libGLESv2_angle.so` /
+     * `libEGL_angle.so` by soname unless `MG_ANGLE_DIR` names the directory
+     * that holds them. Point it at our own extracted native lib dir, but
+     * only when both halves are really there — a directory without them
+     * would make the core fall back to the system driver and silently lose
+     * ANGLE, while an unset variable keeps the soname lookup working.
+     */
+    fun angleDirOrNull(nativeLibDir: String?): String? {
+        if (nativeLibDir.isNullOrBlank()) return null
+        val dir = File(nativeLibDir)
+        val both = File(dir, "libGLESv2_angle.so").isFile &&
+            File(dir, "libEGL_angle.so").isFile
+        return if (both) dir.absolutePath else null
+    }
+
+    fun builtinEnv(filesDir: File, nativeLibDir: String? = null): Map<String, String> {
         val dir = ensureConfigDir(filesDir)
-        return linkedMapOf(
+        val env = linkedMapOf(
             "LIBGL_ES" to "3",
             "POJAVEXEC_EGL" to LIBRARY_NAME,
             "LIBGL_EGL" to LIBRARY_NAME,
             "MG_COUNT_LAUNCH" to "1",
+            // Custom MG_DIR_PATH is also what makes the core honour
+            // config.json: without a recognised launcher env or a custom
+            // dir, upstream forces its default config (settings.cpp).
             "MG_DIR_PATH" to dir.absolutePath
         )
+        angleDirOrNull(nativeLibDir)?.let { env["MG_ANGLE_DIR"] = it }
+        return env
     }
 
     fun isBuiltInCompatible(primaryAbi: String?, reqGlEsVersion: Int, libraryPresent: Boolean): Boolean =
@@ -150,6 +172,23 @@ class TEngineConfigStore(private val dir: File) {
     val configFile get() = File(dir, "config.json")
     val logFile get() = File(dir, "latest.log")
     val glslCacheFile get() = File(dir, "glsl_cache.tmp")
+    val statsFile get() = File(dir, "stats.json")
+
+    /**
+     * Launch counter the core maintains in `stats.json` (upstream
+     * `config/stats.cpp`, bumped only when MG_COUNT_LAUNCH is set, which
+     * both the built-in and plugin env do). Read-only diagnostics; a
+     * missing or damaged file reads as 0, matching upstream.
+     */
+    fun launchCount(): Int = runCatching {
+        if (!statsFile.isFile || statsFile.length() > 64 * 1024) return 0
+        val root = JsonParser.parseString(statsFile.readText(Charsets.UTF_8))
+        if (!root.isJsonObject) return 0
+        val value = root.asJsonObject.get("launchCount")
+        if (value != null && value.isJsonPrimitive && value.asJsonPrimitive.isNumber) {
+            value.asInt.coerceAtLeast(0)
+        } else 0
+    }.getOrDefault(0)
 
     @Synchronized
     fun load(): TEngineConfig = decode(readRoot())
@@ -263,6 +302,30 @@ class TEngineConfigStore(private val dir: File) {
         )
         val GL_VERSION_VALUES = listOf(0, 32, 33, 40, 41, 42, 43, 44, 45, 46)
 
+        /** Global `multidrawOrder` items upstream accepts (settings.cpp). */
+        val MULTIDRAW_ORDER_ITEMS = listOf(
+            "native", "multiindirect", "multibasevertex", "multiarrays",
+            "indirect", "basevertex", "unroll", "compute"
+        )
+
+        /**
+         * Canonicalise a `multidrawOrder` string the way upstream parses it
+         * (case/space/underscore/hyphen-insensitive names), dropping unknown
+         * or duplicate items. An empty result, or the exact upstream
+         * default order, becomes null = Auto (key absent), so a hand-edited
+         * or legacy config can never write back an order the core would
+         * reject item by item.
+         */
+        internal fun normalizeMultidrawOrder(raw: String?): String? {
+            if (raw.isNullOrBlank()) return null
+            val items = raw.split(',')
+                .map { it.filterNot { c -> c == ' ' || c == '\t' || c == '_' || c == '-' }.lowercase() }
+                .filter { it in MULTIDRAW_ORDER_ITEMS }
+                .distinct()
+            if (items.isEmpty() || items == MULTIDRAW_ORDER_ITEMS) return null
+            return items.joinToString(",")
+        }
+
         internal fun decode(root: JsonObject): TEngineConfig {
             val defaults = TEngineConfig()
             fun int(key: String): Int? {
@@ -297,7 +360,7 @@ class TEngineConfigStore(private val dir: File) {
                 fsr1Setting = int("fsr1Setting")?.takeIf { it in 0..4 } ?: defaults.fsr1Setting,
                 hideMGEnvLevel = int("hideMGEnvLevel")?.takeIf { it in 0..1 }
                     ?: defaults.hideMGEnvLevel,
-                multidrawOrder = str("multidrawOrder")
+                multidrawOrder = normalizeMultidrawOrder(str("multidrawOrder"))
             )
         }
 
@@ -329,7 +392,7 @@ class TEngineConfigStore(private val dir: File) {
             root.addProperty("customGLVersion", normalizeGlVersion(config.customGLVersion))
             root.addProperty("fsr1Setting", config.fsr1Setting.takeIf { it in 0..4 } ?: 0)
             root.addProperty("hideMGEnvLevel", config.hideMGEnvLevel.takeIf { it in 0..1 } ?: 0)
-            val order = config.multidrawOrder?.takeIf { it.isNotBlank() }
+            val order = normalizeMultidrawOrder(config.multidrawOrder)
             if (order == null) root.remove("multidrawOrder")
             else root.addProperty("multidrawOrder", order)
             return root

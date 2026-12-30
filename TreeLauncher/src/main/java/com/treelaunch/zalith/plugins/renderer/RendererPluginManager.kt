@@ -260,9 +260,17 @@ object RendererPluginManager {
      */
     private fun applyMobileGluesDefaults(context: Context, packageName: String, envList: MutableMap<String, String>) {
         if (packageName == "com.fcl.plugin.mobileglues") {
-            val dir = com.treelaunch.zalith.tengine.TEngine.ensureConfigDir(context)
+            val tengine = com.treelaunch.zalith.tengine.TEngine
+            val dir = tengine.ensureConfigDir(context)
             envList["MG_DIR_PATH"] = dir.absolutePath
             envList.putIfAbsent("LIBGL_ES", "3")
+            // Same unified env as the built-in renderer: count the launch
+            // in stats.json (older plugin metadata may not set it) and
+            // borrow this launcher's ANGLE, which MobileGlues expects the
+            // launcher to provide (MG_ANGLE_DIR, upstream gles/loader.cpp).
+            envList.putIfAbsent("MG_COUNT_LAUNCH", "1")
+            tengine.angleDirOrNull(context.applicationInfo.nativeLibraryDir)
+                ?.let { envList.putIfAbsent("MG_ANGLE_DIR", it) }
         }
     }
 

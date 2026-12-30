@@ -165,4 +165,39 @@ class TEngineConfigStoreTest {
         assertEquals(1024, tail.length)
         assertTrue(tail.endsWith("END"))
     }
+
+    @Test fun multidrawOrderNormalisedLikeUpstream() {
+        val dir = Files.createTempDirectory("tengine-md").toFile()
+        val store = TEngineConfigStore(dir)
+        // Case/separator-insensitive names, duplicates and unknown items
+        // dropped; the surviving order is written back canonicalised.
+        File(dir, "config.json").writeText(
+            """{"multidrawOrder":"Compute, UNROLL, compute, bogus, multi-indirect"}"""
+        )
+        assertEquals("compute,unroll,multiindirect", store.load().multidrawOrder)
+        store.save(store.load())
+        assertTrue(File(dir, "config.json").readText()
+            .contains("\"multidrawOrder\": \"compute,unroll,multiindirect\""))
+        // Exact upstream default order and garbage both mean Auto (absent).
+        File(dir, "config.json").writeText(
+            """{"multidrawOrder":"native,multiindirect,multibasevertex,multiarrays,indirect,basevertex,unroll,compute"}"""
+        )
+        assertNull(store.load().multidrawOrder)
+        File(dir, "config.json").writeText("""{"multidrawOrder":"bogus,also-bogus"}""")
+        assertNull(store.load().multidrawOrder)
+        store.save(store.load())
+        assertFalse(File(dir, "config.json").readText().contains("multidrawOrder"))
+    }
+
+    @Test fun launchCountReadsStatsJson() {
+        val dir = Files.createTempDirectory("tengine-stats").toFile()
+        val store = TEngineConfigStore(dir)
+        assertEquals(0, store.launchCount())
+        File(dir, "stats.json").writeText("""{"launchCount":7,"future":1}""")
+        assertEquals(7, store.launchCount())
+        File(dir, "stats.json").writeText("""{"launchCount":-3}""")
+        assertEquals(0, store.launchCount())
+        File(dir, "stats.json").writeText("not json")
+        assertEquals(0, store.launchCount())
+    }
 }
