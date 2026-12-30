@@ -57,7 +57,7 @@ class TEngineProfileTest {
             assertFalse(applied.config.enableExtComputeShader)
             assertFalse(applied.config.enableExtTimerQuery)
             assertFalse(applied.config.enableExtDirectStateAccess)
-            assertEquals(0, applied.config.enableANGLE)
+            assertEquals(2, applied.config.enableANGLE)
             // Presets never own these keys.
             assertEquals(44, applied.config.customGLVersion)
             assertEquals(2, applied.config.fsr1Setting)
