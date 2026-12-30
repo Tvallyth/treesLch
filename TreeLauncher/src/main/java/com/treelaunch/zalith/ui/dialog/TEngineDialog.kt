@@ -22,6 +22,7 @@ import com.treelaunch.zalith.tengine.TEngine
 import com.treelaunch.zalith.tengine.TEngineConfig
 import com.treelaunch.zalith.tengine.TEngineConfigStore
 import com.treelaunch.zalith.tengine.TEngineCrashFallback
+import com.treelaunch.zalith.tengine.GpuVendor
 import com.treelaunch.zalith.tengine.TEnginePreset
 import com.treelaunch.zalith.tengine.TEngineProfiles
 import java.io.File
@@ -40,11 +41,27 @@ object TEngineDialog {
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL; setPadding(pad, pad, pad, pad)
         }
-        fun text(s: String) = TextView(activity).apply { text = s }.also { root.addView(it) }
+        fun section(): LinearLayout = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+        }.also { root.addView(it) }
+        val headerBox = section()
+        val presetBox = section()
+        val toggleBox = section()
+        val sodiumBox = section()
+        val advancedToggle = Button(activity).apply { text = "Pengaturan lanjutan ▸" }
+        root.addView(advancedToggle)
+        val advancedBox = section().apply { visibility = android.view.View.GONE }
+        advancedToggle.setOnClickListener {
+            val show = advancedBox.visibility != android.view.View.VISIBLE
+            advancedBox.visibility = if (show) android.view.View.VISIBLE else android.view.View.GONE
+            advancedToggle.text = if (show) "Pengaturan lanjutan ▾" else "Pengaturan lanjutan ▸"
+        }
+        var current: LinearLayout = headerBox
+        fun text(s: String) = TextView(activity).apply { text = s }.also { current.addView(it) }
         fun button(label: String, onClick: () -> Unit) = Button(activity).apply {
             text = label
             setOnClickListener { onClick() }
-        }.also { root.addView(it) }
+        }.also { current.addView(it) }
         fun formatBytes(bytes: Long): String = when {
             bytes <= 0 -> "0 B"
             bytes < 1024 -> "$bytes B"
@@ -69,17 +86,7 @@ object TEngineDialog {
         )
         val diagnostics = text("")
         fun refreshDiagnostics() {
-            diagnostics.text = activity.getString(
-                R.string.tengine_diagnostics,
-                TEngine.MOBILEGLUES_VERSION,
-                store.configFile.absolutePath,
-                activity.getString(
-                    if (store.isConfigReadable()) R.string.tengine_config_readable
-                    else R.string.tengine_config_unreadable
-                ),
-                formatBytes(store.glslCacheSizeBytes()),
-                store.launchCount()
-            )
+            diagnostics.text = "Diagnostics: MobileGlues ${TEngine.MOBILEGLUES_VERSION} • cache ${formatBytes(store.glslCacheSizeBytes())} • launches ${store.launchCount()}"
         }
         refreshDiagnostics()
         if (TEngineCrashFallback.isPending(activity)) {
@@ -93,7 +100,8 @@ object TEngineDialog {
                 clearButton.isEnabled = false
             }
         }
-        text(activity.getString(R.string.tengine_credit))
+        text("MobileGlues (LGPL-2.1) • Sodium optional, not bundled")
+        current = advancedBox
         button(activity.getString(R.string.tengine_source_offer)) {
             runCatching {
                 activity.startActivity(
@@ -104,11 +112,10 @@ object TEngineDialog {
                 )
             }
         }
-        text(activity.getString(R.string.tengine_gl43))
 
+        current = sodiumBox
         // ---- Sodium: opt-in, per selected instance, never bundled. ----
         text(activity.getString(R.string.tengine_sodium_title))
-        text(activity.getString(R.string.tengine_sodium_explain))
         val sodiumStatus = text("")
         val sodiumButton = button("") {}
         fun sodiumTarget(): SodiumInstaller.Target? {
@@ -290,26 +297,28 @@ object TEngineDialog {
         }
         refreshSodium()
 
+        current = toggleBox
         // ---- MobileGlues options (verified keys only). ----
         val switches = linkedMapOf<String, Switch>()
         fun switch(label: Int, checked: Boolean): Switch {
             val sw = Switch(activity).apply { setText(label); isChecked = checked }
-            root.addView(sw); return sw
+            current.addView(sw); return sw
         }
-        switches["compute"] = switch(R.string.tengine_compute, cfg.enableExtComputeShader)
+        switches["compute"] = switch(R.string.tengine_compute, cfg.enableExtComputeShader && (gpu.vendor == GpuVendor.ADRENO || gpu.vendor == GpuVendor.XCLIPSE)).apply { isEnabled = (gpu.vendor == GpuVendor.ADRENO || gpu.vendor == GpuVendor.XCLIPSE) }
         switches["timer"] = switch(R.string.tengine_timer, cfg.enableExtTimerQuery)
         switches["dsa"] = switch(R.string.tengine_dsa, cfg.enableExtDirectStateAccess)
         switches["hideMg"] = switch(R.string.tengine_hide_mg, cfg.hideMGEnvLevel > 0)
 
-        fun spinner(label: Int, options: List<String>, values: List<Int>, current: Int): Spinner {
+        current = advancedBox
+        fun spinner(label: Int, options: List<String>, values: List<Int>, cur: Int): Spinner {
             text(activity.getString(label))
             val sp = Spinner(activity).apply {
                 adapter = ArrayAdapter(
                     activity, android.R.layout.simple_spinner_dropdown_item, options
                 )
-                setSelection(values.indexOf(current).coerceAtLeast(0))
+                setSelection(values.indexOf(cur).coerceAtLeast(0))
             }
-            root.addView(sp)
+            current.addView(sp)
             return sp
         }
         val noErrorValues = listOf(0, 1, 2, 3)
@@ -355,7 +364,7 @@ object TEngineDialog {
             inputType = android.text.InputType.TYPE_CLASS_NUMBER or
                 android.text.InputType.TYPE_NUMBER_FLAG_SIGNED
             setText(cfg.maxGlslCacheSize.toString())
-        }; root.addView(cache)
+        }; current.addView(cache)
         val clearCacheButton = button("") {}
         fun refreshCacheButton() {
             clearCacheButton.text = activity.getString(
@@ -415,7 +424,7 @@ object TEngineDialog {
             refreshMultidraw(); refreshDiagnostics(); refreshCacheButton()
         }
 
-        text(activity.getString(R.string.tengine_preset_hint))
+        current = presetBox
         val presetStatus = text("")
         val presetRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
         fun presetButton(label: Int, preset: TEnginePreset) {
@@ -440,8 +449,9 @@ object TEngineDialog {
         presetButton(R.string.tengine_preset_safe, TEnginePreset.SAFE)
         presetButton(R.string.tengine_preset_balanced, TEnginePreset.BALANCED)
         presetButton(R.string.tengine_preset_performance, TEnginePreset.PERFORMANCE)
-        root.addView(presetRow)
+        current.addView(presetRow)
 
+        current = advancedBox
         button(activity.getString(R.string.tengine_reset_config)) {
             AlertDialog.Builder(activity, R.style.CustomAlertDialogTheme)
                 .setTitle(R.string.tengine_reset_config)
