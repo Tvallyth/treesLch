@@ -9,8 +9,8 @@
         tools:ignore="ImageContrastCheck" />
     <TextView android:id="@+id/skin_item_name" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="8dp" android:ellipsize="end" android:gravity="center" android:maxLines="1"
-        android:textColor="@color/primary_text" android:textSize="13sp" android:textStyle="bold" tools:text="Skin name" />
+        android:textColor="#F2F6FA" android:textSize="13sp" android:textStyle="bold" tools:text="Skin name" />
     <TextView android:id="@+id/skin_item_meta" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="2dp" android:ellipsize="end" android:gravity="center" android:maxLines="1"
-        android:textColor="@color/secondary_text" android:textSize="11sp" tools:text="Classic" />
+        android:textColor="#A8B6C6" android:textSize="11sp" tools:text="Classic" />
 </LinearLayout>

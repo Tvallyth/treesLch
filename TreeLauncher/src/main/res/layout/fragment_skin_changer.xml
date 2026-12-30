@@ -35,14 +35,14 @@
             android:contentDescription="@string/skin_changer_title" />
         <TextView android:id="@+id/skin_preview_hint" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_above="@id/skin_preview_name" android:gravity="center"
-            android:text="@string/skin_changer_drag_rotate" android:textColor="@color/secondary_text" android:textSize="11sp" />
+            android:text="@string/skin_changer_drag_rotate" android:textColor="#A8B6C6" android:textSize="11sp" />
         <TextView android:id="@+id/skin_preview_name" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_above="@+id/skin_preview_meta" android:layout_marginHorizontal="14dp"
             android:ellipsize="end" android:gravity="center" android:maxLines="1"
-            android:textColor="@color/primary_text" android:textSize="16sp" android:textStyle="bold" tools:text="Skin name" />
+            android:textColor="#F2F6FA" android:textSize="16sp" android:textStyle="bold" tools:text="Skin name" />
         <TextView android:id="@+id/skin_preview_meta" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_above="@+id/skin_model_row" android:layout_marginHorizontal="14dp" android:layout_marginBottom="6dp"
-            android:gravity="center" android:textColor="@color/secondary_text" android:textSize="12sp" tools:text="Classic" />
+            android:gravity="center" android:textColor="#A8B6C6" android:textSize="12sp" tools:text="Classic" />
         <LinearLayout android:id="@+id/skin_model_row" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_alignParentBottom="true" android:layout_marginHorizontal="12dp" android:layout_marginBottom="12dp"
             android:orientation="horizontal" android:weightSum="2">
