@@ -126,8 +126,7 @@ object SkinLibrary {
                 writeIndex(current)
             }
             if (!persisted) {
-                // Do not report success when the index was not written; the file would become an
-                // orphan and the entry would vanish on the next launch.
+                synchronized(lock) { entries().removeAll { it.id == entry.id } }
                 runCatching { target.delete() }
                 return null
             }
@@ -193,10 +192,14 @@ object SkinLibrary {
             if (removeFromAccounts) {
                 entry.accounts().toList().forEach { detachFromAccount(it, entry) }
             }
-            fileOf(entry)?.delete() /* never trust a path from index.json */
             val current = entries()
+            val snapshot = ArrayList(current)
             current.removeAll { it.id == entry.id }
-            writeIndex(current)
+            if (!writeIndex(current)) {
+                cache = snapshot
+                return
+            }
+            fileOf(entry)?.delete()
             Logging.i(TAG, "Deleted skin '${entry.name}'")
         }
     }

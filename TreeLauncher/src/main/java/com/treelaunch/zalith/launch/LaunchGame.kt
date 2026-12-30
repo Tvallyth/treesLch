@@ -207,7 +207,7 @@ class LaunchGame {
                 val logFile = File(PathManager.DIR_GAME_HOME, "latestlog.txt")
                 // Read only the last 256 KB; latestlog.txt can grow to tens
                 // of MB and must never be loaded whole after a crash.
-                val tail = if (logFile.isFile) {
+                val tail = if (logFile.isFile && logFile.lastModified() >= launchStartedAt - 1000) {
                     java.io.RandomAccessFile(logFile, "r").use { raf ->
                         val len = minOf(raf.length(), 256L * 1024)
                         val bytes = ByteArray(len.toInt())

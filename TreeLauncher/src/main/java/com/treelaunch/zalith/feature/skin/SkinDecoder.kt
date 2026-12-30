@@ -62,8 +62,15 @@ object SkinDecoder {
      */
     fun decode(stream: InputStream): Bitmap? {
         return try {
-            val bytes = stream.readBytes()
-            if (bytes.size > MAX_FILE_SIZE) return null
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(8192)
+            while (true) {
+                val n = stream.read(buf)
+                if (n < 0) break
+                if (out.size() + n > MAX_FILE_SIZE) return null
+                out.write(buf, 0, n)
+            }
+            val bytes = out.toByteArray()
             val options = BitmapFactory.Options()
             val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
             bitmap?.takeIf { it.width <= MAX_DIMENSION && it.height <= MAX_DIMENSION }

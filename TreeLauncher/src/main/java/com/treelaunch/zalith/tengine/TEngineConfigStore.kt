@@ -254,7 +254,7 @@ class TEngineConfigStore(private val dir: File) {
     }
 
     private fun writeRoot(root: JsonObject) {
-        val tmp = File(dir, "config.json.tmp")
+        val tmp = File(dir, "config.json." + Thread.currentThread().id + ".tmp")
         FileOutputStream(tmp).use { out ->
             out.write(
                 GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create()
@@ -343,7 +343,7 @@ class TEngineConfigStore(private val dir: File) {
                 ?.let { runCatching { it.asString }.getOrNull() }
                 ?.takeIf { it.isNotBlank() }
             return TEngineConfig(
-                enableANGLE = int("enableANGLE")?.takeIf { it in 0..3 } ?: 0,
+                enableANGLE = int("enableANGLE")?.takeIf { it in 0..3 } ?: 1,
                 enableNoError = int("enableNoError")?.takeIf { it in 0..3 } ?: defaults.enableNoError,
                 enableExtComputeShader = bool("enableExtComputeShader", defaults.enableExtComputeShader),
                 enableExtTimerQuery = bool("enableExtTimerQuery", defaults.enableExtTimerQuery),

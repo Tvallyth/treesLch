@@ -101,7 +101,7 @@ object TEngineProfiles {
                 cfg.enableExtComputeShader = false
                 cfg.enableExtTimerQuery = false
                 cfg.enableExtDirectStateAccess = false
-                cfg.enableANGLE = 0
+                cfg.enableANGLE = 2
                 cfg.maxGlslCacheSize = 256
                 75
             }
@@ -118,8 +118,7 @@ object TEngineProfiles {
                 cfg.enableNoError = 3
                 cfg.enableExtComputeShader = computeOk
                 cfg.enableExtTimerQuery = false
-                cfg.enableExtDirectStateAccess =
-                    gpu.vendor != GpuVendor.UNKNOWN && gpu.vendor != GpuVendor.POWERVR
+                cfg.enableExtDirectStateAccess = knownModern
                 cfg.enableANGLE = 0
                 cfg.maxGlslCacheSize = 512
                 if (gpu.tier == GpuTier.LOW) 85 else 100
@@ -205,7 +204,7 @@ object TEngineCrashFallback {
 
     private val signatures = listOf(
         "SIGSEGV", "Fatal signal", "EGL_BAD", "Failed to create window",
-        "Pixel format not accelerated", "libmobileglues", "GLFW error"
+        "Pixel format not accelerated", "GLFW error"
     )
 
     data class Decision(val count: Int, val armFallback: Boolean)
@@ -220,7 +219,7 @@ object TEngineCrashFallback {
         if (!wasBuiltInTEngine) return Decision(0, false)
         if (durationMs > EARLY_WINDOW_MS) return Decision(0, false)
         val glCrash = signatures.any { logTail.contains(it, ignoreCase = true) }
-        if (!glCrash) return Decision(previousCount, false)
+        if (!glCrash) return Decision(0, false)
         val count = previousCount + 1
         return if (count >= REQUIRED_CONSECUTIVE) Decision(0, true)
         else Decision(count, false)

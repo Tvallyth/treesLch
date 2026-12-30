@@ -215,7 +215,7 @@ object PluginLoader {
             .orEmpty()
 
         val signature = buildSignature(candidates.values, localPluginFiles)
-        if (isInitialized && signature == lastSignature) {
+        if (isInitialized && !force && signature == lastSignature) {
             Logging.i(
                 "PluginLoader",
                 "Plugin set unchanged (${candidates.size} candidates), registry kept " +
@@ -240,11 +240,10 @@ object PluginLoader {
             RendererPluginManager.parseApkPlugin(context, info)
         }
 
-        // Local renderer plugins; anything that does not parse is removed.
+        // Local renderer plugins that do not parse are ignored, never
+        // deleted: a transient arch/config mismatch must not destroy user data.
         localPluginFiles.forEach { file ->
-            if (!(file.isDirectory && RendererPluginManager.parseLocalPlugin(context, file))) {
-                FileUtils.deleteQuietly(file)
-            }
+            if (file.isDirectory) RendererPluginManager.parseLocalPlugin(context, file)
         }
 
         if (RendererPluginManager.isAvailable()) {
