@@ -151,6 +151,7 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
         })
         binding.skinBackButton.setOnClickListener { parentFragmentManager.popBackStack() }
         binding.skinAddButton.setOnClickListener { picker?.launch(arrayOf(MIME_PNG)) }
+        binding.skinAddEmpty.setOnClickListener { picker?.launch(arrayOf(MIME_PNG)) }
         binding.skinAddCorner.setOnClickListener { picker?.launch(arrayOf(MIME_PNG)) }
         binding.capeAddButton.setOnClickListener { capePicker?.launch(arrayOf(MIME_PNG)) }
 
@@ -204,8 +205,15 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
         binding.skinLibraryCount.text = getString(R.string.skin_changer_library_count, entries.size)
         val account = currentAccount()
         val installed = account?.let { SkinLibrary.skinOf(it) }
-        binding.skinInstalledText.text = installed?.name?.takeIf { it.isNotBlank() }
-            ?: getString(R.string.skin_changer_no_skin)
+        binding.skinInstalledText.text = if (installed == null) {
+            getString(R.string.skin_changer_no_skin)
+        } else {
+            val modelLabel = if (SkinLibrary.modelOf(installed) == SkinTexture.MODEL_SLIM)
+                getString(R.string.skin_changer_alex) else getString(R.string.skin_changer_steve)
+            val capeName = account?.let { CapeLibrary.capeOf(it) }?.name
+            listOfNotNull(installed.name?.takeIf { it.isNotBlank() }, modelLabel,
+                capeName?.let { "Cape: $it" }).joinToString("\n")
+        }
         updateStatus()
         selectedEntry()?.let { updatePreview(it) }
             ?: run { binding.skinPreview.setSkin(null, null); binding.skinPreviewName.text = ""; binding.skinPreviewMeta.text = "" }
@@ -341,8 +349,12 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
 
     private fun commitImport(temp: File, name: String, model: String) {
         // Anti-duplicate: same name already in library -> reuse it, never a second card.
+        val tempBytes = runCatching { temp.readBytes() }.getOrNull()
         val existing = SkinLibrary.list().firstOrNull {
-            it.name?.trim().equals(name.trim(), ignoreCase = true)
+            it.name?.trim().equals(name.trim(), ignoreCase = true) ||
+                (tempBytes != null && SkinLibrary.fileOf(it)?.let { f ->
+                    runCatching { f.readBytes().contentEquals(tempBytes) }.getOrDefault(false)
+                } == true)
         }
         if (existing != null) {
             temp.delete()
@@ -409,7 +421,15 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
             .setTitle(entry.name)
             .setMessage(R.string.skin_changer_delete_confirm)
             .setPositiveButton(R.string.skin_changer_delete) { _, _ ->
-                Task.runTask { SkinLibrary.delete(entry); true }
+                Task.runTask {
+                        val acc = currentAccount()
+                        val wasInstalled = acc != null && SkinLibrary.skinOf(acc)?.id == entry.id
+                        SkinLibrary.delete(entry)
+                        if (wasInstalled && acc != null) {
+                            acc.customSkin = false; runCatching { acc.save() }
+                        }
+                        true
+                    }
                     .ended(TaskExecutors.getAndroidUI()) {
                         if (selectedId == entry.id) selectedId = null
                         refresh()
@@ -521,9 +541,7 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
             fun bindSelection() {
                 val value = entry ?: return
                 val selected = isSelected(value.id)
-                binding.skinItemMeta.text = if (selected) {
-                    binding.root.context.getString(R.string.skin_changer_installed)
-                } else if (SkinLibrary.modelOf(value) == SkinTexture.MODEL_SLIM) {
+                binding.skinItemMeta.text = if (SkinLibrary.modelOf(value) == SkinTexture.MODEL_SLIM) {
                     binding.root.context.getString(R.string.skin_changer_alex)
                 } else {
                     binding.root.context.getString(R.string.skin_changer_steve)
