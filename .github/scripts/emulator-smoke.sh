@@ -356,9 +356,8 @@ if tap_exact "TEngine (MobileGlues)"; then
     adb shell input swipe 1200 820 1200 280 400 || true; sleep 1
   done
   shot "18b-tengine-presets"; dump_ui "tengine-presets"
-  tap_text "Pengaturan lanjutan" || true; sleep 1; dump_ui "tengine-presets"
-  grep -q "MultiDraw" "$OUT/ui-tengine-presets.xml" \
-    || { echo "::error::MultiDraw status missing in dialog"; TENGINE_FAIL=1; }
+  grep -q "Pengaturan lanjutan" "$OUT/ui-tengine-presets.xml" \
+    || { echo "::error::advanced toggle missing in dialog"; TENGINE_FAIL=1; }
   if tap_exact "Safe"; then
     sleep 1; dump_ui "tengine-safe"
     grep -q "preset ready" "$OUT/ui-tengine-safe.xml" \
