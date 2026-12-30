@@ -15,6 +15,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.movtery.anim.AnimPlayer
@@ -22,9 +23,11 @@ import com.movtery.anim.animations.Animations
 import com.treelaunch.zalith.R
 import com.treelaunch.zalith.databinding.FragmentSkinChangerBinding
 import com.treelaunch.zalith.databinding.ItemSkinSimpleBinding
+import com.treelaunch.zalith.databinding.ItemCapeSimpleBinding
 import com.treelaunch.zalith.event.single.AccountUpdateEvent
 import com.treelaunch.zalith.feature.accounts.AccountsManager
 import com.treelaunch.zalith.feature.log.Logging
+import com.treelaunch.zalith.feature.skin.CapeLibrary
 import com.treelaunch.zalith.feature.skin.SkinDecoder
 import com.treelaunch.zalith.feature.skin.SkinLibrary
 import com.treelaunch.zalith.feature.skin.Skin3DRenderer
@@ -89,6 +92,8 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
 
     private var selectedId: String? = null
     private var picker: ActivityResultLauncher<Array<String>>? = null
+    private var capePicker: ActivityResultLauncher<Array<String>>? = null
+    private val capeAdapter = CapeAdapter(onClick = { applyCape(it) }, onDelete = { deleteCape(it) })
     private var viewAlive = false
     // Bumped on every preview request (and on destroy) so a slow render for an earlier
     // selection can never overwrite a newer one, even for the same skin id.
@@ -96,8 +101,9 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
 
     private val thumbnails = SkinThumbnails()
     private val adapter = SkinAdapter(
-        onClick = { select(it) },
+        onClick = { select(it, apply = true) },
         onLongClick = { showActions(it) },
+        onDelete = { confirmDelete(it) },
         isSelected = { id -> id != null && id == selectedId },
         thumbnails = thumbnails
     )
@@ -106,8 +112,11 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
         super.onCreate(savedInstanceState)
         // Upload one or many PNGs; every valid skin lands in the library automatically
         // and the last one becomes the selection, no extra steps.
-        picker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-            if (uris.isNotEmpty()) importSkins(uris)
+        picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) previewImport(uri)
+        }
+        capePicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) importCape(uri)
         }
     }
 
@@ -125,13 +134,25 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
         binding.skinList.layoutManager = GridLayoutManager(requireContext(), 3)
         RecyclerViewPerf.optimize(binding.skinList)
         binding.skinList.adapter = adapter
-
+        binding.capeList.layoutManager = LinearLayoutManager(requireContext())
+        binding.capeList.adapter = capeAdapter
+        // Parallax: cape cards shrink/fade/shift as they scroll away from the top.
+        binding.capeList.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
+                for (i in 0 until rv.childCount) {
+                    val child = rv.getChildAt(i)
+                    val t = (child.top.toFloat() / rv.height.coerceAtLeast(1)).coerceIn(0f, 1f)
+                    child.alpha = 1f - 0.35f * t
+                    val scale = 1f - 0.06f * t
+                    child.scaleX = scale; child.scaleY = scale
+                    child.translationX = 10f * t
+                }
+            }
+        })
         binding.skinBackButton.setOnClickListener { parentFragmentManager.popBackStack() }
-        binding.skinImportButton.setOnClickListener { picker?.launch(arrayOf(MIME_PNG)) }
-        binding.skinApplyButton.setOnClickListener { applySelected() }
-        binding.skinResetButton.setOnClickListener { resetSkin() }
-        binding.skinModelClassicButton.setOnClickListener { setSelectedModel(SkinTexture.MODEL_CLASSIC) }
-        binding.skinModelSlimButton.setOnClickListener { setSelectedModel(SkinTexture.MODEL_SLIM) }
+        binding.skinAddButton.setOnClickListener { picker?.launch(arrayOf(MIME_PNG)) }
+        binding.skinAddCorner.setOnClickListener { picker?.launch(arrayOf(MIME_PNG)) }
+        binding.capeAddButton.setOnClickListener { capePicker?.launch(arrayOf(MIME_PNG)) }
 
         refresh()
         selectAppliedSkin()
@@ -159,6 +180,7 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
         // Queued thumbnail work for this screen is stale now; let it skip itself.
         thumbnails.cancelAll()
         binding.skinList.adapter = null
+        binding.capeList.adapter = null
         _binding = null
         super.onDestroyView()
     }
@@ -168,13 +190,22 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
     private fun currentAccount(): MinecraftAccount? = AccountsManager.currentAccount
 
     private fun refresh() {
-        // Import/apply/reset finish on a background task; their callback must not touch views
-        // after the user has navigated away.
         if (!viewAlive) return
         val entries = SkinLibrary.list()
+        val capes = CapeLibrary.list()
         adapter.submitList(entries)
+        capeAdapter.submitList(capes)
         binding.skinEmptyView.visibility = if (entries.isEmpty()) View.VISIBLE else View.GONE
         binding.skinList.visibility = if (entries.isEmpty()) View.GONE else View.VISIBLE
+        binding.capeEmptyView.visibility = if (capes.isEmpty()) View.VISIBLE else View.GONE
+        binding.capeList.visibility = if (capes.isEmpty()) View.GONE else View.VISIBLE
+        binding.skinAddEmpty.visibility = if (entries.isEmpty()) View.VISIBLE else View.GONE
+        binding.skinAddCorner.visibility = if (entries.isEmpty()) View.GONE else View.VISIBLE
+        binding.skinLibraryCount.text = getString(R.string.skin_changer_library_count, entries.size)
+        val account = currentAccount()
+        val installed = account?.let { SkinLibrary.skinOf(it) }
+        binding.skinInstalledText.text = installed?.name?.takeIf { it.isNotBlank() }
+            ?: getString(R.string.skin_changer_no_skin)
         updateStatus()
         selectedEntry()?.let { updatePreview(it) }
             ?: run { binding.skinPreview.setSkin(null, null); binding.skinPreviewName.text = ""; binding.skinPreviewMeta.text = "" }
@@ -182,17 +213,9 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
 
     private fun updateStatus() {
         if (!viewAlive) return
-        val account = currentAccount()
-        val base = if (account == null) {
-            getString(R.string.skin_changer_no_account)
-        } else {
-            getString(R.string.skin_changer_current_account, account.username)
-        }
-        binding.skinStatus.text = "$base • ${
-            getString(R.string.skin_changer_library_count, adapter.itemCount)
-        }"
-        binding.skinApplyButton.isEnabled = account != null && selectedId != null
-        binding.skinResetButton.isEnabled = account != null
+        binding.skinStatus.text = getString(
+            R.string.skin_changer_counts, SkinLibrary.list().size, CapeLibrary.list().size
+        )
     }
 
     private fun selectAppliedSkin() {
@@ -200,7 +223,7 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
         SkinLibrary.skinOf(account)?.let { select(it) }
     }
 
-    private fun select(entry: SkinLibrary.Entry) {
+    private fun select(entry: SkinLibrary.Entry, apply: Boolean = false) {
         val previousId = selectedId
         selectedId = entry.id
         // Rebind only the two affected rows instead of the whole list.
@@ -208,6 +231,7 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
         notifySelectionChanged(entry.id)
         updateStatus()
         updatePreview(entry)
+        if (apply) applyEntry(entry)
     }
 
     private fun notifySelectionChanged(id: String?) {
@@ -226,26 +250,25 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
         binding.skinPreviewName.text = entry.name.orEmpty()
         val model = SkinLibrary.modelOf(entry)
         val modelLabel = if (model == SkinTexture.MODEL_SLIM) {
-            getString(R.string.skin_changer_model_slim)
+            getString(R.string.skin_changer_alex)
         } else {
-            getString(R.string.skin_changer_model_classic)
+            getString(R.string.skin_changer_steve)
         }
-        binding.skinModelClassicButton.isSelected = model == SkinTexture.MODEL_CLASSIC
-        binding.skinModelSlimButton.isSelected = model == SkinTexture.MODEL_SLIM
-        binding.skinModelClassicButton.alpha = if (model == SkinTexture.MODEL_CLASSIC) 1f else 0.65f
-        binding.skinModelSlimButton.alpha = if (model == SkinTexture.MODEL_SLIM) 1f else 0.65f
         val appliedCount = entry.appliedTo().size
         binding.skinPreviewMeta.text = if (appliedCount > 0) {
-            "$modelLabel • ${getString(R.string.skin_changer_selected)} $appliedCount"
+            "$modelLabel • ${getString(R.string.skin_changer_installed)} $appliedCount"
         } else modelLabel
         // One rotatable 3D model (ely.by style): decode the texture off-thread,
         // then hand it to the interactive view. Drag rotates, idle auto-spins.
         Task.runTask {
             val file = SkinLibrary.fileOf(entry)
-            file?.let { SkinDecoder.decode(it) }
-        }.ended(TaskExecutors.getAndroidUI()) { source ->
+            val skinBmp = file?.let { SkinDecoder.decode(it) }
+            val capeBmp = currentAccount()?.let { CapeLibrary.capeOf(it) }
+                ?.let { CapeLibrary.fileOf(it) }?.let { SkinDecoder.decode(it) }
+            Pair(skinBmp, capeBmp)
+        }.ended(TaskExecutors.getAndroidUI()) { pair ->
             if (viewAlive && generation == previewGeneration && selectedId == entry.id) {
-                binding.skinPreview.setSkin(source, model, entry.name)
+                binding.skinPreview.setSkin(pair?.first, model, entry.name, pair?.second)
             }
         }.onThrowable { e ->
             Logging.w(TAG, "Could not render the skin preview", e)
@@ -257,138 +280,142 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
 
     // --- Actions ----------------------------------------------------------------------
 
-    private fun importSkin(uri: Uri) {
+    /** Pick file -> preview Steve/Alex -> Apply/Cancel. Nothing saved before Apply. */
+    private fun previewImport(uri: Uri) {
         val context = requireContext()
-        val dialog = ZHTools.showTaskRunningDialog(context)
         Task.runTask {
             val temp = File(context.cacheDir, "skin_import_${System.currentTimeMillis()}.png")
             FileTools.copyFileInBackground(context, uri, temp)
             val bitmap = SkinDecoder.decode(temp)
-            if (bitmap == null || !SkinTexture.isSupportedSkin(bitmap)) {
-                temp.delete()
-                return@runTask null
-            }
-            val name = runCatching { Tools.getFileName(context, uri) }
-                .getOrNull()
-                ?.substringBeforeLast('.')
-                ?.takeIf { it.isNotBlank() }
-                ?: temp.nameWithoutExtension
-            val entry = SkinLibrary.importSkin(temp, name)
-            temp.delete()
-            entry
-        }.ended(TaskExecutors.getAndroidUI()) { entry ->
-            if (entry == null) {
-                toast(R.string.skin_changer_import_failed)
-            } else {
-                select(entry)
-                refresh()
-                toast(R.string.skin_changer_imported)
-            }
-        }.onThrowable { e ->
-            Tools.showErrorRemote(e)
-        }.finallyTask(TaskExecutors.getAndroidUI()) {
-            runCatching { dialog.dismiss() }
-        }.execute()
-    }
-
-    private fun setSelectedModel(model: String) {
-        val entry = selectedEntry() ?: return
-        if (SkinLibrary.modelOf(entry) == model) return
-        SkinLibrary.setModel(entry, model)
-        refresh()
-        updatePreview(entry)
-    }
-
-    private fun importSkins(uris: List<Uri>) {
-        val context = requireContext()
-        val dialog = ZHTools.showTaskRunningDialog(context)
-        Task.runTask {
-            var last: SkinLibrary.Entry? = null
-            var imported = 0
-            for (uri in uris) {
-                val temp = File(context.cacheDir, "skin_import_${System.currentTimeMillis()}_$imported.png")
-                runCatching {
-                    FileTools.copyFileInBackground(context, uri, temp)
-                    val bitmap = SkinDecoder.decode(temp)
-                    if (bitmap != null && SkinTexture.isSupportedSkin(bitmap)) {
-                        val name = runCatching { Tools.getFileName(context, uri) }.getOrNull()
-                            ?.substringBeforeLast('.')?.takeIf { it.isNotBlank() }
-                            ?: temp.nameWithoutExtension
-                        SkinLibrary.importSkin(temp, name)?.let { last = it; imported++ }
-                    }
-                }
-                temp.delete()
-            }
-            Pair(last, imported)
+            val name = runCatching { Tools.getFileName(context, uri) }.getOrNull()
+                ?.substringBeforeLast('.')?.takeIf { it.isNotBlank() } ?: "Skin"
+            Triple(temp, bitmap, name)
         }.ended(TaskExecutors.getAndroidUI()) { result ->
-            val (entry, imported) = result ?: Pair(null, 0)
-            if (entry == null) toast(R.string.skin_changer_import_failed)
-            else { select(entry); refresh(); toast(R.string.skin_changer_imported) }
-        }.onThrowable { e -> Tools.showErrorRemote(e) }
-        .finallyTask(TaskExecutors.getAndroidUI()) { runCatching { dialog.dismiss() } }.execute()
+            val (temp, bitmap, name) = result ?: return@ended
+            if (!viewAlive) { temp.delete(); return@ended }
+            if (bitmap == null || !SkinTexture.isSupportedSkin(bitmap)) {
+                temp.delete(); toast(R.string.skin_changer_import_failed); return@ended
+            }
+            showImportPreview(temp, bitmap, name)
+        }.onThrowable { e -> Tools.showErrorRemote(e) }.execute()
     }
 
-    private fun applySelected() {
-        val entry = selectedEntry()
-        val account = currentAccount()
-        if (entry == null) {
-            toast(R.string.skin_changer_no_selection)
+    private fun showImportPreview(temp: File, bitmap: Bitmap, name: String) {
+        var model = runCatching { SkinTexture(bitmap).detectedModel() }
+            .getOrDefault(SkinTexture.MODEL_CLASSIC)
+        val density = resources.displayMetrics.density
+        val image = ImageView(requireContext()).apply {
+            layoutParams = android.view.ViewGroup.LayoutParams(
+                (150 * density).toInt(), (300 * density).toInt())
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }
+        fun render() {
+            image.setImageBitmap(runCatching {
+                Skin3DRenderer.render(bitmap, 300, 600, model, -0.45f, 0.08f)
+            }.getOrNull())
+        }
+        render()
+        val dialog = AlertDialog.Builder(requireContext())
+            .setTitle(name)
+            .setView(image)
+            .setNeutralButton(R.string.skin_changer_steve) { _, _ -> }
+            .setNegativeButton(R.string.skin_changer_cancel) { _, _ -> temp.delete() }
+            .setPositiveButton(R.string.skin_changer_apply) { _, _ -> commitImport(temp, name, model) }
+            .setOnCancelListener { temp.delete() }
+            .create()
+        dialog.setOnShowListener {
+            val steve = dialog.getButton(AlertDialog.BUTTON_NEUTRAL)
+            fun label() {
+                steve.text = if (model == SkinTexture.MODEL_SLIM)
+                    getString(R.string.skin_changer_alex) else getString(R.string.skin_changer_steve)
+            }
+            label()
+            steve.setOnClickListener {
+                model = if (model == SkinTexture.MODEL_SLIM)
+                    SkinTexture.MODEL_CLASSIC else SkinTexture.MODEL_SLIM
+                label(); render()
+            }
+        }
+        dialog.show()
+    }
+
+    private fun commitImport(temp: File, name: String, model: String) {
+        // Anti-duplicate: same name already in library -> reuse it, never a second card.
+        val existing = SkinLibrary.list().firstOrNull {
+            it.name?.trim().equals(name.trim(), ignoreCase = true)
+        }
+        if (existing != null) {
+            temp.delete()
+            select(existing, apply = true); refresh()
+            toast(R.string.skin_changer_duplicate)
             return
         }
-        if (account == null) {
-            toast(R.string.skin_changer_no_account)
-            return
-        }
-        val dialog = ZHTools.showTaskRunningDialog(requireContext())
+        Task.runTask { SkinLibrary.importSkin(temp, name, model) }
+            .ended(TaskExecutors.getAndroidUI()) { entry ->
+                temp.delete()
+                if (entry == null) toast(R.string.skin_changer_import_failed)
+                else { select(entry, apply = true); refresh(); toast(R.string.skin_changer_imported) }
+            }.onThrowable { e -> temp.delete(); Tools.showErrorRemote(e) }.execute()
+    }
+
+    private fun applyEntry(entry: SkinLibrary.Entry) {
+        val account = currentAccount() ?: run { toast(R.string.skin_changer_no_account); return }
         Task.runTask {
-            val applied = SkinLibrary.applyToAccount(entry, account)
-            if (applied) {
-                account.customSkin = true
-                runCatching { account.save() }
-            }
-            applied
-        }.ended(TaskExecutors.getAndroidUI()) { applied ->
-            if (applied == true) {
-                AccountsManager.reload()
-                EventBus.getDefault().post(AccountUpdateEvent())
-                refresh()
-                toast(R.string.skin_changer_applied)
-            } else {
-                toast(R.string.skin_changer_apply_failed)
-            }
-        }.onThrowable { e ->
-            Tools.showErrorRemote(e)
-        }.finallyTask(TaskExecutors.getAndroidUI()) {
-            runCatching { dialog.dismiss() }
-        }.execute()
+            val ok = SkinLibrary.applyToAccount(entry, account)
+            if (ok) { account.customSkin = true; runCatching { account.save() } }
+            ok
+        }.ended(TaskExecutors.getAndroidUI()) { ok ->
+            if (ok == true) {
+                AccountsManager.reload(); EventBus.getDefault().post(AccountUpdateEvent())
+                refresh(); toast(R.string.skin_changer_applied)
+            } else toast(R.string.skin_changer_apply_failed)
+        }.onThrowable { e -> Tools.showErrorRemote(e) }.execute()
     }
 
-    private fun resetSkin() {
-        val account = currentAccount()
-        if (account == null) {
-            toast(R.string.skin_changer_no_account)
-            return
-        }
+    private fun importCape(uri: Uri) {
+        val context = requireContext()
+        Task.runTask {
+            val temp = File(context.cacheDir, "cape_import_${System.currentTimeMillis()}.png")
+            FileTools.copyFileInBackground(context, uri, temp)
+            val bitmap = SkinDecoder.decode(temp)
+            val name = runCatching { Tools.getFileName(context, uri) }.getOrNull()
+                ?.substringBeforeLast('.')?.takeIf { it.isNotBlank() } ?: "Cape"
+            val entry = if (bitmap != null && CapeLibrary.isSupportedCape(bitmap))
+                CapeLibrary.importCape(temp, name) else null
+            temp.delete(); entry
+        }.ended(TaskExecutors.getAndroidUI()) { entry ->
+            if (entry == null) toast(R.string.skin_changer_cape_failed)
+            else { applyCape(entry); toast(R.string.skin_changer_cape_imported) }
+        }.onThrowable { e -> Tools.showErrorRemote(e) }.execute()
+    }
+
+    private fun applyCape(entry: CapeLibrary.Entry) {
+        val account = currentAccount() ?: run { toast(R.string.skin_changer_no_account); refresh(); return }
+        Task.runTask { CapeLibrary.applyToAccount(entry, account) }
+            .ended(TaskExecutors.getAndroidUI()) { ok ->
+                if (ok == true) toast(R.string.skin_changer_cape_applied)
+                refresh()
+            }.onThrowable { e -> Tools.showErrorRemote(e) }.execute()
+    }
+
+    private fun deleteCape(entry: CapeLibrary.Entry) {
+        Task.runTask { CapeLibrary.delete(entry); true }
+            .ended(TaskExecutors.getAndroidUI()) { refresh() }
+            .onThrowable { e -> Tools.showErrorRemote(e) }.execute()
+    }
+
+    private fun confirmDelete(entry: SkinLibrary.Entry) {
         AlertDialog.Builder(requireContext())
-            .setMessage(R.string.skin_changer_reset_message)
-            .setPositiveButton(R.string.generic_confirm) { _, _ ->
-                Task.runTask {
-                    val applied = SkinLibrary.skinOf(account)
-                    if (applied != null) SkinLibrary.detachFromAccount(account.uniqueUUID, applied)
-                    account.customSkin = false
-                    runCatching { account.save() }
-                    true
-                }.ended(TaskExecutors.getAndroidUI()) {
-                    AccountsManager.reload()
-                    EventBus.getDefault().post(AccountUpdateEvent())
-                    selectedId = null
-                    refresh()
-                    toast(R.string.skin_changer_reset_done)
-                }.onThrowable { e ->
-                    Tools.showErrorRemote(e)
-                }.execute()
+            .setTitle(entry.name)
+            .setMessage(R.string.skin_changer_delete_confirm)
+            .setPositiveButton(R.string.skin_changer_delete) { _, _ ->
+                Task.runTask { SkinLibrary.delete(entry); true }
+                    .ended(TaskExecutors.getAndroidUI()) {
+                        if (selectedId == entry.id) selectedId = null
+                        refresh()
+                    }.onThrowable { e -> Tools.showErrorRemote(e) }.execute()
             }
-            .setNegativeButton(R.string.generic_close, null)
+            .setNegativeButton(R.string.skin_changer_cancel, null)
             .show()
     }
 
@@ -402,11 +429,7 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
             .setItems(options) { _, which ->
                 when (which) {
                     0 -> showRename(entry)
-                    1 -> {
-                        SkinLibrary.delete(entry)
-                        if (selectedId == entry.id) selectedId = null
-                        refresh()
-                    }
+                    1 -> confirmDelete(entry)
                 }
             }
             .show()
@@ -443,6 +466,7 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
     private class SkinAdapter(
         private val onClick: (SkinLibrary.Entry) -> Unit,
         private val onLongClick: (SkinLibrary.Entry) -> Unit,
+        private val onDelete: (SkinLibrary.Entry) -> Unit,
         private val isSelected: (String?) -> Boolean,
         private val thumbnails: SkinThumbnails
     ) : ListAdapter<SkinLibrary.Entry, SkinAdapter.Row>(Diff) {
@@ -480,15 +504,16 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
                 val context = binding.root.context
                 binding.skinItemName.text = value.name.orEmpty()
                 binding.skinItemMeta.text = if (SkinLibrary.modelOf(value) == SkinTexture.MODEL_SLIM) {
-                    context.getString(R.string.skin_changer_model_slim)
+                    context.getString(R.string.skin_changer_alex)
                 } else {
-                    context.getString(R.string.skin_changer_model_classic)
+                    context.getString(R.string.skin_changer_steve)
                 }
                 binding.root.setOnClickListener { onClick(value) }
                 binding.root.setOnLongClickListener {
                     onLongClick(value)
                     true
                 }
+                binding.skinItemDelete.setOnClickListener { onDelete(value) }
                 bindSelection()
                 thumbnails.load(value, binding.skinItemPreview)
             }
@@ -497,14 +522,54 @@ class SkinChangerFragment : FragmentWithAnim(R.layout.fragment_skin_changer) {
                 val value = entry ?: return
                 val selected = isSelected(value.id)
                 binding.skinItemMeta.text = if (selected) {
-                    binding.root.context.getString(R.string.skin_changer_selected)
+                    binding.root.context.getString(R.string.skin_changer_installed)
                 } else if (SkinLibrary.modelOf(value) == SkinTexture.MODEL_SLIM) {
-                    binding.root.context.getString(R.string.skin_changer_model_slim)
+                    binding.root.context.getString(R.string.skin_changer_alex)
                 } else {
-                    binding.root.context.getString(R.string.skin_changer_model_classic)
+                    binding.root.context.getString(R.string.skin_changer_steve)
                 }
                 binding.root.isSelected = selected
                 binding.root.alpha = if (selected) 1f else 0.94f
+            }
+        }
+    }
+
+
+    private class CapeAdapter(
+        private val onClick: (CapeLibrary.Entry) -> Unit,
+        private val onDelete: (CapeLibrary.Entry) -> Unit
+    ) : ListAdapter<CapeLibrary.Entry, CapeAdapter.Row>(Diff) {
+        object Diff : DiffUtil.ItemCallback<CapeLibrary.Entry>() {
+            override fun areItemsTheSame(a: CapeLibrary.Entry, b: CapeLibrary.Entry) = a.id == b.id
+            override fun areContentsTheSame(a: CapeLibrary.Entry, b: CapeLibrary.Entry) =
+                a.name == b.name && a.appliedTo() == b.appliedTo()
+        }
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Row =
+            Row(ItemCapeSimpleBinding.inflate(LayoutInflater.from(parent.context), parent, false))
+        override fun onBindViewHolder(holder: Row, position: Int) = holder.bind(getItem(position))
+        inner class Row(private val binding: ItemCapeSimpleBinding) :
+            RecyclerView.ViewHolder(binding.root) {
+            fun bind(value: CapeLibrary.Entry) {
+                binding.capeItemName.text = value.name.orEmpty()
+                binding.root.isSelected = value.appliedTo().isNotEmpty()
+                binding.root.setOnClickListener { onClick(value) }
+                binding.capeItemDelete.setOnClickListener { onDelete(value) }
+                val file = CapeLibrary.fileOf(value)
+                if (file != null) {
+                    THUMB_EXECUTOR.execute {
+                        val bmp = SkinDecoder.decode(file)
+                        val front = bmp?.let {
+                            val scale = maxOf(1, it.width / 64)
+                            runCatching {
+                                Bitmap.createBitmap(it, scale, scale, 10 * scale, 16 * scale)
+                            }.getOrNull()
+                        }
+                        binding.capeItemPreview.post {
+                            if (binding.capeItemPreview.isAttachedToWindow)
+                                setSharpBitmap(binding.capeItemPreview, front)
+                        }
+                    }
+                }
             }
         }
     }

@@ -177,6 +177,14 @@ object CapeLibrary {
         }
     }
 
+    fun fileOf(entry: Entry): File? {
+        val name = entry.fileName
+        if (!SkinLibrary.isValidStoredName(name)) return null
+        val file = File(libraryDir, name!!)
+        if (!file.canonicalFile.path.startsWith(libraryDir.canonicalFile.path + File.separator)) return null
+        return if (file.isFile) file else null
+    }
+
     /** The file the game reads the cape of [account] from. */
     fun capeFile(account: MinecraftAccount): File =
         File(File(PathManager.DIR_USER_SKIN, account.uniqueUUID), CAPE_FILE)

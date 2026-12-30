@@ -662,6 +662,23 @@
     <string name="skin_changer_delete">Delete</string>
     <string name="skin_changer_current_account">Account: %1$s</string>
     <string name="skin_changer_library_count">%1$d skins in library</string>
+    <string name="skin_changer_add">Tambah skin</string>
+    <string name="skin_changer_add_hint">PNG · Steve / Alex</string>
+    <string name="skin_changer_preview_label">PREVIEW</string>
+    <string name="skin_changer_installed">Terpasang</string>
+    <string name="skin_changer_no_skin">Belum ada skin</string>
+    <string name="skin_changer_cape">Cape</string>
+    <string name="skin_changer_no_cape">Belum ada cape</string>
+    <string name="skin_changer_library">Library</string>
+    <string name="skin_changer_counts">%1$d skin · %2$d cape · tersimpan otomatis</string>
+    <string name="skin_changer_steve">Steve</string>
+    <string name="skin_changer_alex">Alex</string>
+    <string name="skin_changer_cancel">Cancel</string>
+    <string name="skin_changer_duplicate">Nama sama sudah ada — tidak diduplikat, skin itu langsung dipakai</string>
+    <string name="skin_changer_cape_imported">Cape ditambahkan dan terpasang.</string>
+    <string name="skin_changer_cape_failed">File itu bukan cape Minecraft (64x32).</string>
+    <string name="skin_changer_cape_applied">Cape terpasang.</string>
+    <string name="skin_changer_delete_confirm">Hapus skin ini dari library?</string>
     <!-- Check Update -->
     <string name="update">Check for Updates</string>
     <string name="update_dialog_title">New Version Detected</string>

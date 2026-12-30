@@ -66,6 +66,16 @@ class SkinVoxelMeshTest {
     }
 
     @Test
+    fun `cape adds vertices behind torso`() {
+        val cape = Bitmap.createBitmap(64, 32, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.rgb(180, 30, 40))
+        }
+        val without = SkinVoxelMesh.build(fullSkin(), SkinTexture.MODEL_CLASSIC)
+        val with = SkinVoxelMesh.build(fullSkin(), SkinTexture.MODEL_CLASSIC, cape)
+        assertTrue(with.vertexCount > without.vertexCount)
+    }
+
+    @Test
     fun `slim mesh is narrower than classic mesh`() {
         fun maxAbsX(model: String): Float {
             val mesh = SkinVoxelMesh.build(fullSkin(), model)

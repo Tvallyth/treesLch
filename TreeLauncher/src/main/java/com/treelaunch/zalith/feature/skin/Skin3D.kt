@@ -186,7 +186,7 @@ object SkinVoxelMesh {
         }
     }
 
-    fun build(source: Bitmap, model: String?): Mesh {
+    fun build(source: Bitmap, model: String?, cape: Bitmap? = null): Mesh {
         val skin = SkinTexture(source)
         if (!skin.isRenderable) {
             return Mesh(emptyList(), 0, 0, 0, 0, slim = false, legacy = !skin.hasSecondRow)
@@ -219,6 +219,7 @@ object SkinVoxelMesh {
                 addOverlaySlab(transparent, pixel)
             }
         }
+        if (cape != null) addCape(opaque, transparent, cape)
         addGroundShadow(transparent)
 
         val opaqueChunks = opaque.finish()
@@ -232,6 +233,29 @@ object SkinVoxelMesh {
             slim = slim,
             legacy = !skin.hasSecondRow
         )
+    }
+
+
+    /** Cape plane behind the torso, per-pixel solid quads from the cape texture front. */
+    private fun addCape(opaque: Builder, transparent: Builder, cape: Bitmap) {
+        val scale = max(1, cape.width / 64)
+        val cols = 10; val rows = 16
+        for (j in 0 until rows) for (i in 0 until cols) {
+            val px = (1 + i) * scale + scale / 2
+            val py = (1 + j) * scale + scale / 2
+            if (px >= cape.width || py >= cape.height) continue
+            val color = cape.getPixel(px, py)
+            if (Color.alpha(color) == 0) continue
+            val x0 = -5f + i; val x1 = x0 + 1f
+            val yTop = 24f - j; val yBot = yTop - 1f
+            fun z(y: Float) = -2.5f - (24f - y) * 0.11f
+            val corners = arrayOf(
+                floatArrayOf(x1, yTop, z(yTop)), floatArrayOf(x0, yTop, z(yTop)),
+                floatArrayOf(x0, yBot, z(yBot)), floatArrayOf(x1, yBot, z(yBot))
+            )
+            val builder = if (Color.alpha(color) >= 254) opaque else transparent
+            builder.solidQuad(corners, color, 0.86f)
+        }
     }
 
     private fun parts(slim: Boolean, full: Boolean): List<Part> {
@@ -717,14 +741,14 @@ class Skin3DView @JvmOverloads constructor(
         isClickable = true
     }
 
-    fun setSkin(bitmap: Bitmap?, model: String?, name: String? = null) {
+    fun setSkin(bitmap: Bitmap?, model: String?, name: String? = null, cape: Bitmap? = null) {
         skin = bitmap
         this.model = model
         yaw = -0.31f
         pitch = 0.14f
         velocityYaw = 0f
         lastInteraction = System.currentTimeMillis()
-        renderer.setSkin(bitmap, model, name)
+        renderer.setSkin(bitmap, model, name, cape)
         lastFrameTime = 0L
         if (bitmap != null && isAttachedToWindow && visibility == VISIBLE) {
             start()
@@ -868,6 +892,7 @@ class Skin3DView @JvmOverloads constructor(
         private var pendingBitmap: Bitmap? = null
         private var pendingModel: String? = null
         private var pendingName: String? = null
+        private var pendingCape: Bitmap? = null
         private var frameLogged = false
         private var pendingDirty = false
         private var gpuChunks: List<GpuChunk> = emptyList()
@@ -876,11 +901,12 @@ class Skin3DView @JvmOverloads constructor(
             synchronized(this) { if (pendingBitmap != null) pendingDirty = true }
         }
 
-        fun setSkin(bitmap: Bitmap?, model: String?, name: String?) {
+        fun setSkin(bitmap: Bitmap?, model: String?, name: String?, cape: Bitmap? = null) {
             synchronized(this) {
                 pendingBitmap = bitmap
                 pendingModel = model
                 pendingName = name
+                pendingCape = cape
                 pendingDirty = true
             }
         }
@@ -987,18 +1013,20 @@ class Skin3DView @JvmOverloads constructor(
             val bitmap: Bitmap?
             val model: String?
             val name: String?
+            val cape: Bitmap?
             synchronized(this) {
                 if (!pendingDirty) return
                 bitmap = pendingBitmap
                 model = pendingModel
                 name = pendingName
+                cape = pendingCape
                 pendingDirty = false
             }
             frameLogged = false
             releaseGpuResources()
             if (bitmap == null) return
 
-            val mesh = SkinVoxelMesh.build(bitmap, model)
+            val mesh = SkinVoxelMesh.build(bitmap, model, cape)
             textureId = uploadTexture(bitmap)
             gpuChunks = mesh.chunks.map { chunk ->
                 GpuChunk(
