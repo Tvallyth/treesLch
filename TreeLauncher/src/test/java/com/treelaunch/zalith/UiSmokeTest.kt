@@ -82,7 +82,7 @@ class UiSmokeTest {
             root,
             R.id.skin_back_button, R.id.skin_title, R.id.skin_status,
             R.id.skin_list, R.id.skin_empty_view,
-            R.id.skin_import_button, R.id.skin_apply_button, R.id.skin_reset_button
+            R.id.skin_add_button, R.id.cape_add_button, R.id.cape_list, R.id.skin_library_card
         )
     }
 

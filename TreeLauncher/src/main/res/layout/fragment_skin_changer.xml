@@ -12,12 +12,12 @@
         app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toTopOf="parent" />
     <TextView android:id="@+id/skin_title" android:layout_width="wrap_content" android:layout_height="wrap_content"
         android:layout_marginStart="14dp" android:text="@string/skin_changer_title"
-        android:textColor="#FFFFFF" android:textSize="24sp" android:textStyle="bold"
+        android:shadowColor="#66000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="4" android:textColor="#FFFFFF" android:textSize="24sp" android:textStyle="bold"
         app:layout_constraintBottom_toBottomOf="@id/skin_back_button"
         app:layout_constraintStart_toEndOf="@id/skin_back_button" app:layout_constraintTop_toTopOf="@id/skin_back_button" />
     <TextView android:id="@+id/skin_status" android:layout_width="0dp" android:layout_height="wrap_content"
         android:layout_marginStart="14dp" android:layout_marginEnd="16dp"
-        android:ellipsize="end" android:maxLines="1" android:textColor="#C9D4CC" android:textSize="13sp"
+        android:ellipsize="end" android:maxLines="1" android:shadowColor="#66000000" android:shadowDx="0" android:shadowDy="1" android:shadowRadius="4" android:textColor="#E4EDE6" android:textSize="13sp"
         app:layout_constraintBottom_toBottomOf="@id/skin_back_button" app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toEndOf="@id/skin_title" app:layout_constraintTop_toTopOf="@id/skin_back_button" />
     <androidx.constraintlayout.widget.Guideline android:id="@+id/skin_g1"

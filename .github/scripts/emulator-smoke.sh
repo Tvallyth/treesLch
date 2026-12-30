@@ -260,10 +260,10 @@ if tap_text "Skins"; then
   adb shell input swipe 1700 800 1700 320 800 || true
   sleep 1
   shot "11g0-voxel-grid-row2"
-  adb shell input tap 1207 720 || true
+  tap_seed "SeedTransparent" || VOXEL_FAIL=1
   sleep 3
   shot "11g-voxel-transparent"
-  adb shell input tap 1680 720 || true
+  tap_seed "SeedSemi" || VOXEL_FAIL=1
   sleep 3
   shot "11h-voxel-semi"
   MESH_BEFORE_RESUME=$(voxel_mesh_count)
