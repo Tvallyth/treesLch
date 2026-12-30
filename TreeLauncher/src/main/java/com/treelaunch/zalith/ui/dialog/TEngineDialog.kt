@@ -86,7 +86,7 @@ object TEngineDialog {
         )
         val diagnostics = text("")
         fun refreshDiagnostics() {
-            diagnostics.text = "MobileGlues ${TEngine.MOBILEGLUES_VERSION} • cache ${formatBytes(store.glslCacheSizeBytes())} • launches ${store.launchCount()}"
+            diagnostics.text = "Diagnostics: MobileGlues ${TEngine.MOBILEGLUES_VERSION} • cache ${formatBytes(store.glslCacheSizeBytes())} • launches ${store.launchCount()}"
         }
         refreshDiagnostics()
         if (TEngineCrashFallback.isPending(activity)) {
@@ -100,6 +100,7 @@ object TEngineDialog {
                 clearButton.isEnabled = false
             }
         }
+        text("MobileGlues (LGPL-2.1) • Sodium optional, not bundled")
         current = advancedBox
         button(activity.getString(R.string.tengine_source_offer)) {
             runCatching {
