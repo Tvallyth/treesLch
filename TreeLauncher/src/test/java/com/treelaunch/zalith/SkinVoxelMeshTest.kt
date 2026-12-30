@@ -80,7 +80,13 @@ class SkinVoxelMeshTest {
             return max
         }
         assertTrue(SkinVoxelMesh.build(fullSkin(), SkinTexture.MODEL_SLIM).slim)
-        assertTrue(maxAbsX(SkinTexture.MODEL_SLIM) < maxAbsX(SkinTexture.MODEL_CLASSIC))
+        val slimMax = maxAbsX(SkinTexture.MODEL_SLIM)
+        val classicMax = maxAbsX(SkinTexture.MODEL_CLASSIC)
+        assertTrue("slim $slimMax classic $classicMax", slimMax < classicMax)
+        // Flush arms: slim outer edge at 7 (4 torso + 3 arm) plus overlay
+        // relief, classic at 8 plus relief. Centred slim arms gave 7.5+.
+        assertTrue("slim outer edge $slimMax", slimMax < 7.6f)
+        assertTrue("classic outer edge $classicMax", classicMax > 7.9f)
     }
 
     @Test

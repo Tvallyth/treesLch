@@ -237,9 +237,13 @@ object SkinVoxelMesh {
     private fun parts(slim: Boolean, full: Boolean): List<Part> {
         val armW = if (slim) 3 else 4
         val armWidth = armW.toFloat()
-        val rightArmX1 = -4f - (4f - armWidth) / 2f
+        // Arms sit flush against the torso (x = -4 / +4) in both models,
+        // exactly like the in-game player model: a slim arm is 3px wide
+        // measured outward from the torso, never centred in the 4px slot,
+        // which left a visible gap between arm and body.
+        val rightArmX1 = -4f
         val rightArmX0 = rightArmX1 - armWidth
-        val leftArmX0 = 4f + (4f - armWidth) / 2f
+        val leftArmX0 = 4f
         val leftArmX1 = leftArmX0 + armWidth
 
         return listOf(
