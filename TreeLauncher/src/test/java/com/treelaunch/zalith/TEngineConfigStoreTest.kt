@@ -36,7 +36,9 @@ class TEngineConfigStoreTest {
     @Test fun defaultsMatchPinnedUpstream() {
         val cfg = TEngineConfig()
         assertEquals(1, cfg.enableANGLE)
-        assertEquals(0, cfg.enableNoError)
+        // Deliberate deviation from upstream Auto (0): ignore shader/program
+        // errors by default, as MobileGlues notes 26.3+ needs it.
+        assertEquals(2, cfg.enableNoError)
         assertFalse(cfg.enableExtComputeShader)
         assertTrue(cfg.enableExtTimerQuery)
         assertFalse(cfg.enableExtDirectStateAccess)
@@ -56,6 +58,7 @@ class TEngineConfigStoreTest {
         assertTrue(config.isFile)
         val seeded = config.readText()
         assertTrue(seeded.contains("\"enableANGLE\": 1"))
+        assertTrue(seeded.contains("\"enableNoError\": 2"))
         assertTrue(seeded.contains("\"maxGlslCacheSize\": 32"))
         assertFalse(seeded.contains("multidrawOrder"))
         // Second call must not overwrite user edits.

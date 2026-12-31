@@ -29,6 +29,15 @@ class TEngineRendererTest {
         assertEquals("libmobileglues.so", env["LIBGL_EGL"])
         assertEquals("1", env["MG_COUNT_LAUNCH"])
         assertEquals(File(dir, "mobileglues").absolutePath, env["MG_DIR_PATH"])
+        // SDL3 env ready for 26.3+: EGL from MobileGlues, GL as GLES 3.
+        assertEquals("libmobileglues.so", env["SDL_EGL_LIBRARY"])
+        assertEquals("opengles3", env["SDL_OPENGL_LIBRARY"])
+        val withLibDir = TEngine.builtinEnv(dir, "/data/app/lib/arm64")
+        assertEquals(
+            "/data/app/lib/arm64/libmobileglues.so", withLibDir["SDL_EGL_LIBRARY"]
+        )
+        assertEquals("opengles3", withLibDir["SDL_OPENGL_LIBRARY"])
+        assertEquals("3", withLibDir["LIBGL_ES"])
         assertTrue(File(dir, "mobileglues").isDirectory)
         assertTrue(File(dir, "mobileglues/config.json").isFile)
     }

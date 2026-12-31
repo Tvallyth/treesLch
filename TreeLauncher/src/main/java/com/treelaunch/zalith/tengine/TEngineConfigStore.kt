@@ -126,6 +126,11 @@ object TEngine {
             // dir, upstream forces its default config (settings.cpp).
             "MG_DIR_PATH" to dir.absolutePath
         )
+        // SDL3 (Minecraft 26.3+) must load EGL from MobileGlues itself and
+        // treat the GL library as GLES 3. Absolute EGL path so a
+        // same-soname plugin library cannot shadow it; harmless on GLFW
+        // versions, which never read SDL_* variables.
+        env.putAll(com.treelaunch.zalith.launch.SdlCompat.tengineSdlEnv(nativeLibDir))
         angleDirOrNull(nativeLibDir)?.let { env["MG_ANGLE_DIR"] = it }
         return env
     }
@@ -156,7 +161,10 @@ object TEngine {
  */
 data class TEngineConfig(
     var enableANGLE: Int = 1,
-    var enableNoError: Int = 0,
+    // IgnoreShaderProgram by default: MobileGlues notes 26.3+ needs
+    // shader/program errors ignored instead of failing the launch. Only
+    // seeds new configs; an existing user config is never rewritten.
+    var enableNoError: Int = 2,
     var enableExtComputeShader: Boolean = false,
     var enableExtTimerQuery: Boolean = true,
     var enableExtDirectStateAccess: Boolean = false,

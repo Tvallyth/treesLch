@@ -164,7 +164,7 @@ object RendererPluginManager {
                 envList[key] = value
             }
         }
-        applyMobileGluesDefaults(context, packageName, envList)
+        applyMobileGluesDefaults(context, packageName, envList, nativeLibraryDir)
 
         // min/maxMCVer terparse tapi belum ditegakkan: RendererPlugin tidak
         // punya field versi dan tidak ada filter versi di jalur ini.
@@ -224,7 +224,7 @@ object RendererPluginManager {
                 else -> envList[key] = value.resolveNativePath(nativeLibraryDir)
             }
         }
-        applyMobileGluesDefaults(context, packageName, envList)
+        applyMobileGluesDefaults(context, packageName, envList, nativeLibraryDir)
 
         val des = metaData.getString("des")?.takeIf { it.isNotBlank() } ?: rendererId
         val plugin = ApkRendererPlugin(
@@ -258,7 +258,12 @@ object RendererPluginManager {
      * selalu membaca folder yang sama (plugin default /sdcard/MG membuat
      * config user diabaikan diam-diam).
      */
-    private fun applyMobileGluesDefaults(context: Context, packageName: String, envList: MutableMap<String, String>) {
+    private fun applyMobileGluesDefaults(
+        context: Context,
+        packageName: String,
+        envList: MutableMap<String, String>,
+        pluginNativeDir: String
+    ) {
         if (packageName == "com.fcl.plugin.mobileglues") {
             val tengine = com.treelaunch.zalith.tengine.TEngine
             val dir = tengine.ensureConfigDir(context)
@@ -269,6 +274,11 @@ object RendererPluginManager {
             // borrow this launcher's ANGLE, which MobileGlues expects the
             // launcher to provide (MG_ANGLE_DIR, upstream gles/loader.cpp).
             envList.putIfAbsent("MG_COUNT_LAUNCH", "1")
+            // SDL3 (Minecraft 26.3+): same env as built-in TEngine, pointing
+            // at the plugin's own MobileGlues. putIfAbsent so a plugin that
+            // ships its own SDL values keeps them.
+            com.treelaunch.zalith.launch.SdlCompat.tengineSdlEnv(pluginNativeDir)
+                .forEach { (key, value) -> envList.putIfAbsent(key, value) }
             tengine.angleDirOrNull(context.applicationInfo.nativeLibraryDir)
                 ?.let { envList.putIfAbsent("MG_ANGLE_DIR", it) }
         }

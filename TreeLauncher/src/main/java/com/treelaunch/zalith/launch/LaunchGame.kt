@@ -17,6 +17,7 @@ import com.treelaunch.zalith.feature.skin.CapeLibrary
 import com.treelaunch.zalith.feature.skin.LocalSkinServer
 import com.treelaunch.zalith.feature.version.Version
 import com.treelaunch.zalith.plugins.PluginLoader
+import com.treelaunch.zalith.plugins.renderer.RendererPluginManager
 import com.treelaunch.zalith.renderer.Renderers
 import com.treelaunch.zalith.setting.AllSettings
 import com.treelaunch.zalith.setting.AllStaticSettings
@@ -58,6 +59,26 @@ class LaunchGame {
          */
         @JvmStatic
         fun preLaunch(context: Context, version: Version) {
+            // SDL3 guard first: a 26.3+ version must not download, log in or
+            // start the JVM only to die natively on the missing SDL layer.
+            if (isSdlLaunchBlocked(version, precisePluginDir = false)) {
+                val message = context.getString(
+                    R.string.sdl3_required_message, version.getVersionName()
+                )
+                Logging.w("LaunchGame", message)
+                Logger.appendToLog("WARNING: $message")
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                runCatching {
+                    TipDialog.Builder(context)
+                        .setTitle(R.string.sdl3_required_title)
+                        .setMessage(message)
+                        .setWarning()
+                        .setShowCancel(false)
+                        .setCenterMessage(false)
+                        .showDialog()
+                }.onFailure { Logging.w("LaunchGame", "Could not show the SDL3 dialog", it) }
+                return
+            }
             val account = AccountsManager.currentAccount ?: run {
                 Toast.makeText(context, R.string.account_no_saved_accounts, Toast.LENGTH_SHORT).show()
                 Logging.e("LaunchGame", "Launch aborted because no account is available")
@@ -150,6 +171,23 @@ class LaunchGame {
                 activity.runOnUiThread {
                     Toast.makeText(activity, warning, Toast.LENGTH_LONG).show()
                 }
+            }
+
+            // Backstop SDL3 guard with the merged version JSON and the
+            // actually selected renderer plugin: preLaunch may have run
+            // before the version JSON or plugin selection existed. Throwing
+            // here is handled by MainActivity's error dialog; the JVM and
+            // the native SDL crash are never reached.
+            if (isSdlLaunchBlocked(minecraftVersion, version, precisePluginDir = true)) {
+                val message = activity.getString(
+                    R.string.sdl3_required_message, minecraftVersion.getVersionName()
+                )
+                Logging.w("LaunchGame", message)
+                Logger.appendToLog("WARNING: $message")
+                activity.runOnUiThread {
+                    Toast.makeText(activity, message, Toast.LENGTH_LONG).show()
+                }
+                throw IllegalStateException(message)
             }
 
             var account = AccountsManager.currentAccount ?: run {
@@ -297,6 +335,7 @@ class LaunchGame {
             //预处理
             Tools.disableSplash(gameDirPath)
             applyFrameRateCap(gameDirPath)
+            applyOpenGlBackend(minecraftVersion, versionInfo, gameDirPath)
             val launchClassPath = Tools.generateLaunchClassPath(versionInfo, minecraftVersion)
 
             copyCustomSkinToGameDir(account, gameDirPath)
@@ -340,6 +379,90 @@ class LaunchGame {
                 else if (values[key] == "260") result[index] = "$key:$preferred"
             }
             return result
+        }
+
+        /** Version-id candidates for SdlCompat, most reliable first. */
+        private fun versionCandidates(
+            minecraftVersion: Version,
+            versionInfo: JMinecraftVersionList.Version?
+        ): List<String?> = listOf(
+            minecraftVersion.getVersionInfo()?.minecraftVersion,
+            versionInfo?.inheritsFrom,
+            versionInfo?.id,
+            minecraftVersion.getVersionName()
+        )
+
+        private fun libraryNames(
+            versionInfo: JMinecraftVersionList.Version?
+        ): List<String?> = versionInfo?.libraries?.map { it?.name } ?: emptyList()
+
+        /**
+         * True when this version needs SDL3 and no libSDL3.so is present.
+         * [precisePluginDir] checks only the selected renderer plugin (the
+         * runGame backstop); otherwise any installed renderer plugin that
+         * ships SDL counts, so preLaunch never false-blocks a plugin SDL
+         * layer before the renderer selection is settled. Any failure to
+         * inspect the version JSON falls back to the version id alone and
+         * never blocks a version that does not look SDL-required.
+         */
+        private fun isSdlLaunchBlocked(
+            minecraftVersion: Version,
+            versionInfo: JMinecraftVersionList.Version? = null,
+            precisePluginDir: Boolean
+        ): Boolean = runCatching {
+            val info = versionInfo
+                ?: runCatching { Tools.getVersionInfo(minecraftVersion) }.getOrNull()
+            val requiresSdl = SdlCompat.requiresSdl(
+                versionCandidates(minecraftVersion, info), libraryNames(info)
+            )
+            if (!requiresSdl) return@runCatching false
+            val dirs = mutableListOf<File?>(
+                runCatching { File(PathManager.DIR_NATIVE_LIB) }.getOrNull()
+            )
+            if (precisePluginDir) {
+                RendererPluginManager.selectedRendererPlugin?.let {
+                    dirs.add(File(it.path))
+                }
+            } else {
+                RendererPluginManager.getRendererList().forEach {
+                    dirs.add(File(it.path))
+                }
+            }
+            SdlCompat.shouldBlockLaunch(requiresSdl, SdlCompat.hasSdlNative(dirs))
+        }.getOrDefault(false)
+
+        /**
+         * Forces Prefer OpenGL for 26.2+ on OpenGL/GLES renderers (TEngine,
+         * GL4ES, MobileGlues plugin) before the JVM starts, so 26.4 never
+         * picks its Vulkan default against a GLES translator. A write
+         * failure is logged loudly but never blocks the launch, mirroring
+         * the frame-rate cap.
+         */
+        private fun applyOpenGlBackend(
+            minecraftVersion: Version,
+            versionInfo: JMinecraftVersionList.Version,
+            gameDirPath: File
+        ) {
+            runCatching {
+                val renderer = runCatching { Renderers.getCurrentRenderer() }.getOrNull()
+                val force = SdlCompat.shouldForceOpenGl(
+                    versionCandidates(minecraftVersion, versionInfo),
+                    renderer?.getRendererId(),
+                    renderer?.getRendererEGL()
+                )
+                if (!force) return@runCatching
+                val changed = SdlCompat.writeOpenGlBackend(gameDirPath)
+                val note = "Info: Forced preferredGraphicsBackend:\"opengl\" for " +
+                    "${minecraftVersion.getVersionName()} on renderer " +
+                    "${renderer?.getRendererName()} (changed=$changed)"
+                Logging.i("LaunchGame", note)
+                Logger.appendToLog(note)
+            }.onFailure {
+                Logging.w("LaunchGame", "Could not force the OpenGL backend", it)
+                Logger.appendToLog(
+                    "WARNING: Could not force preferredGraphicsBackend to opengl: ${it.message}"
+                )
+            }
         }
 
         private fun applyFrameRateCap(gameDirPath: File) {
