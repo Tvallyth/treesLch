@@ -171,6 +171,7 @@ for i in $(seq 1 32); do
     echo "::error::fatal SDL/game error in log"
     grep -iE "FATAL|Fatal signal|UnsatisfiedLinkError|Could not create window|SDL" "$OUT/logcat.txt" "$OUT/latestlog.txt" | head -40
     shot "06-fatal"
+    adb shell run-as "$PKG" ls -lR natives-sdl cache/natives lwjgl341-natives > "$OUT/native-dirs.txt" 2>&1 || true
     exit 1
   fi
 done
