@@ -138,8 +138,8 @@ dump_ui home-seeded
 cat "$OUT/ui-home-seeded.xml" | head -c 2000; echo
 
 # Tap Play (home column). Try labels, then fall back to right-column tap.
-if ! tap_text "Play"; then
-  if ! tap_text "Launch"; then
+if ! tap_text "Launch Game"; then
+  if ! tap_text "Play"; then
     echo "Play label not found; tapping right column"
     adb shell input tap 2100 700 || true
     sleep 3
