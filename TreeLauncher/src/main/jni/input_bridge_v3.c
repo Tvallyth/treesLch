@@ -686,3 +686,11 @@ Java_org_lwjgl_glfw_CallbackBridge_nativeCreateGamepadAxisBuffer(JNIEnv* env, __
 JNIEXPORT void JNICALL
 Java_org_lwjgl_glfw_CallbackBridge_nativeSetCursorShape(__attribute__((unused)) JNIEnv* env, __attribute__((unused)) jclass clazz, __attribute__((unused)) jint shape) {
 }
+
+/* LWJGL 3.4.1 GLFW stub clinit calls this after loadLibrary("pojavexec");
+ * Tree has no separate GLFW native bridge to initialize (input flows
+ * through CallbackBridge), so this is intentionally a no-op. Without it
+ * every SDL launch logs UnsatisfiedLinkError (proof run 53264512582). */
+JNIEXPORT void JNICALL
+Java_org_lwjgl_glfw_GLFW_nativeInitializeGLFWNativeBridge(__attribute__((unused)) JNIEnv* env, __attribute__((unused)) jclass clazz) {
+}

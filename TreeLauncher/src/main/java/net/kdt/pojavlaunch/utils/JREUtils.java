@@ -489,6 +489,7 @@ public final class JREUtils {
             // with writable internal dirs.
             purgeArg(userArgs, "-Djava.library.path");
             purgeArg(userArgs, "-Djna.tmpdir");
+            purgeArg(userArgs, "-Djna.boot.library.path");
             purgeArg(userArgs, "-Dorg.lwjgl.system.SharedLibraryExtractPath");
             purgeArg(userArgs, "-Dio.netty.native.workdir");
             String cache = PathManager.DIR_CACHE.getAbsolutePath();
@@ -496,6 +497,10 @@ public final class JREUtils {
             new java.io.File(cache, "netty").mkdirs();
             userArgs.add("-Djava.library.path=" + lwjgl341NativesDir + ":" + DIR_NATIVE_LIB);
             userArgs.add("-Djna.tmpdir=" + cache + "/jna");
+            // Bundled Android libjnidispatch.so lives in the APK native lib
+            // dir; Mojang's jna-*-mojang.aar has no Android native here and
+            // the version natives cache dir is empty for 26.4.1.
+            userArgs.add("-Djna.boot.library.path=" + DIR_NATIVE_LIB);
             userArgs.add("-Dorg.lwjgl.system.SharedLibraryExtractPath=" + lwjgl341NativesDir);
             userArgs.add("-Dio.netty.native.workdir=" + cache + "/netty");
         }
