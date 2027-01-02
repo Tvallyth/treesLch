@@ -506,6 +506,10 @@ public final class JREUtils {
             // dir; Mojang's jna-*-mojang.aar has no Android native here and
             // the version natives cache dir is empty for 26.4.1.
             userArgs.add("-Djna.boot.library.path=" + DIR_NATIVE_LIB);
+            // Otherwise JNA extracts the desktop linux dispatch from the
+            // jar (os.name=Linux) which needs libc.so.6 and cannot dlopen
+            // on Android (SDL proof run 53271673726).
+            userArgs.add("-Djna.noclasspath=true");
             userArgs.add("-Dorg.lwjgl.system.SharedLibraryExtractPath=" + lwjgl341NativesDir);
             userArgs.add("-Dio.netty.native.workdir=" + cache + "/netty");
         }
