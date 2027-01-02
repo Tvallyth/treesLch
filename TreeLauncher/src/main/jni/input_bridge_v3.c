@@ -36,6 +36,7 @@
 #define EVENT_TYPE_WINDOW_SIZE 1008
 
 static void registerFunctions(JNIEnv *env);
+jboolean ensureGlfwNativeBridgeInitialized(JNIEnv *env);
 
 jint JNI_OnLoad(JavaVM* vm, __attribute__((unused)) void* reserved) {
     if (pojav_environ->dalvikJavaVMPtr == NULL) {
@@ -52,35 +53,12 @@ jint JNI_OnLoad(JavaVM* vm, __attribute__((unused)) void* reserved) {
         __android_log_print(ANDROID_LOG_INFO, "Native", "Saving JVM environ...");
         pojav_environ->runtimeJavaVMPtr = vm;
         (*vm)->GetEnv(vm, (void**) &pojav_environ->runtimeJNIEnvPtr_JRE, JNI_VERSION_1_4);
-        pojav_environ->vmGlfwClass = (*pojav_environ->runtimeJNIEnvPtr_JRE)->NewGlobalRef(pojav_environ->runtimeJNIEnvPtr_JRE, (*pojav_environ->runtimeJNIEnvPtr_JRE)->FindClass(pojav_environ->runtimeJNIEnvPtr_JRE, "org/lwjgl/glfw/GLFW"));
-        if ((*pojav_environ->runtimeJNIEnvPtr_JRE)->ExceptionCheck(pojav_environ->runtimeJNIEnvPtr_JRE)) {
-            (*pojav_environ->runtimeJNIEnvPtr_JRE)->ExceptionClear(pojav_environ->runtimeJNIEnvPtr_JRE);
-        }
-        pojav_environ->method_glftSetWindowAttrib = (*pojav_environ->runtimeJNIEnvPtr_JRE)->GetStaticMethodID(pojav_environ->runtimeJNIEnvPtr_JRE, pojav_environ->vmGlfwClass, "glfwSetWindowAttrib", "(JII)V");
-        if ((*pojav_environ->runtimeJNIEnvPtr_JRE)->ExceptionCheck(pojav_environ->runtimeJNIEnvPtr_JRE)) {
-            (*pojav_environ->runtimeJNIEnvPtr_JRE)->ExceptionClear(pojav_environ->runtimeJNIEnvPtr_JRE);
-        }
-        // LWJGL 3.4.1 GLFW stub has internalWindowSizeChanged(long) only;
-        // the 3.3.6 stub has (long,int,int). A failed lookup leaves a
-        // pending NoSuchMethodError and the next JNI call segfaults in
-        // libjvm (SDL proof run 53268113969 hs_err JNI_OnLoad+0x390).
-        pojav_environ->method_internalWindowSizeChanged = (*pojav_environ->runtimeJNIEnvPtr_JRE)->GetStaticMethodID(pojav_environ->runtimeJNIEnvPtr_JRE, pojav_environ->vmGlfwClass, "internalWindowSizeChanged", "(JII)V");
-        if (pojav_environ->method_internalWindowSizeChanged == NULL) {
-            (*pojav_environ->runtimeJNIEnvPtr_JRE)->ExceptionClear(pojav_environ->runtimeJNIEnvPtr_JRE);
-            pojav_environ->method_internalWindowSizeChanged = (*pojav_environ->runtimeJNIEnvPtr_JRE)->GetStaticMethodID(pojav_environ->runtimeJNIEnvPtr_JRE, pojav_environ->vmGlfwClass, "internalWindowSizeChanged", "(J)V");
-            if ((*pojav_environ->runtimeJNIEnvPtr_JRE)->ExceptionCheck(pojav_environ->runtimeJNIEnvPtr_JRE)) {
-                (*pojav_environ->runtimeJNIEnvPtr_JRE)->ExceptionClear(pojav_environ->runtimeJNIEnvPtr_JRE);
-                pojav_environ->method_internalWindowSizeChanged = NULL;
-            }
-        }
-        jfieldID field_keyDownBuffer = (*pojav_environ->runtimeJNIEnvPtr_JRE)->GetStaticFieldID(pojav_environ->runtimeJNIEnvPtr_JRE, pojav_environ->vmGlfwClass, "keyDownBuffer", "Ljava/nio/ByteBuffer;");
-        jobject keyDownBufferJ = (*pojav_environ->runtimeJNIEnvPtr_JRE)->GetStaticObjectField(pojav_environ->runtimeJNIEnvPtr_JRE, pojav_environ->vmGlfwClass, field_keyDownBuffer);
-        pojav_environ->keyDownBuffer = (*pojav_environ->runtimeJNIEnvPtr_JRE)->GetDirectBufferAddress(pojav_environ->runtimeJNIEnvPtr_JRE, keyDownBufferJ);
-        jfieldID field_mouseDownBuffer = (*pojav_environ->runtimeJNIEnvPtr_JRE)->GetStaticFieldID(pojav_environ->runtimeJNIEnvPtr_JRE, pojav_environ->vmGlfwClass, "mouseDownBuffer", "Ljava/nio/ByteBuffer;");
-        jobject mouseDownBufferJ = (*pojav_environ->runtimeJNIEnvPtr_JRE)->GetStaticObjectField(pojav_environ->runtimeJNIEnvPtr_JRE, pojav_environ->vmGlfwClass, field_mouseDownBuffer);
-        pojav_environ->mouseDownBuffer = (*pojav_environ->runtimeJNIEnvPtr_JRE)->GetDirectBufferAddress(pojav_environ->runtimeJNIEnvPtr_JRE, mouseDownBufferJ);
-        jlong mouseCapacity = (*pojav_environ->runtimeJNIEnvPtr_JRE)->GetDirectBufferCapacity(pojav_environ->runtimeJNIEnvPtr_JRE, mouseDownBufferJ);
-        pojav_environ->mouseDownBufferCapacity = mouseCapacity > 0 ? (size_t) mouseCapacity : 0;
+        // GLFW bridge members are resolved lazily in
+        // ensureGlfwNativeBridgeInitialized(), NOT here: FindClass(GLFW)
+        // triggers GLFW.<clinit> which re-enters
+        // System.loadLibrary("pojavexec") before JNI_OnLoad returns and
+        // segfaults in libjvm (adapted from Zalith Launcher 2, GPL-3.0;
+        // SDL proof run 53269849717 hs_err JNI_OnLoad+0x3f4).
         hookExec();
         installLwjglDlopenHook();
         installEMUIIteratorMititgation();
@@ -117,6 +95,7 @@ ADD_CALLBACK_WWIN(WindowSize)
 #undef ADD_CALLBACK_WWIN
 
 void handleFramebufferSizeJava(long window, int w, int h) {
+    if (pojav_environ->vmGlfwClass == NULL) ensureGlfwNativeBridgeInitialized(NULL);
     if (pojav_environ->runtimeJNIEnvPtr_JRE == NULL || pojav_environ->vmGlfwClass == NULL
             || pojav_environ->method_internalWindowSizeChanged == NULL) return;
     (*pojav_environ->runtimeJNIEnvPtr_JRE)->CallStaticVoidMethod(pojav_environ->runtimeJNIEnvPtr_JRE, pojav_environ->vmGlfwClass, pojav_environ->method_internalWindowSizeChanged, (long)window, w, h);
@@ -710,10 +689,58 @@ JNIEXPORT void JNICALL
 Java_org_lwjgl_glfw_CallbackBridge_nativeSetCursorShape(__attribute__((unused)) JNIEnv* env, __attribute__((unused)) jclass clazz, __attribute__((unused)) jint shape) {
 }
 
-/* LWJGL 3.4.1 GLFW stub clinit calls this after loadLibrary("pojavexec");
- * Tree has no separate GLFW native bridge to initialize (input flows
- * through CallbackBridge), so this is intentionally a no-op. Without it
- * every SDL launch logs UnsatisfiedLinkError (proof run 53264512582). */
+/* Resolve GLFW bridge class/methods/buffers after libpojavexec has
+ * finished loading. Adapted from Zalith Launcher 2 (GPL-3.0). Safe to
+ * call repeatedly; on failure nothing is written to global state. */
+jboolean ensureGlfwNativeBridgeInitialized(JNIEnv *env) {
+    if (pojav_environ->vmGlfwClass != NULL) return JNI_TRUE;
+    if (env == NULL && pojav_environ->runtimeJavaVMPtr != NULL) {
+        (*pojav_environ->runtimeJavaVMPtr)->GetEnv(
+                pojav_environ->runtimeJavaVMPtr, (void **) &env, JNI_VERSION_1_4);
+    }
+    if (env == NULL) return JNI_FALSE;
+    jclass glfwClass = (*env)->FindClass(env, "org/lwjgl/glfw/GLFW");
+    if (glfwClass == NULL) {
+        if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+        return JNI_FALSE;
+    }
+    jmethodID method_glftSetWindowAttrib = (*env)->GetStaticMethodID(env, glfwClass, "glfwSetWindowAttrib", "(JII)V");
+    if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+    // 3.4.1 stub: (J)V; 3.3.6 stub: (JII)V
+    jmethodID method_internalWindowSizeChanged = (*env)->GetStaticMethodID(env, glfwClass, "internalWindowSizeChanged", "(J)V");
+    if (method_internalWindowSizeChanged == NULL) {
+        (*env)->ExceptionClear(env);
+        method_internalWindowSizeChanged = (*env)->GetStaticMethodID(env, glfwClass, "internalWindowSizeChanged", "(JII)V");
+        if ((*env)->ExceptionCheck(env)) {
+            (*env)->ExceptionClear(env);
+            method_internalWindowSizeChanged = NULL;
+        }
+    }
+    jfieldID field_keyDownBuffer = (*env)->GetStaticFieldID(env, glfwClass, "keyDownBuffer", "Ljava/nio/ByteBuffer;");
+    jfieldID field_mouseDownBuffer = (*env)->GetStaticFieldID(env, glfwClass, "mouseDownBuffer", "Ljava/nio/ByteBuffer;");
+    if ((*env)->ExceptionCheck(env)) {
+        (*env)->ExceptionClear(env);
+        (*env)->DeleteLocalRef(env, glfwClass);
+        return JNI_FALSE;
+    }
+    jobject keyDownBufferJ = (*env)->GetStaticObjectField(env, glfwClass, field_keyDownBuffer);
+    jobject mouseDownBufferJ = (*env)->GetStaticObjectField(env, glfwClass, field_mouseDownBuffer);
+    jbyte *keyDownBuffer = keyDownBufferJ ? (*env)->GetDirectBufferAddress(env, keyDownBufferJ) : NULL;
+    jbyte *mouseDownBuffer = mouseDownBufferJ ? (*env)->GetDirectBufferAddress(env, mouseDownBufferJ) : NULL;
+    jlong mouseCapacity = mouseDownBufferJ ? (*env)->GetDirectBufferCapacity(env, mouseDownBufferJ) : 0;
+    if (keyDownBufferJ) (*env)->DeleteLocalRef(env, keyDownBufferJ);
+    if (mouseDownBufferJ) (*env)->DeleteLocalRef(env, mouseDownBufferJ);
+    pojav_environ->vmGlfwClass = (*env)->NewGlobalRef(env, glfwClass);
+    (*env)->DeleteLocalRef(env, glfwClass);
+    pojav_environ->method_glftSetWindowAttrib = method_glftSetWindowAttrib;
+    pojav_environ->method_internalWindowSizeChanged = method_internalWindowSizeChanged;
+    pojav_environ->keyDownBuffer = keyDownBuffer;
+    pojav_environ->mouseDownBuffer = mouseDownBuffer;
+    pojav_environ->mouseDownBufferCapacity = mouseCapacity > 0 ? (size_t) mouseCapacity : 0;
+    return JNI_TRUE;
+}
+
 JNIEXPORT void JNICALL
-Java_org_lwjgl_glfw_GLFW_nativeInitializeGLFWNativeBridge(__attribute__((unused)) JNIEnv* env, __attribute__((unused)) jclass clazz) {
+Java_org_lwjgl_glfw_GLFW_nativeInitializeGLFWNativeBridge(JNIEnv* env, __attribute__((unused)) jclass clazz) {
+    ensureGlfwNativeBridgeInitialized(env);
 }
