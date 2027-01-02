@@ -4,10 +4,6 @@ on:
   workflow_dispatch:
   push:
     branches: [ "feat/sdl3-tengine-26" ]
-    paths:
-      - ".github/workflows/emulator-sdl.yml"
-      - ".github/scripts/emulator-sdl.sh"
-      - ".github/scripts/seed-mc.py"
 
 jobs:
   emulator-sdl:
