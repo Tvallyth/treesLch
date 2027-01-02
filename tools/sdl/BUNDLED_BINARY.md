@@ -67,3 +67,13 @@ CI (`Verify bundled SDL3 + LWJGL 3.4.1`) reports alignment on every build.
   (37,517,024) bytes, unstripped with debug sections; AGP strips
   native libs in release builds. ABI splits keep one ABI per APK.
 - License: Apache-2.0 (SPIRV-Cross).
+
+## TreeLauncher/libs/SimpleFPEWrapper-release.aar
+
+- Source: Zalith Launcher 2 `ZalithLauncher/libs/SimpleFPEWrapper-release.aar`
+  (main branch, fetched 2027-01-02), GPL-3.0.
+- Size: 8,558,630 bytes
+- SHA-256: `2b6e7d24e91786aeda82f219f1c9a2df45f6811eddc86cc568d1011f581454a8`
+- Contents: `jni/<abi>/libSimpleFPEWrapper.so` for arm64-v8a, armeabi-v7a,
+  x86, x86_64. EGL/GL compatibility layer enabled for SDL launches on
+  non-TEngine renderers (SFPEW_LAYER/SFPEW_EGL env).

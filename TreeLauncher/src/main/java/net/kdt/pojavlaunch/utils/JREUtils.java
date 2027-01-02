@@ -315,6 +315,19 @@ public final class JREUtils {
             }
         }
 
+        if (sdlLaunch && !TEngine.BUILTIN_UNIQUE_ID.equals(currentRenderer.getUniqueIdentifier())) {
+            // SimpleFPEWrapper EGL/GL compatibility layer (Zalith Launcher 2,
+            // GPL-3.0): translates EGL config/context requests so Mesa/Zink
+            // and GL4ES can serve Minecraft 26.3+ SDL OpenGL 3.3 contexts.
+            String sfpew = new File(DIR_NATIVE_LIB, "libSimpleFPEWrapper.so").getAbsolutePath();
+            if (new File(sfpew).isFile()) {
+                envMap.put("SFPEW_LAYER", "1");
+                envMap.put("SFPEW_EGL", envMap.getOrDefault("SDL_EGL_LIBRARY", "libEGL.so"));
+                envMap.put("SDL_OPENGL_LIBRARY", sfpew);
+                envMap.put("SDL_EGL_LIBRARY", sfpew);
+            }
+        }
+
         // External plugin and built-in TEngine (MobileGlues) both supply their
         // complete env above; Mesa/Zink env must never leak into MobileGlues.
         if (RendererPluginManager.getSelectedRendererPlugin() != null) return;
