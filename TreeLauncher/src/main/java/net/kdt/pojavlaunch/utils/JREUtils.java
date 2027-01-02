@@ -234,6 +234,11 @@ public final class JREUtils {
         envMap.put("JAVA_HOME", jreHome);
         envMap.put("HOME", PathManager.DIR_GAME_HOME);
         envMap.put("TMPDIR", PathManager.DIR_CACHE.getAbsolutePath());
+        if (sdlLaunch) {
+            // JNA 5.19 extracts under $XDG_CACHE_HOME/JNA; external storage
+            // is outside the linker namespace permitted_paths.
+            envMap.put("XDG_CACHE_HOME", PathManager.DIR_CACHE.getAbsolutePath());
+        }
         envMap.put("LD_LIBRARY_PATH", LD_LIBRARY_PATH);
         envMap.put("PATH", jreHome + "/bin:" + Os.getenv("PATH"));
         envMap.put("FORCE_VSYNC", String.valueOf(AllSettings.getForceVsync().getValue()));

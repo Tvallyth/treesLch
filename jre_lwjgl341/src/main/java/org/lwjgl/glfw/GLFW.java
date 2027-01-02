@@ -571,7 +571,9 @@ public class GLFW
             // Mods like LWJGL3ify have more of a chance of overriding the other classes so
             // lets just load it here again just to be safe.
             System.loadLibrary("pojavexec");
-            nativeInitializeGLFWNativeBridge();
+            // Tree: no GLFW native bridge to initialize; calling the native
+            // here fails because pojavexec JNI_OnLoad FindClass(GLFW)
+            // triggers this clinit before the symbol is resolvable.
         } catch (UnsatisfiedLinkError e) {
             e.printStackTrace();
         }
