@@ -516,6 +516,8 @@ public final class JREUtils {
             // jar (os.name=Linux) which needs libc.so.6 and cannot dlopen
             // on Android (SDL proof run 53271673726).
             userArgs.add("-Djna.noclasspath=true");
+            userArgs.add("-Djna.debug_load=true");
+            userArgs.add("-Djna.debug_load.jna=true");
             userArgs.add("-Dorg.lwjgl.system.SharedLibraryExtractPath=" + lwjgl341NativesDir);
             userArgs.add("-Dio.netty.native.workdir=" + cache + "/netty");
         }
