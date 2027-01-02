@@ -180,6 +180,10 @@ adb logcat -d > "$OUT/logcat.txt" 2>&1 || true
 adb shell cat "/sdcard/Android/data/$PKG/files/latestlog.txt" > "$OUT/latestlog.txt" 2>/dev/null || true
 adb shell run-as "$PKG" cat files/latestlog.txt >> "$OUT/latestlog.txt" 2>/dev/null || true
 adb shell cat "$GAME_HOME/logs/latest.log" >> "$OUT/latestlog.txt" 2>/dev/null || true
+adb shell "ls -t $GAME_HOME/crash-reports/ 2>/dev/null | head -1" > "$OUT/crash-name.txt" || true
+CRASH=$(tr -d '\r' < "$OUT/crash-name.txt")
+[ -n "$CRASH" ] && adb shell cat "$GAME_HOME/crash-reports/$CRASH" > "$OUT/crash-report.txt" 2>/dev/null || true
+adb shell "cat $GAME_HOME/hs_err_pid*.log 2>/dev/null | head -n 200" > "$OUT/hs-err.txt" || true
 tail -100 "$OUT/latestlog.txt" || true
 
 FAIL=0
