@@ -440,12 +440,7 @@ public final class Tools {
             if (libItem.name.startsWith("net.java.dev.jna:jna:")) {
                 // Special handling for LabyMod 1.8.9, Forge 1.12.2(?) and oshi
                 // we have libjnidispatch 5.13.0 in jniLibs directory
-                // Mojang-suffixed JNA (26.3+, e.g. 5.19.1-mojang) ships no
-                // Android native and its jar extracts a desktop
-                // libjnidispatch that cannot dlopen on Android; pin to
-                // 5.13.0 matching the bundled Android libjnidispatch.so.
-                if ((majorVersion > 5 || (majorVersion == 5 && minorVersion >= 13))
-                        && !nameParts[2].contains("mojang"))
+                if (majorVersion > 5 || (majorVersion == 5 && minorVersion >= 13))
                     continue;
                 Logging.d(InfoDistributor.LAUNCHER_NAME, "Library " + libItem.name + " has been changed to version 5.13.0");
                 createLibraryInfo(libItem);

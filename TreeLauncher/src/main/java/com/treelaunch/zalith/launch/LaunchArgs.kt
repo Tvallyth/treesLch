@@ -148,7 +148,7 @@ class LaunchArgs(
             versionInfo.libraries?.map { it?.name } ?: emptyList()
         )
         varArgMap["natives_directory"] = if (sdlRequired) {
-            Lwjgl341Natives.sdlNativesDirectory().absolutePath
+            Lwjgl341Natives.sdlNativesDirectory(minecraftVersion.getVersionName()).absolutePath
         } else {
             PathManager.DIR_NATIVE_LIB
         }

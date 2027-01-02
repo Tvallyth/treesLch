@@ -505,7 +505,13 @@ public final class JREUtils {
             // Bundled Android libjnidispatch.so lives in the APK native lib
             // dir; Mojang's jna-*-mojang.aar has no Android native here and
             // the version natives cache dir is empty for 26.4.1.
-            userArgs.add("-Djna.boot.library.path=" + DIR_NATIVE_LIB);
+            java.io.File extractedDispatch = gameVersion == null ? null
+                    : new java.io.File(PathManager.DIR_CACHE,
+                            "natives/" + gameVersion.getVersionName() + "/libjnidispatch.so");
+            userArgs.add("-Djna.boot.library.path=" + (extractedDispatch != null
+                    && extractedDispatch.isFile()
+                    ? extractedDispatch.getParentFile().getAbsolutePath()
+                    : DIR_NATIVE_LIB));
             // Otherwise JNA extracts the desktop linux dispatch from the
             // jar (os.name=Linux) which needs libc.so.6 and cannot dlopen
             // on Android (SDL proof run 53271673726).

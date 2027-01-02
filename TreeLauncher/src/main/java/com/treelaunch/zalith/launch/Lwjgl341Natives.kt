@@ -34,12 +34,16 @@ object Lwjgl341Natives {
      * makes JNA extract its desktop dispatch (libc.so.6) and fail.
      * Seed <dir>/jna/libjnidispatch.so from the bundled Android dispatch.
      */
-    fun sdlNativesDirectory(): File {
+    fun sdlNativesDirectory(versionName: String? = null): File {
         val root = File(PathManager.DIR_DATA, "natives-sdl")
         val jnaDir = File(root, "jna")
         runCatching {
             jnaDir.mkdirs()
-            val src = File(PathManager.DIR_NATIVE_LIB, "libjnidispatch.so")
+            val extracted = versionName?.let {
+                File(PathManager.DIR_CACHE, "natives/$it/libjnidispatch.so")
+            }
+            val src = if (extracted?.isFile == true) extracted
+                else File(PathManager.DIR_NATIVE_LIB, "libjnidispatch.so")
             val dst = File(jnaDir, "libjnidispatch.so")
             if (src.isFile && (!dst.isFile || dst.length() != src.length())) {
                 src.copyTo(dst, overwrite = true)

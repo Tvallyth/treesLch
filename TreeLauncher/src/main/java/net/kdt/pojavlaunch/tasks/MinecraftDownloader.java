@@ -359,7 +359,10 @@ public class MinecraftDownloader {
     private void scheduleNativeLibraryDownload(String baseRepository, DependentLibrary dependentLibrary) throws IOException {
         String libArtifactPath = Tools.artifactToPath(dependentLibrary);
         if (libArtifactPath == null) return;
-        String path = FileUtils.removeExtension(libArtifactPath) + ".aar";
+        // Mojang-suffixed versions (e.g. jna 5.19.1-mojang) have no AAR
+        // on Maven Central; the plain upstream AAR of the same version
+        // carries the matching Android libjnidispatch.so.
+        String path = FileUtils.removeExtension(libArtifactPath).replace("-mojang", "") + ".aar";
         String downloadUrl = baseRepository + path;
         File targetPath = new File(ProfilePathHome.getLibrariesHome(), path);
         mDeclaredNatives.add(targetPath);
