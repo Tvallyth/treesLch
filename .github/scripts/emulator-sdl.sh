@@ -58,7 +58,7 @@ sleep 8
 shot "01-launch"
 # Immersive cling / ANR dialogs can appear late; keep dismissing and
 # (re)starting the component install until the real home is reached.
-for i in $(seq 1 20); do
+for i in $(seq 1 8); do
   dump_ui home
   grep -qi "Skins" "$OUT/ui-home.xml" && break
   if grep -qi "isn't responding" "$OUT/ui-home.xml"; then
@@ -73,6 +73,7 @@ for i in $(seq 1 20); do
       sleep 15
       shot "02-unpack-$j"
       dump_ui unpack
+      grep -qi "Skins" "$OUT/ui-unpack.xml" && break
       grep -qi "Agree and Install" "$OUT/ui-unpack.xml" || break
     done
   fi
