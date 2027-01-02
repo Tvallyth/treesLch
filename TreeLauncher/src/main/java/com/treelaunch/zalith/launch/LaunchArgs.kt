@@ -138,7 +138,20 @@ class LaunchArgs(
         varArgMap["classpath_separator"] = ":"
         varArgMap["library_directory"] = getLibrariesHome()
         varArgMap["version_name"] = versionInfo.id
-        varArgMap["natives_directory"] = PathManager.DIR_NATIVE_LIB
+        val sdlRequired = SdlCompat.requiresSdl(
+            listOf(
+                minecraftVersion.getVersionInfo()?.minecraftVersion,
+                versionInfo.inheritsFrom,
+                versionInfo.id,
+                minecraftVersion.getVersionName()
+            ),
+            versionInfo.libraries?.map { it?.name } ?: emptyList()
+        )
+        varArgMap["natives_directory"] = if (sdlRequired) {
+            Lwjgl341Natives.sdlNativesDirectory().absolutePath
+        } else {
+            PathManager.DIR_NATIVE_LIB
+        }
 
         val minecraftArgs: MutableList<String> = java.util.ArrayList()
         versionInfo.arguments?.let {

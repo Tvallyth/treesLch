@@ -26,6 +26,30 @@ object Lwjgl341Natives {
 
     fun primaryAbi(): String? = Build.SUPPORTED_ABIS.firstOrNull()
 
+    /**
+     * Writable natives_directory for SDL launches. Minecraft 26.3+
+     * NativeLibrariesBootstrap.loadJNA() derives jna.boot.library.path
+     * from ${natives_directory}/jna at runtime, overriding launcher
+     * -D args; pointing natives_directory at the read-only APK lib dir
+     * makes JNA extract its desktop dispatch (libc.so.6) and fail.
+     * Seed <dir>/jna/libjnidispatch.so from the bundled Android dispatch.
+     */
+    fun sdlNativesDirectory(): File {
+        val root = File(PathManager.DIR_DATA, "natives-sdl")
+        val jnaDir = File(root, "jna")
+        runCatching {
+            jnaDir.mkdirs()
+            val src = File(PathManager.DIR_NATIVE_LIB, "libjnidispatch.so")
+            val dst = File(jnaDir, "libjnidispatch.so")
+            if (src.isFile && (!dst.isFile || dst.length() != src.length())) {
+                src.copyTo(dst, overwrite = true)
+                dst.setReadable(true, false)
+                dst.setExecutable(true, false)
+            }
+        }.onFailure { Logging.e(TAG, "JNA dispatch seed failed: ${it.message}") }
+        return root
+    }
+
     // Internal storage only: dlopen from external storage
     // (/storage/emulated/0/Android/data/...) is rejected by the linker
     // namespace (permitted_paths=/data:/mnt/expand:/data/data/<pkg>),
