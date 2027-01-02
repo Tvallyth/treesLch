@@ -500,26 +500,31 @@ public final class JREUtils {
             String cache = PathManager.DIR_CACHE.getAbsolutePath();
             new java.io.File(cache, "jna").mkdirs();
             new java.io.File(cache, "netty").mkdirs();
-            userArgs.add("-Djava.library.path=" + lwjgl341NativesDir + ":" + DIR_NATIVE_LIB);
-            userArgs.add("-Djna.tmpdir=" + cache + "/jna");
+            // JVMArgs already contains -cp and the main class; -D args
+            // appended after them are program arguments and ignored by
+            // the JVM (SDL proof run 53278449044). Insert before -cp.
+            java.util.List<String> sdlOverrides = new java.util.ArrayList<>();
+            sdlOverrides.add("-Djava.library.path=" + lwjgl341NativesDir + ":" + DIR_NATIVE_LIB);
+            sdlOverrides.add("-Djna.tmpdir=" + cache + "/jna");
             // Bundled Android libjnidispatch.so lives in the APK native lib
             // dir; Mojang's jna-*-mojang.aar has no Android native here and
             // the version natives cache dir is empty for 26.4.1.
             java.io.File extractedDispatch = gameVersion == null ? null
                     : new java.io.File(PathManager.DIR_CACHE,
                             "natives/" + gameVersion.getVersionName() + "/libjnidispatch.so");
-            userArgs.add("-Djna.boot.library.path=" + (extractedDispatch != null
+            sdlOverrides.add("-Djna.boot.library.path=" + (extractedDispatch != null
                     && extractedDispatch.isFile()
                     ? extractedDispatch.getParentFile().getAbsolutePath()
                     : DIR_NATIVE_LIB));
             // Otherwise JNA extracts the desktop linux dispatch from the
             // jar (os.name=Linux) which needs libc.so.6 and cannot dlopen
             // on Android (SDL proof run 53271673726).
-            userArgs.add("-Djna.noclasspath=true");
-            userArgs.add("-Djna.debug_load=true");
-            userArgs.add("-Djna.debug_load.jna=true");
-            userArgs.add("-Dorg.lwjgl.system.SharedLibraryExtractPath=" + lwjgl341NativesDir);
-            userArgs.add("-Dio.netty.native.workdir=" + cache + "/netty");
+            sdlOverrides.add("-Djna.noclasspath=true");
+            sdlOverrides.add("-Dorg.lwjgl.system.SharedLibraryExtractPath=" + lwjgl341NativesDir);
+            sdlOverrides.add("-Dio.netty.native.workdir=" + cache + "/netty");
+            int cpIndex = userArgs.indexOf("-cp");
+            if (cpIndex < 0) cpIndex = userArgs.size();
+            userArgs.addAll(cpIndex, sdlOverrides);
         }
         activity.runOnUiThread(() -> Toast.makeText(activity, activity.getString(R.string.autoram_info_msg, AllSettings.getRamAllocation().getValue().getValue()), Toast.LENGTH_SHORT).show());
         String previousArg = null;
