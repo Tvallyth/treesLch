@@ -152,8 +152,9 @@ GAME_HOME="$EXT/.minecraft"
 TITLE=0
 for i in $(seq 1 32); do
   sleep 15
-  adb shell cat "$GAME_HOME/latestlog.txt" > "$OUT/latestlog.txt" 2>/dev/null || true
-  adb shell cat "$EXT/latestlog.txt" >> "$OUT/latestlog.txt" 2>/dev/null || true
+  adb shell cat "/sdcard/Android/data/$PKG/files/latestlog.txt" > "$OUT/latestlog.txt" 2>/dev/null || true
+  adb shell run-as "$PKG" cat files/latestlog.txt >> "$OUT/latestlog.txt" 2>/dev/null || true
+  adb shell cat "$GAME_HOME/logs/latest.log" >> "$OUT/latestlog.txt" 2>/dev/null || true
   adb logcat -d > "$OUT/logcat.txt" 2>&1 || true
   echo "wait $i: log bytes $(wc -c < "$OUT/latestlog.txt" 2>/dev/null || echo 0)"
   if grep -qiE "Setting user:|Backend library:|OpenGL|SDL support enabled|Created:.*atlas|title" "$OUT/latestlog.txt" "$OUT/logcat.txt" 2>/dev/null; then
@@ -176,8 +177,9 @@ done
 shot "06-title"
 adb shell dumpsys activity activities > "$OUT/activity.txt" 2>&1 || true
 adb logcat -d > "$OUT/logcat.txt" 2>&1 || true
-adb shell cat "$GAME_HOME/latestlog.txt" > "$OUT/latestlog.txt" 2>/dev/null || true
-adb shell cat "$EXT/latestlog.txt" >> "$OUT/latestlog.txt" 2>/dev/null || true
+adb shell cat "/sdcard/Android/data/$PKG/files/latestlog.txt" > "$OUT/latestlog.txt" 2>/dev/null || true
+adb shell run-as "$PKG" cat files/latestlog.txt >> "$OUT/latestlog.txt" 2>/dev/null || true
+adb shell cat "$GAME_HOME/logs/latest.log" >> "$OUT/latestlog.txt" 2>/dev/null || true
 tail -100 "$OUT/latestlog.txt" || true
 
 FAIL=0

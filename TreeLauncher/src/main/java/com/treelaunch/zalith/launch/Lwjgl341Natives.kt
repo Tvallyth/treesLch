@@ -26,8 +26,12 @@ object Lwjgl341Natives {
 
     fun primaryAbi(): String? = Build.SUPPORTED_ABIS.firstOrNull()
 
+    // Internal storage only: dlopen from external storage
+    // (/storage/emulated/0/Android/data/...) is rejected by the linker
+    // namespace (permitted_paths=/data:/mnt/expand:/data/data/<pkg>),
+    // proven in emulator SDL proof run 53261617934.
     fun nativesDir(abi: String): File =
-        File(PathManager.DIR_GAME_HOME, "lwjgl341-natives/$abi")
+        File(PathManager.DIR_DATA, "lwjgl341-natives/$abi")
 
     /**
      * Extract (or verify) the natives for [abi]. Returns the directory, or
