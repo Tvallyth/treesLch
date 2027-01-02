@@ -115,9 +115,12 @@ adb shell run-as "$PKG" cp /data/local/tmp/account.json "files/accounts/$UUID" |
 adb shell run-as "$PKG" cp /data/local/tmp/launcher_settings.json files/launcher_settings.json || { echo "::error::settings seed failed"; exit 1; }
 
 EXT="/sdcard/Android/data/$PKG/files"
-echo "pushing Minecraft seed to $EXT/.minecraft ..."
-adb shell mkdir -p "$EXT" || true
-adb push mc-seed/.minecraft "$EXT/" 2>&1 | tail -5
+echo "pushing Minecraft seed tar to $EXT/.minecraft ..."
+tar -cf /tmp/mc-seed.tar -C mc-seed .minecraft
+ls -la /tmp/mc-seed.tar
+adb push /tmp/mc-seed.tar /data/local/tmp/mc-seed.tar 2>&1 | tail -3
+adb shell run-as "$PKG" mkdir -p "$EXT" || true
+adb shell run-as "$PKG" tar -xf /data/local/tmp/mc-seed.tar -C "$EXT" || { echo "::error::seed tar extract failed"; exit 1; }
 adb shell ls "$EXT/.minecraft/versions/26.4.1" | tee "$OUT/seed-version.txt"
 grep -q "26.4.1.jar" "$OUT/seed-version.txt" || { echo "::error::seed jar missing on device"; exit 1; }
 adb shell run-as "$PKG" ls files/accounts | tee "$OUT/seed-account.txt" || true
