@@ -56,21 +56,22 @@ adb logcat -c || true
 adb shell am start -n "$PKG/$ACT" 2>&1 | tee "$OUT/launch.txt"
 sleep 8
 shot "01-launch"
-tap_text "Got it" || true
-if tap_text "Agree and Install"; then
-  for i in $(seq 1 16); do
-    sleep 15
-    shot "02-unpack-$i"
-    dump_ui unpack
-    grep -qi "Agree and Install" "$OUT/ui-unpack.xml" || break
-  done
-fi
-for i in $(seq 1 6); do
+# Immersive cling / ANR dialogs can appear late; keep dismissing and
+# (re)starting the component install until the real home is reached.
+for i in $(seq 1 20); do
   dump_ui home
   grep -qi "Skins" "$OUT/ui-home.xml" && break
+  if grep -qi "isn't responding" "$OUT/ui-home.xml"; then
+    tap_text "Close app" || tap_text "Wait" || true
+    adb shell am start -n "$PKG/$ACT" >/dev/null 2>&1 || true
+    sleep 3
+    continue
+  fi
+  tap_text "Got it" || true
   if tap_text "Agree and Install"; then
     for j in $(seq 1 16); do
       sleep 15
+      shot "02-unpack-$j"
       dump_ui unpack
       grep -qi "Agree and Install" "$OUT/ui-unpack.xml" || break
     done
