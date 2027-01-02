@@ -184,6 +184,7 @@ adb shell "ls -t $GAME_HOME/crash-reports/ 2>/dev/null | head -1" > "$OUT/crash-
 CRASH=$(tr -d '\r' < "$OUT/crash-name.txt")
 [ -n "$CRASH" ] && adb shell cat "$GAME_HOME/crash-reports/$CRASH" > "$OUT/crash-report.txt" 2>/dev/null || true
 adb shell "cat $GAME_HOME/hs_err_pid*.log 2>/dev/null | head -n 200" > "$OUT/hs-err.txt" || true
+adb shell run-as "$PKG" ls -lR natives-sdl cache/natives lwjgl341-natives > "$OUT/native-dirs.txt" 2>&1 || true
 tail -100 "$OUT/latestlog.txt" || true
 
 FAIL=0
