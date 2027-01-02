@@ -296,8 +296,16 @@ public final class JREUtils {
             if (sdlEgl != null && new File(sdlEgl).isFile()) {
                 envMap.putIfAbsent("SDL_EGL_LIBRARY", sdlEgl);
             }
-            envMap.putIfAbsent("SDL_OPENGL_LIBRARY",
-                    rendererId.equals("opengles2") ? "opengles2" : "opengles3");
+            // SDL_GL_LoadLibrary needs a real library name/path; bare
+            // "opengles2" fails with "Could not load EGL library"
+            // (SDL proof run 53287259468). Use the renderer library.
+            String glLib = loadGraphicsLibrary();
+            if (glLib != null && !glLib.isEmpty()) {
+                String glPath = glLib.startsWith("/") ? glLib
+                        : new File(DIR_NATIVE_LIB, glLib).getAbsolutePath();
+                envMap.putIfAbsent("SDL_OPENGL_LIBRARY",
+                        new File(glPath).isFile() ? glPath : glLib);
+            }
             if (!envMap.containsKey("LIBGL_ES")) {
                 envMap.put("LIBGL_ES", rendererId.equals("opengles2") ? "2" : "3");
             }

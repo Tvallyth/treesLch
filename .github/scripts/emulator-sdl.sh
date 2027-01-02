@@ -192,6 +192,9 @@ tail -100 "$OUT/latestlog.txt" || true
 FAIL=0
 [ "$TITLE" = "1" ] || { echo "::error::title screen not reached (no Setting user + game pid)"; FAIL=1; }
 grep -qi "SDL" "$OUT/logcat.txt" || { echo "::error::no SDL evidence in logcat"; FAIL=1; }
+if grep -qiE "Failed to create backend|No supported graphics backend|Java Exit code" "$OUT/latestlog.txt"; then
+  echo "::error::graphics backend failed / game exited"; FAIL=1
+fi
 grep -qiE "opengl|GL4ES|libgl4es" "$OUT/latestlog.txt" "$OUT/logcat.txt" \
   || { echo "::error::no OpenGL evidence in logs"; FAIL=1; }
 if grep -qi "preferredGraphicsBackend.*vulkan" "$OUT/latestlog.txt"; then
