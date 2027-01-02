@@ -181,6 +181,7 @@ jobs:
               "assets/licenses/SDL3-zlib.txt",
               "assets/licenses/LWJGL-BSD.txt",
               f"lib/{abi}/libspirv-cross-c-shared.so",
+              f"lib/{abi}/libSimpleFPEWrapper.so",
           ]:
               assert required in names, f"{required} missing from APK"
               print("present", required)

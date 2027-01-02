@@ -68,6 +68,8 @@ public final class JREUtils {
     /** Set by LaunchGame for SDL-required (26.3+) launches only. */
     public static volatile boolean sdlLaunch = false;
     public static volatile String lwjgl341NativesDir = null;
+    /** SimpleFPEWrapper path when the SDL compatibility layer is active. */
+    public static volatile String sfpewLibraryPath = null;
 
     public static String findInLdLibPath(String libName) {
         if (Os.getenv("LD_LIBRARY_PATH")==null) {
@@ -315,16 +317,29 @@ public final class JREUtils {
             }
         }
 
-        if (sdlLaunch && !TEngine.BUILTIN_UNIQUE_ID.equals(currentRenderer.getUniqueIdentifier())) {
+        sfpewLibraryPath = null;
+        if (sdlLaunch && RendererPluginManager.getSelectedRendererPlugin() == null) {
             // SimpleFPEWrapper EGL/GL compatibility layer (Zalith Launcher 2,
-            // GPL-3.0): translates EGL config/context requests so Mesa/Zink
-            // and GL4ES can serve Minecraft 26.3+ SDL OpenGL 3.3 contexts.
+            // GPL-3.0). In Zalith it is default-on for MobileGlues, which is
+            // Tree's built-in TEngine, so TEngine must NOT be excluded: SFPEW
+            // wraps libmobileglues.so as its EGL backend. Built-in GL4ES /
+            // Zink / gallium renderers cannot serve a desktop OpenGL 3.3 SDL
+            // context on their own either, so they get the same layer over
+            // the system EGL. External plugins keep their own env untouched.
             String sfpew = new File(DIR_NATIVE_LIB, "libSimpleFPEWrapper.so").getAbsolutePath();
             if (new File(sfpew).isFile()) {
+                sfpewLibraryPath = sfpew;
                 envMap.put("SFPEW_LAYER", "1");
+                envMap.put("SFPEW_RELAXED_CONTEXT", "1");
                 envMap.put("SFPEW_EGL", envMap.getOrDefault("SDL_EGL_LIBRARY", "libEGL.so"));
                 envMap.put("SDL_OPENGL_LIBRARY", sfpew);
                 envMap.put("SDL_EGL_LIBRARY", sfpew);
+                if (!TEngine.BUILTIN_UNIQUE_ID.equals(currentRenderer.getUniqueIdentifier())) {
+                    // The SDL hook forces an ES profile when SFPEW is active;
+                    // it must ask for ES 3, not GL4ES's ES 2 (proof run
+                    // 53289617735 got an OpenGL 2.0 context and MC refused).
+                    envMap.put("LIBGL_ES", "3");
+                }
             }
         }
 
@@ -394,6 +409,7 @@ public final class JREUtils {
     }
 
     private static void setEnv(String jreHome, final Runtime runtime, Version gameVersion) throws Throwable {
+        sfpewLibraryPath = null;
         Map<String, String> envMap = new ArrayMap<>();
 
         setJavaEnv(envMap, jreHome);
@@ -491,7 +507,12 @@ public final class JREUtils {
         // Commit the same amount we cap so the JVM never has to resize during a frame.
         userArgs.add("-Xms" + heapCap + "M");
         userArgs.add("-Xmx" + heapCap + "M");
-        if (Renderers.INSTANCE.isCurrentRendererValid()) userArgs.add("-Dorg.lwjgl.opengl.libname=" + loadGraphicsLibrary());
+        if (Renderers.INSTANCE.isCurrentRendererValid()) {
+            // With SFPEW active LWJGL must resolve GL through the wrapper,
+            // not the raw renderer library (Zalith getGameRendererLibrary).
+            String glLibName = sfpewLibraryPath != null ? sfpewLibraryPath : loadGraphicsLibrary();
+            userArgs.add("-Dorg.lwjgl.opengl.libname=" + glLibName);
+        }
 
         // Force LWJGL to use the Freetype library intended for it, instead of using the one
         // that we ship with Java (since it may be older than what's needed)

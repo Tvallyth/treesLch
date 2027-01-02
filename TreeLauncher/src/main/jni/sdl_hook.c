@@ -187,6 +187,11 @@ static bool sdlGlesCompatEnabled(void) {
     const char *renderer = getenv("POJAV_RENDERER");
     if (renderer == NULL) return isMobileGluesEgl();
     if (strstr(renderer, "desktopgl") != NULL) return false;
+    // SFPEW wraps an ES EGL backend; SDL must bind the ES API or system
+    // EGL rejects eglBindAPI(EGL_OPENGL_API) with EGL_BAD_PARAMETER and
+    // eglChooseConfig finds no config (proof run 53292043743).
+    const char *sfpew = getenv("SFPEW_LAYER");
+    if (sfpew != NULL && strcmp(sfpew, "1") == 0) return true;
     if (strncmp(renderer, "gallium_", 8) == 0) return false; // OSMesa 系
     if (strcmp(renderer, "custom_gallium") == 0 || strcmp(renderer, "vulkan_zink") == 0) return false;
     if (strncmp(renderer, "opengles", 8) == 0) return true; // 内置 GL4ES/NGGL4ES
