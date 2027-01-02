@@ -88,7 +88,8 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(max_workers=24) as ex:
         list(ex.map(lambda j: download(*j), ajobs))
 
-    # Version config: GL4ES renderer (SwiftShader), auto Java (25 bundled).
+    # Version config: Vulkan Zink renderer (GL4ES ES2 cannot provide the
+    # OpenGL 3.3 context Minecraft 26.4.1 requires; MobileGlues is arm64-only).
     cfg_dir = os.path.join(vdir, "TreeLauncher")
     os.makedirs(cfg_dir, exist_ok=True)
     with open(os.path.join(cfg_dir, "VersionConfig.json"), "w") as f:
@@ -96,7 +97,7 @@ def main():
             "isolationType": "DISABLE",
             "javaDir": "",
             "javaArgs": "",
-            "renderer": "8b52d82d-8f6d-4d3a-a767-dc93f8b72fc7",
+            "renderer": "0fa435e2-46df-45c9-906c-b29606aaef00",
             "driver": "",
             "control": "",
             "customPath": "",

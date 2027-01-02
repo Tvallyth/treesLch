@@ -277,7 +277,7 @@ public final class JREUtils {
 
         envMap.put("POJAV_RENDERER", rendererId);
 
-        if (sdlLaunch && rendererId.startsWith("opengles")) {
+        if (sdlLaunch && (rendererId.startsWith("opengles") || rendererId.startsWith("vulkan_") || rendererId.startsWith("gallium_"))) {
             // SDL env for every OpenGL/GLES renderer (TEngine, GL4ES, plugin),
             // not only built-in TEngine. Fill missing values only so a plugin
             // that ships its own SDL values keeps them.
