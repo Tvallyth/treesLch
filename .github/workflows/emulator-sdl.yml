@@ -62,7 +62,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: mc-seed
-          key: mc-seed-${{ env.MC_VERSION }}-v1
+          key: mc-seed-${{ env.MC_VERSION }}-v2
 
       - name: Seed Minecraft (offline, Mojang download at CI time)
         run: python3 .github/scripts/seed-mc.py
