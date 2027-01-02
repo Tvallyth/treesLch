@@ -657,3 +657,32 @@ Java_com_treelaunch_zalith_launch_SdlBridge_isNativeTextInputActive(__attribute_
     if (isActive == NULL) return JNI_FALSE;
     return isActive(sSdlPrimaryWindow) ? JNI_TRUE : JNI_FALSE;
 }
+
+/* LWJGL 3.4.1 CallbackBridge natives without a Tree equivalent yet.
+ * Gamepad stays on the existing mapped path (direct input returns false);
+ * cursor shape is handled by SDL itself on the SDL path. */
+JNIEXPORT void JNICALL
+Java_org_lwjgl_glfw_CallbackBridge_nativeSendData(__attribute__((unused)) JNIEnv* env, __attribute__((unused)) jclass clazz, __attribute__((unused)) jboolean isAndroid, __attribute__((unused)) jint type, __attribute__((unused)) jstring data) {
+}
+
+JNIEXPORT jboolean JNICALL
+Java_org_lwjgl_glfw_CallbackBridge_nativeEnableGamepadDirectInput(__attribute__((unused)) JNIEnv* env, __attribute__((unused)) jclass clazz) {
+    return JNI_FALSE;
+}
+
+static unsigned char sGamepadButtons[64];
+static float sGamepadAxes[32];
+
+JNIEXPORT jobject JNICALL
+Java_org_lwjgl_glfw_CallbackBridge_nativeCreateGamepadButtonBuffer(JNIEnv* env, __attribute__((unused)) jclass clazz) {
+    return (*env)->NewDirectByteBuffer(env, sGamepadButtons, sizeof(sGamepadButtons));
+}
+
+JNIEXPORT jobject JNICALL
+Java_org_lwjgl_glfw_CallbackBridge_nativeCreateGamepadAxisBuffer(JNIEnv* env, __attribute__((unused)) jclass clazz) {
+    return (*env)->NewDirectByteBuffer(env, sGamepadAxes, sizeof(sGamepadAxes));
+}
+
+JNIEXPORT void JNICALL
+Java_org_lwjgl_glfw_CallbackBridge_nativeSetCursorShape(__attribute__((unused)) JNIEnv* env, __attribute__((unused)) jclass clazz, __attribute__((unused)) jint shape) {
+}
