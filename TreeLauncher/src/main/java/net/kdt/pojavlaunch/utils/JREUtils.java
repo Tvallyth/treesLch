@@ -293,7 +293,11 @@ public final class JREUtils {
             } else if (rendererId.equals("opengles2")) {
                 sdlEgl = new File(DIR_NATIVE_LIB, "libgl4es_114.so").getAbsolutePath();
             }
-            if (sdlEgl != null && new File(sdlEgl).isFile()) {
+            if (rendererId.equals("opengles2")) {
+                // GL4ES is the GL library, not an EGL library; SDL must
+                // load the system EGL (SDL proof run 53288524168).
+                envMap.putIfAbsent("SDL_EGL_LIBRARY", "libEGL.so");
+            } else if (sdlEgl != null && new File(sdlEgl).isFile()) {
                 envMap.putIfAbsent("SDL_EGL_LIBRARY", sdlEgl);
             }
             // SDL_GL_LoadLibrary needs a real library name/path; bare
