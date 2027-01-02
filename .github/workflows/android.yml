@@ -180,6 +180,7 @@ jobs:
               f"assets/app_runtime/lwjgl/3.4.1/natives/{abi}/libfreetype.so",
               "assets/licenses/SDL3-zlib.txt",
               "assets/licenses/LWJGL-BSD.txt",
+              f"lib/{abi}/libspirv-cross-c-shared.so",
           ]:
               assert required in names, f"{required} missing from APK"
               print("present", required)

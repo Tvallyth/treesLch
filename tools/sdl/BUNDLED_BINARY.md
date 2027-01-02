@@ -52,3 +52,18 @@ Build SDL3 from the matching upstream source with NDK 27+ and
 `readelf -l` LOAD alignment >= 16384, keep the Java bridge in sync with
 the native JNI surface, then replace the AAR and update hashes here.
 CI (`Verify bundled SDL3 + LWJGL 3.4.1`) reports alignment on every build.
+
+## TreeLauncher/libs/spirv-cross-natives.aar
+
+- Source: Zalith Launcher 2 `ZalithLauncher/libs/spirv-cross-natives.aar`
+  (main branch, fetched 2027-01-02). Minecraft 26.3+ bootstrap loads
+  LWJGL spvc unconditionally (`NativeLibrariesBootstrap.loadSpvc`), so
+  `libspirv-cross-c-shared.so` must be present even on the OpenGL path
+  (SDL proof run 53279326295).
+- Size: 31,824,343 bytes
+- SHA-256: `7d3614880b8ae3019a21706045743af692d05711394f9cdaea58437bf07eeaee`
+- Contents: `jni/<abi>/libspirv-cross-c-shared.so` for arm64-v8a
+  (40,530,848), armeabi-v7a (32,251,928), x86 (31,750,804), x86_64
+  (37,517,024) bytes, unstripped with debug sections; AGP strips
+  native libs in release builds. ABI splits keep one ABI per APK.
+- License: Apache-2.0 (SPIRV-Cross).
