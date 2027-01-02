@@ -2,7 +2,7 @@ name: Android CI
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "feat/sdl3-tengine-26" ]
     tags: [ "v*" ]
   pull_request:
   workflow_dispatch:
@@ -70,7 +70,7 @@ jobs:
       - name: Build LWJGL3 JRE classes
         run: |
           chmod +x gradlew
-          ./gradlew jre_lwjgl3glfw:build --no-daemon
+          ./gradlew jre_lwjgl3glfw:build jre_lwjgl341:build --no-daemon
 
       - name: Decode release keystore
         id: keystore
@@ -131,6 +131,66 @@ jobs:
           if [ "$ARCH" = "arm64" ]; then
             python3 tools/mobileglues/verify-elf.py /tmp/libmobileglues.so libmobileglues.so
           fi
+
+      - name: Verify bundled SDL3 + LWJGL 3.4.1
+        env:
+          ARCH: ${{ matrix.arch }}
+          APK_PATH: ${{ steps.apk.outputs.path }}
+        run: |
+          python3 - <<'PYEOF'
+          import hashlib, os, struct, zipfile
+          arch, apk = os.environ["ARCH"], os.environ["APK_PATH"]
+          abi = "arm64-v8a" if arch == "arm64" else "armeabi-v7a"
+          machine = 183 if arch == "arm64" else 40
+          z = zipfile.ZipFile(apk)
+          names = z.namelist()
+          def elf_info(data):
+              assert data[:4] == b"\x7fELF", "not ELF"
+              is64 = data[4] == 2
+              m = struct.unpack_from("<H", data, 18)[0]
+              if is64:
+                  phoff = struct.unpack_from("<Q", data, 32)[0]
+                  phentsize, phnum = struct.unpack_from("<HH", data, 54)
+              else:
+                  phoff = struct.unpack_from("<I", data, 28)[0]
+                  phentsize, phnum = struct.unpack_from("<HH", data, 42)
+              max_align = 0
+              for i in range(phnum):
+                  off = phoff + i * phentsize
+                  if struct.unpack_from("<I", data, off)[0] != 1:
+                      continue
+                  align = struct.unpack_from("<Q", data, off + 48)[0] if is64 else struct.unpack_from("<I", data, off + 28)[0]
+                  max_align = max(max_align, align)
+              return m, max_align
+          sdl = f"lib/{abi}/libSDL3.so"
+          assert sdl in names, f"{sdl} missing from APK"
+          data = z.read(sdl)
+          m, align = elf_info(data)
+          print(sdl, "size", len(data), "sha256", hashlib.sha256(data).hexdigest(),
+                "machine", m, "max_load_align", align)
+          assert m == machine, f"libSDL3.so machine {m} != {machine}"
+          if align < 16384:
+              print(f"::warning::libSDL3.so max LOAD align {align} < 16384; "
+                    "16 KB page-size devices are blocked cleanly by the SDL guard")
+          for required in [
+              "assets/components/lwjgl341/lwjgl.jar",
+              "assets/components/lwjgl341/lwjgl-3.4.1-merged-modules.jar",
+              f"assets/app_runtime/lwjgl/3.4.1/natives/{abi}/liblwjgl.so",
+              f"assets/app_runtime/lwjgl/3.4.1/natives/{abi}/liblwjgl_opengl.so",
+              f"assets/app_runtime/lwjgl/3.4.1/natives/{abi}/libfreetype.so",
+              "assets/licenses/SDL3-zlib.txt",
+              "assets/licenses/LWJGL-BSD.txt",
+          ]:
+              assert required in names, f"{required} missing from APK"
+              print("present", required)
+          merged = z.read("assets/components/lwjgl341/lwjgl-3.4.1-merged-modules.jar")
+          import io
+          merged_names = zipfile.ZipFile(io.BytesIO(merged)).namelist()
+          for cls in ["org/lwjgl/sdl/SDLInit.class", "org/lwjgl/glfw/CallbackBridge.class",
+                      "org/lwjgl/opengl/GLCapabilities.class"]:
+              assert cls in merged_names, f"{cls} missing from merged LWJGL jar"
+          print("merged LWJGL jar classes OK, entries", len(merged_names))
+          PYEOF
 
       - name: Upload artifact ${{ matrix.arch }}
         id: apk_upload

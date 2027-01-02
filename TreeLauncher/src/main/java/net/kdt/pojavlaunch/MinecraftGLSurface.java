@@ -24,6 +24,7 @@ import androidx.annotation.NonNull;
 import com.treelaunch.zalith.event.single.RefreshHotbarEvent;
 import com.treelaunch.zalith.feature.MCOptions;
 import com.treelaunch.zalith.feature.log.Logging;
+import com.treelaunch.zalith.launch.SdlBridge;
 import com.treelaunch.zalith.setting.AllSettings;
 import com.treelaunch.zalith.setting.AllStaticSettings;
 import com.treelaunch.zalith.ui.activity.BaseActivity;
@@ -120,6 +121,7 @@ public class MinecraftGLSurface extends View implements GrabListener {
                 public void surfaceCreated(@NonNull SurfaceHolder holder) {
                     if(isCalled) {
                         JREUtils.setupBridgeWindow(surfaceView.getHolder().getSurface());
+                        prepareSdlSurface(surfaceView.getHolder().getSurface());
                         return;
                     }
                     isCalled = true;
@@ -150,6 +152,7 @@ public class MinecraftGLSurface extends View implements GrabListener {
                     Surface tSurface = new Surface(surface);
                     if(isCalled) {
                         JREUtils.setupBridgeWindow(tSurface);
+                        prepareSdlSurface(tSurface);
                         return;
                     }
                     isCalled = true;
@@ -376,6 +379,19 @@ public class MinecraftGLSurface extends View implements GrabListener {
         EventBus.getDefault().post(new RefreshHotbarEvent());
     }
 
+    private void prepareSdlSurface(Surface surface) {
+        try {
+            android.app.Activity activity = getContext() instanceof android.app.Activity
+                    ? (android.app.Activity) getContext() : null;
+            ViewGroup layout = getParent() instanceof ViewGroup ? (ViewGroup) getParent() : null;
+            if (activity != null) {
+                SdlBridge.prepareSurface(activity, surface, layout, this);
+            }
+        } catch (Throwable e) {
+            Logging.w("MinecraftGLSurface", "SDL surface prepare failed", e);
+        }
+    }
+
     private void realStart(Surface surface){
         // Initial size set
         refreshSize();
@@ -388,6 +404,7 @@ public class MinecraftGLSurface extends View implements GrabListener {
         MCOptions.INSTANCE.getMcScale();
 
         JREUtils.setupBridgeWindow(surface);
+        prepareSdlSurface(surface);
 
         new Thread(() -> {
             try {

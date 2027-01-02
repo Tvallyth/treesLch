@@ -107,6 +107,14 @@ public class TouchCharInput extends androidx.appcompat.widget.AppCompatEditText 
         //setFocusable(false);
     }
 
+    /** SDL IME takes over text input; disable the GLFW char input if active. */
+    public static void disableActiveInput() {
+        TouchCharInput input = net.kdt.pojavlaunch.MainActivity.touchCharInput;
+        if (input != null) {
+            input.post(input::disable);
+        }
+    }
+
     /** Send the enter key. */
     private void sendEnter(){
         mCharacterSender.sendEnter();

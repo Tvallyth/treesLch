@@ -65,6 +65,10 @@ public final class JREUtils {
     public static String LD_LIBRARY_PATH;
     public static String jvmLibraryPath;
 
+    /** Set by LaunchGame for SDL-required (26.3+) launches only. */
+    public static volatile boolean sdlLaunch = false;
+    public static volatile String lwjgl341NativesDir = null;
+
     public static String findInLdLibPath(String libName) {
         if (Os.getenv("LD_LIBRARY_PATH")==null) {
             try {
@@ -191,6 +195,9 @@ public final class JREUtils {
 
         String libName = is64BitsDevice() ? "lib64" : "lib";
         StringBuilder ldLibraryPath = new StringBuilder();
+        if (sdlLaunch && lwjgl341NativesDir != null) {
+            ldLibraryPath.append(lwjgl341NativesDir).append(":");
+        }
         if (FFmpegPlugin.isAvailable) {
             ldLibraryPath.append(FFmpegPlugin.libraryPath).append(":");
         }
@@ -264,6 +271,32 @@ public final class JREUtils {
         if (eglName != null) envMap.put("POJAVEXEC_EGL", eglName);
 
         envMap.put("POJAV_RENDERER", rendererId);
+
+        if (sdlLaunch && rendererId.startsWith("opengles")) {
+            // SDL env for every OpenGL/GLES renderer (TEngine, GL4ES, plugin),
+            // not only built-in TEngine. Fill missing values only so a plugin
+            // that ships its own SDL values keeps them.
+            String sdlEgl = null;
+            if (eglName != null && !eglName.isEmpty()) {
+                if (eglName.startsWith("/")) {
+                    sdlEgl = eglName;
+                } else {
+                    RendererPlugin plugin = RendererPluginManager.getSelectedRendererPlugin();
+                    String base = plugin != null ? plugin.getPath() : DIR_NATIVE_LIB;
+                    sdlEgl = new File(base, eglName).getAbsolutePath();
+                }
+            } else if (rendererId.equals("opengles2")) {
+                sdlEgl = new File(DIR_NATIVE_LIB, "libgl4es_114.so").getAbsolutePath();
+            }
+            if (sdlEgl != null && new File(sdlEgl).isFile()) {
+                envMap.putIfAbsent("SDL_EGL_LIBRARY", sdlEgl);
+            }
+            envMap.putIfAbsent("SDL_OPENGL_LIBRARY",
+                    rendererId.equals("opengles2") ? "opengles2" : "opengles3");
+            if (!envMap.containsKey("LIBGL_ES")) {
+                envMap.put("LIBGL_ES", rendererId.equals("opengles2") ? "2" : "3");
+            }
+        }
 
         // External plugin and built-in TEngine (MobileGlues) both supply their
         // complete env above; Mesa/Zink env must never leak into MobileGlues.
@@ -413,6 +446,10 @@ public final class JREUtils {
         purgeArg(userArgs, "-Dorg.lwjgl.opengl.libname");
         // Don't let the user specify a custom Freetype library (as the user is unlikely to specify a version compiled for Android)
         purgeArg(userArgs, "-Dorg.lwjgl.freetype.libname");
+        purgeArg(userArgs, "-Dorg.lwjgl.librarypath");
+        purgeArg(userArgs, "-Dorg.lwjgl.openal.libname");
+        purgeArg(userArgs, "-Dorg.lwjgl.spvc.libname");
+        purgeArg(userArgs, "-Dorg.lwjgl.system.allocator");
         // Overridden by us to specify the exact number of cores that the android system has
         purgeArg(userArgs, "-XX:ActiveProcessorCount");
 
@@ -428,7 +465,15 @@ public final class JREUtils {
 
         // Force LWJGL to use the Freetype library intended for it, instead of using the one
         // that we ship with Java (since it may be older than what's needed)
-        userArgs.add("-Dorg.lwjgl.freetype.libname="+ DIR_NATIVE_LIB +"/libfreetype.so");
+        if (sdlLaunch && lwjgl341NativesDir != null) {
+            userArgs.add("-Dorg.lwjgl.librarypath=" + lwjgl341NativesDir);
+            userArgs.add("-Dorg.lwjgl.freetype.libname=" + lwjgl341NativesDir + "/libfreetype.so");
+            userArgs.add("-Dorg.lwjgl.openal.libname=" + DIR_NATIVE_LIB + "/libopenal.so");
+            userArgs.add("-Dorg.lwjgl.spvc.libname=spirv-cross-c-shared");
+            userArgs.add("-Dorg.lwjgl.system.allocator=system");
+        } else {
+            userArgs.add("-Dorg.lwjgl.freetype.libname="+ DIR_NATIVE_LIB +"/libfreetype.so");
+        }
 
         // Some phones are not using the right number of cores, fix that
         userArgs.add("-XX:ActiveProcessorCount=" + java.lang.Runtime.getRuntime().availableProcessors());

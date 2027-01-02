@@ -23,6 +23,8 @@ import com.treelaunch.zalith.setting.AllSettings
 import com.treelaunch.zalith.setting.AllStaticSettings
 import com.treelaunch.zalith.support.touch_controller.ControllerProxy
 import com.treelaunch.zalith.task.TaskExecutors
+import com.treelaunch.zalith.tengine.TEngine
+import com.treelaunch.zalith.tengine.TEngineConfigStore
 import com.treelaunch.zalith.tengine.TEngineCrashFallback
 import com.treelaunch.zalith.ui.dialog.LifecycleAwareTipDialog
 import com.treelaunch.zalith.ui.dialog.TipDialog
@@ -336,6 +338,7 @@ class LaunchGame {
             Tools.disableSplash(gameDirPath)
             applyFrameRateCap(gameDirPath)
             applyOpenGlBackend(minecraftVersion, versionInfo, gameDirPath)
+            prepareSdlLaunch(activity, minecraftVersion, versionInfo)
             val launchClassPath = Tools.generateLaunchClassPath(versionInfo, minecraftVersion)
 
             copyCustomSkinToGameDir(account, gameDirPath)
@@ -416,20 +419,84 @@ class LaunchGame {
                 versionCandidates(minecraftVersion, info), libraryNames(info)
             )
             if (!requiresSdl) return@runCatching false
-            val dirs = mutableListOf<File?>(
-                runCatching { File(PathManager.DIR_NATIVE_LIB) }.getOrNull()
+            val nativeLibDir = runCatching { File(PathManager.DIR_NATIVE_LIB) }.getOrNull()
+            val abi = Build.SUPPORTED_ABIS.firstOrNull()
+            val pageSize = runCatching { android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE) }
+                .getOrDefault(4096L)
+            val problems = SdlCompat.validateSdlLayer(
+                nativeLibDir,
+                File(PathManager.DIR_GAME_HOME, "lwjgl341"),
+                abi,
+                pageSize
             )
-            if (precisePluginDir) {
-                RendererPluginManager.selectedRendererPlugin?.let {
-                    dirs.add(File(it.path))
-                }
-            } else {
-                RendererPluginManager.getRendererList().forEach {
-                    dirs.add(File(it.path))
-                }
+            if (problems.isNotEmpty()) {
+                Logging.w("LaunchGame", "SDL layer validation failed: ${problems.joinToString()}")
+                Logger.appendToLog("WARNING: SDL layer validation failed: ${problems.joinToString()}")
             }
-            SdlCompat.shouldBlockLaunch(requiresSdl, SdlCompat.hasSdlNative(dirs))
+            problems.isNotEmpty()
         }.getOrDefault(false)
+
+        /**
+         * SDL-required launch preparation: extract LWJGL 3.4.1 natives,
+         * publish the SDL flags JREUtils reads for env/args, and floor
+         * TEngine enableNoError at 2 (old/SAFE configs at 0 break 26.3+
+         * shader handling). Non-SDL launches reset the flags and keep the
+         * existing 3.3.6 path exactly as before.
+         */
+        private fun prepareSdlLaunch(
+            activity: AppCompatActivity,
+            minecraftVersion: Version,
+            versionInfo: JMinecraftVersionList.Version
+        ) {
+            val requiresSdl = SdlCompat.requiresSdl(
+                versionCandidates(minecraftVersion, versionInfo), libraryNames(versionInfo)
+            )
+            JREUtils.sdlLaunch = requiresSdl
+            JREUtils.lwjgl341NativesDir = null
+            if (!requiresSdl) return
+            val abi = Lwjgl341Natives.primaryAbi()
+                ?: throw IllegalStateException("No supported ABI for SDL launch")
+            val nativesDir = Lwjgl341Natives.prepare(activity, abi)
+                ?: throw IllegalStateException(
+                    "LWJGL 3.4.1 natives for $abi could not be prepared; see launcher log"
+                )
+            JREUtils.lwjgl341NativesDir = nativesDir.absolutePath
+            Logger.appendToLog("Info: SDL launch, LWJGL 3.4.1 natives: ${nativesDir.absolutePath}")
+            runCatching {
+                val renderer = Renderers.getCurrentRenderer()
+                if (TEngine.BUILTIN_UNIQUE_ID.equals(renderer.getUniqueIdentifier())) {
+                    val store = TEngineConfigStore(TEngine.ensureConfigDir(activity))
+                    val config = store.load()
+                    var changed = false
+                    if (config.enableNoError < 2) {
+                        config.enableNoError = 2
+                        changed = true
+                    }
+                    // Compute shader stays off on Mali/PowerVR/unknown GPUs.
+                    val gpu = runCatching {
+                        val egl = android.opengl.EGL14.eglGetDisplay(android.opengl.EGL14.EGL_DEFAULT_DISPLAY)
+                        android.opengl.EGL14.eglInitialize(egl, null, 0, null, 0)
+                        android.opengl.EGL14.eglQueryString(egl, android.opengl.EGL14.EGL_VENDOR)
+                    }.getOrNull().orEmpty().lowercase()
+                    if (config.enableExtComputeShader &&
+                        (gpu.contains("mali") || gpu.contains("powervr") || gpu.isEmpty())
+                    ) {
+                        config.enableExtComputeShader = false
+                        changed = true
+                    }
+                    if (changed) {
+                        store.save(config)
+                        Logger.appendToLog(
+                            "Info: TEngine config floored for SDL launch " +
+                                "(enableNoError=${config.enableNoError}, " +
+                                "computeShader=${config.enableExtComputeShader})"
+                        )
+                    }
+                }
+            }.onFailure {
+                Logging.w("LaunchGame", "TEngine SDL config floor failed", it)
+            }
+        }
 
         /**
          * Forces Prefer OpenGL for 26.2+ on OpenGL/GLES renderers (TEngine,

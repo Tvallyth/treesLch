@@ -159,6 +159,29 @@ public final class Tools {
         return new File(version.getVersionPath(), version.getVersionName() + ".jar").getAbsolutePath();
     }
 
+    /** LWJGL 3.4.1 (SDL) classpath: core first, merged modules second, rest sorted. */
+    public static String getLWJGL341ClassPath() {
+        File folder = new File(PathManager.DIR_GAME_HOME, "lwjgl341");
+        File[] files = folder.listFiles();
+        if (files == null) return "";
+        java.util.List<File> jars = new java.util.ArrayList<>();
+        for (File file : files) {
+            if (file.getName().endsWith(".jar")) jars.add(file);
+        }
+        jars.sort((a, b) -> {
+            int rankA = a.getName().equals("lwjgl.jar") ? 0
+                    : a.getName().equals("lwjgl-3.4.1-merged-modules.jar") ? 1 : 2;
+            int rankB = b.getName().equals("lwjgl.jar") ? 0
+                    : b.getName().equals("lwjgl-3.4.1-merged-modules.jar") ? 1 : 2;
+            return rankA != rankB ? Integer.compare(rankA, rankB)
+                    : a.getName().compareTo(b.getName());
+        });
+        StringBuilder libStr = new StringBuilder();
+        for (File file : jars) libStr.append(file.getAbsolutePath()).append(":");
+        if (libStr.length() > 0) libStr.setLength(libStr.length() - 1);
+        return libStr.toString();
+    }
+
     public static String getLWJGL3ClassPath() {
         StringBuilder libStr = new StringBuilder();
         File lwjgl3Folder = new File(PathManager.DIR_GAME_HOME, "lwjgl3");

@@ -63,3 +63,39 @@ upstream repositories at the pinned revisions above.
 Tree Launcher is derived from Zalith Launcher / PojavLauncher (GPL-3.0,
 see `LICENSE`). Other native libraries shipped in `jniLibs` (GL4ES, Mesa,
 ANGLE, OpenAL, etc.) retain their upstream licenses.
+
+## SDL3 + LWJGL 3.4.1 (Minecraft 26.3+ SDL layer)
+
+Tree Launcher bundles an SDL3 layer for Minecraft 26.3+ (which windows and
+inputs through SDL instead of GLFW). Versions <= 26.2 keep the existing
+LWJGL 3.3.6/GLFW path unchanged.
+
+- SDL3 (`libSDL3.so`, plus `libSDL2.so` sdl2-compat) and the
+  `org.libsdl.app` Java bridge: zlib license.
+  Texts: `assets/licenses/SDL3-zlib.txt`,
+  `assets/licenses/SDL2-compat-zlib.txt` in the APK.
+- LWJGL 3.4.1 (Java bindings in `jre_lwjgl341/`, Android natives in
+  `TreeLauncher/libs/lwjgl-3.4.1-natives-release.aar`): BSD-3-Clause.
+  Text: `assets/licenses/LWJGL-BSD.txt` in the APK; the natives AAR also
+  carries per-component license texts under `assets/licenses/`
+  (freetype, shaderc, nanovg, stb/spng, tinyfd, vma, khronos, libffi,
+  liburing, glfw, blendish, nanosvg, openal-soft).
+- JSpecify 1.0.1 (`jre_lwjgl341/libs/jspecify.jar`): Apache-2.0.
+- SDL integration code adapted from Zalith Launcher 2
+  (https://github.com/ZalithLauncher/ZalithLauncher2, release 2.9.3):
+  the SDL hook (`sdl_hook.c`, `sdl_dlopen_hook.c`), `SdlBridge`,
+  `CallbackBridge` SDL routing, LWJGL 3.4.1 source overrides and the
+  modified `org.libsdl.app` sources. Copyright (C) 2025-2026 MovTery
+  and contributors, GNU General Public License v3.0 or later, the same
+  license as Tree Launcher. Adapted files carry attribution headers.
+  Only SDL/version/Java integration was adapted; no Zalith UI or
+  unrelated features were imported.
+- Bundled binary provenance (source, sizes, SHA-256, ELF alignment):
+  `tools/sdl/BUNDLED_BINARY.md`.
+
+Known limitation: the bundled `libSDL3.so` arm64 binary has 4 KB ELF LOAD
+alignment, so it cannot load on 16 KB page-size devices. The launcher
+detects that case and blocks SDL-required launches with a clear message
+instead of crashing. Rebuilding SDL from source with NDK 27+ and
+`-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384` is the
+documented path to lift this limitation (see `tools/sdl/BUNDLED_BINARY.md`).

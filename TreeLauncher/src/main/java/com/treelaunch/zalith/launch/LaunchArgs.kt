@@ -63,7 +63,21 @@ class LaunchArgs(
         argsList.addAll(getJavaArgs())
         argsList.addAll(getMinecraftJVMArgs())
         argsList.add("-cp")
-        argsList.add("${Tools.getLWJGL3ClassPath()}:$launchClassPath")
+        val sdlRequired = SdlCompat.requiresSdl(
+            listOf(
+                minecraftVersion.getVersionInfo()?.minecraftVersion,
+                versionInfo.inheritsFrom,
+                versionInfo.id,
+                minecraftVersion.getVersionName()
+            ),
+            versionInfo.libraries?.map { it?.name } ?: emptyList()
+        )
+        val lwjglClassPath = if (sdlRequired) {
+            Tools.getLWJGL341ClassPath()
+        } else {
+            Tools.getLWJGL3ClassPath()
+        }
+        argsList.add("$lwjglClassPath:$launchClassPath")
 
         argsList.addAll(launchMainClassArgs(versionInfo.mainClass, runtime.javaVersion))
 

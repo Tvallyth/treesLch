@@ -295,6 +295,15 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
         }
     }
 
+    /** SDL native resolves this instance method on the host activity (message box bridge). */
+    @androidx.annotation.Keep
+    public int messageboxShowMessageBox(int flags, String title, String message,
+                                        int[] buttonFlags, int[] buttonIds,
+                                        String[] buttonTexts, int[] colors) {
+        return org.libsdl.app.SDLActivity.messageboxShowMessageBox(
+                this, flags, title, message, buttonFlags, buttonIds, buttonTexts, colors);
+    }
+
     private void loadControls() {
         try {
             // Load keys

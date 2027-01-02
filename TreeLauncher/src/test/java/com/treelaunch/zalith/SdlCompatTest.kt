@@ -183,4 +183,87 @@ class SdlCompatTest {
         assertEquals("libmobileglues.so", fallback["SDL_EGL_LIBRARY"])
         assertEquals("opengles3", fallback["SDL_OPENGL_LIBRARY"])
     }
+
+    private fun fakeElf(machine: Int, is64: Boolean, loadAlign: Long): ByteArray {
+        val bytes = ByteArray(256)
+        bytes[0] = 0x7F; bytes[1] = 'E'.code.toByte()
+        bytes[2] = 'L'.code.toByte(); bytes[3] = 'F'.code.toByte()
+        bytes[4] = if (is64) 2 else 1
+        bytes[5] = 1 // little endian
+        fun put16(offset: Int, value: Int) {
+            bytes[offset] = (value and 0xFF).toByte()
+            bytes[offset + 1] = ((value shr 8) and 0xFF).toByte()
+        }
+        fun put32(offset: Int, value: Long) {
+            for (i in 0 until 4) bytes[offset + i] = ((value shr (8 * i)) and 0xFF).toByte()
+        }
+        fun put64(offset: Int, value: Long) {
+            for (i in 0 until 8) bytes[offset + i] = ((value shr (8 * i)) and 0xFF).toByte()
+        }
+        put16(18, machine)
+        if (is64) {
+            put64(32, 64) // e_phoff
+            put16(54, 56) // e_phentsize
+            put16(56, 1) // e_phnum
+            put32(64, 1) // PT_LOAD
+            put64(64 + 48, loadAlign)
+        } else {
+            put32(28, 52)
+            put16(42, 32)
+            put16(44, 1)
+            put32(52, 1)
+            put32(52 + 28, loadAlign)
+        }
+        return bytes
+    }
+
+    @Test fun parseElfReadsMachineAndAlignment() {
+        val arm64 = SdlCompat.parseElf(fakeElf(183, is64 = true, loadAlign = 4096))
+        assertEquals(183, arm64?.machine)
+        assertEquals(true, arm64?.is64Bit)
+        assertEquals(4096L, arm64?.maxLoadAlign)
+        assertTrue(SdlCompat.elfMatchesAbi(arm64, "arm64-v8a"))
+        assertFalse(SdlCompat.elfMatchesAbi(arm64, "x86_64"))
+        val x64 = SdlCompat.parseElf(fakeElf(62, is64 = true, loadAlign = 16384))
+        assertTrue(SdlCompat.elfMatchesAbi(x64, "x86_64"))
+        assertEquals(16384L, x64?.maxLoadAlign)
+        assertEquals(null, SdlCompat.parseElf(byteArrayOf(1, 2, 3)))
+        assertEquals(null, SdlCompat.parseElf(ByteArray(128)))
+    }
+
+    @Test fun validateSdlLayerCatchesMissingWrongAbiAnd16k() {
+        val nativeDir = Files.createTempDirectory("sdl-layer-native").toFile()
+        val componentDir = Files.createTempDirectory("sdl-layer-component").toFile()
+        // Everything missing: blocked with reasons.
+        assertTrue(
+            SdlCompat.validateSdlLayer(nativeDir, componentDir, "arm64-v8a", 4096)
+                .isNotEmpty()
+        )
+        File(nativeDir, "libSDL3.so").writeBytes(fakeElf(183, true, 4096))
+        File(nativeDir, "libpojavexec.so").writeBytes(byteArrayOf(1))
+        File(nativeDir, "libexithook.so").writeBytes(byteArrayOf(1))
+        File(componentDir, "lwjgl.jar").writeBytes(byteArrayOf(1))
+        File(componentDir, "lwjgl-3.4.1-merged-modules.jar").writeBytes(byteArrayOf(1))
+        // Complete layer on a 4 KB device: usable.
+        assertEquals(
+            emptyList<String>(),
+            SdlCompat.validateSdlLayer(nativeDir, componentDir, "arm64-v8a", 4096)
+        )
+        // Same 4 KB-aligned SDL on a 16 KB page-size device: clean block.
+        assertTrue(
+            SdlCompat.validateSdlLayer(nativeDir, componentDir, "arm64-v8a", 16384)
+                .any { it.contains("page-size") }
+        )
+        // Wrong ABI: blocked.
+        assertTrue(
+            SdlCompat.validateSdlLayer(nativeDir, componentDir, "x86_64", 4096)
+                .any { it.contains("ABI") }
+        )
+        // Corrupt SDL native: blocked.
+        File(nativeDir, "libSDL3.so").writeBytes(byteArrayOf(9, 9, 9))
+        assertTrue(
+            SdlCompat.validateSdlLayer(nativeDir, componentDir, "arm64-v8a", 4096)
+                .isNotEmpty()
+        )
+    }
 }

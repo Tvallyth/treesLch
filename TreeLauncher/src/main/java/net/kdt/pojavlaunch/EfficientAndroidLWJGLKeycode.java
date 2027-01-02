@@ -217,6 +217,27 @@ public class EfficientAndroidLWJGLKeycode {
         return 0;
     }
 
+    /** Reverse GLFW -> Android keycode for SDL input (adapted from Zalith Launcher 2, GPL-3.0). */
+    public static int getSdlAndroidKeycode(int lwjglGlfwKeycode) {
+        switch (lwjglGlfwKeycode) {
+            case LwjglGlfwKeycode.GLFW_KEY_ESCAPE: return KeyEvent.KEYCODE_ESCAPE;
+            case LwjglGlfwKeycode.GLFW_KEY_HOME: return KeyEvent.KEYCODE_MOVE_HOME;
+            case LwjglGlfwKeycode.GLFW_KEY_END: return KeyEvent.KEYCODE_MOVE_END;
+            case LwjglGlfwKeycode.GLFW_KEY_KP_ADD: return KeyEvent.KEYCODE_NUMPAD_ADD;
+            case LwjglGlfwKeycode.GLFW_KEY_KP_DECIMAL: return KeyEvent.KEYCODE_NUMPAD_DOT;
+            case LwjglGlfwKeycode.GLFW_KEY_KP_ENTER: return KeyEvent.KEYCODE_NUMPAD_ENTER;
+            case LwjglGlfwKeycode.GLFW_KEY_DELETE: return KeyEvent.KEYCODE_FORWARD_DEL;
+            case LwjglGlfwKeycode.GLFW_KEY_KP_EQUAL: return KeyEvent.KEYCODE_NUMPAD_EQUALS;
+            case LwjglGlfwKeycode.GLFW_KEY_LEFT_SUPER: return KeyEvent.KEYCODE_META_LEFT;
+            case LwjglGlfwKeycode.GLFW_KEY_RIGHT_SUPER: return KeyEvent.KEYCODE_META_RIGHT;
+            case LwjglGlfwKeycode.GLFW_KEY_MENU: return KeyEvent.KEYCODE_MENU;
+            default:
+                int index = getIndexByValue(lwjglGlfwKeycode);
+                return index >= 0 && index < sAndroidKeycodes.length
+                        ? sAndroidKeycodes[index] : KeyEvent.KEYCODE_UNKNOWN;
+        }
+    }
+
     private static void add(int androidKeycode, short LWJGLKeycode, String name){
         sAndroidKeycodes[mTmpCount] = androidKeycode;
         sLwjglKeycodes[mTmpCount] = LWJGLKeycode;

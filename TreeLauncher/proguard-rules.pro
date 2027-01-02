@@ -23,3 +23,11 @@
  }
 
 
+
+# SDL3 embed (org.libsdl.app JNI resolves these by name from native SDL)
+-keep class org.libsdl.app.** { *; }
+-keep class com.treelaunch.zalith.launch.SdlBridge { *; }
+-keep class org.lwjgl.glfw.CallbackBridge { *; }
+-keepclassmembers class net.kdt.pojavlaunch.MainActivity {
+    public int messageboxShowMessageBox(int, java.lang.String, java.lang.String, int[], int[], java.lang.String[], int[]);
+}

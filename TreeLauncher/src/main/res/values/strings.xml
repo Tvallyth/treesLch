@@ -789,7 +789,7 @@
     <string name="tengine_fallback_cleared">Crash fallback cancelled</string>
     <string name="tengine_fallback_launch_warning">TEngine crashed early twice, so this launch uses GL4ES once. Your renderer selection is unchanged; pick TEngine again or apply the Safe preset in TEngine on the home screen.</string>
     <string name="sdl3_required_title">SDL3 required for Minecraft 26.3+</string>
-    <string name="sdl3_required_message">Minecraft %1$s needs the SDL3 windowing layer (26.3+), which this Tree Launcher build does not include yet. Launch stopped before the game starts so it does not crash. Use Minecraft 26.2 or older for now; SDL3 support is pending a launcher update.</string>
+    <string name="sdl3_required_message">Minecraft %1$s needs the SDL3 windowing layer (26.3+). The bundled SDL3/LWJGL layer is missing, damaged, or not usable on this device (for example a 16 KB page-size device), so launch was stopped before the game starts instead of crashing. Check the launcher log for the exact problem, or use Minecraft 26.2 or older.</string>
     <string name="tengine_diagnostics">Diagnostics: MobileGlues %1$s embedded, config %2$s (%3$s), GLSL cache %4$s, MobileGlues launches %5$d</string>
     <string name="tengine_config_readable">readable</string>
     <string name="tengine_config_unreadable">not readable</string>
