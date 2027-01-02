@@ -105,22 +105,27 @@ settings = [
     {"key": "autoSetGameLanguage", "value": "false"},
     {"key": "localAccountReminders", "value": "false"},
     {"key": "notification_permission_request", "value": "true"},
+    {"key": "launcherProfile", "value": "seed"},
 ]
 open("/tmp/launcher_settings.json", "w").write(json.dumps(settings))
+open("/tmp/profile_path.json", "w").write(json.dumps(
+    {"seed": {"title": "Seed", "path": "/sdcard/TreeSeed"}}))
 PYEOF
 adb push /tmp/account.json /data/local/tmp/account.json >/dev/null
 adb push /tmp/launcher_settings.json /data/local/tmp/launcher_settings.json >/dev/null
+adb push /tmp/profile_path.json /data/local/tmp/profile_path.json >/dev/null
+adb shell run-as "$PKG" cp /data/local/tmp/profile_path.json profile_path.json || { echo "::error::profile path seed failed"; exit 1; }
 adb shell run-as "$PKG" mkdir -p files/accounts || true
 adb shell run-as "$PKG" cp /data/local/tmp/account.json "files/accounts/$UUID" || { echo "::error::account seed failed"; exit 1; }
 adb shell run-as "$PKG" cp /data/local/tmp/launcher_settings.json files/launcher_settings.json || { echo "::error::settings seed failed"; exit 1; }
 
-EXT="/sdcard/Android/data/$PKG/files"
+EXT="/sdcard/TreeSeed"
 echo "pushing Minecraft seed tar to $EXT/.minecraft ..."
 tar -cf /tmp/mc-seed.tar -C mc-seed .minecraft
 ls -la /tmp/mc-seed.tar
 adb push /tmp/mc-seed.tar /data/local/tmp/mc-seed.tar 2>&1 | tail -3
-adb shell run-as "$PKG" mkdir -p "$EXT" || true
-adb shell run-as "$PKG" tar -xf /data/local/tmp/mc-seed.tar -C "$EXT" || { echo "::error::seed tar extract failed"; exit 1; }
+adb shell mkdir -p "$EXT" || true
+adb shell tar -xf /data/local/tmp/mc-seed.tar -C "$EXT" || { echo "::error::seed tar extract failed"; exit 1; }
 adb shell ls "$EXT/.minecraft/versions/26.4.1" | tee "$OUT/seed-version.txt"
 grep -q "26.4.1.jar" "$OUT/seed-version.txt" || { echo "::error::seed jar missing on device"; exit 1; }
 adb shell run-as "$PKG" ls files/accounts | tee "$OUT/seed-account.txt" || true
