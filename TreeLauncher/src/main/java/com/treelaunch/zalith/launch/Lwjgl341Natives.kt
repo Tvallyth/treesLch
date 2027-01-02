@@ -51,6 +51,22 @@ object Lwjgl341Natives {
                 dst.setExecutable(true, false)
             }
         }.onFailure { Logging.e(TAG, "JNA dispatch seed failed: ${it.message}") }
+        // loadJNA may derive the boot path from java.library.path
+        // (first entry = LWJGL 3.4.1 natives dir) instead of
+        // natives_directory; seed the dispatch there too.
+        runCatching {
+            val abi = primaryAbi()
+            val src = File(jnaDir, "libjnidispatch.so")
+            if (abi != null && src.isFile) {
+                val dst = File(nativesDir(abi), "libjnidispatch.so")
+                if (!dst.isFile || dst.length() != src.length()) {
+                    dst.parentFile?.mkdirs()
+                    src.copyTo(dst, overwrite = true)
+                    dst.setReadable(true, false)
+                    dst.setExecutable(true, false)
+                }
+            }
+        }
         return root
     }
 
