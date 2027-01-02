@@ -479,6 +479,26 @@ public final class JREUtils {
         userArgs.add("-XX:ActiveProcessorCount=" + java.lang.Runtime.getRuntime().availableProcessors());
 
         userArgs.addAll(JVMArgs);
+        if (sdlLaunch && lwjgl341NativesDir != null) {
+            // Minecraft 26.3+ JVM args point natives_directory at the
+            // read-only APK native lib dir and derive jna.tmpdir /
+            // SharedLibraryExtractPath / netty workdir / java.library.path
+            // from it; NativeLibrariesBootstrap then dies creating
+            // <nativeLib>/jna (emulator SDL proof run 53263332728) and
+            // LWJGL cannot find libpojavexec. Override last (last -D wins)
+            // with writable internal dirs.
+            purgeArg(userArgs, "-Djava.library.path");
+            purgeArg(userArgs, "-Djna.tmpdir");
+            purgeArg(userArgs, "-Dorg.lwjgl.system.SharedLibraryExtractPath");
+            purgeArg(userArgs, "-Dio.netty.native.workdir");
+            String cache = PathManager.DIR_CACHE.getAbsolutePath();
+            new java.io.File(cache, "jna").mkdirs();
+            new java.io.File(cache, "netty").mkdirs();
+            userArgs.add("-Djava.library.path=" + lwjgl341NativesDir + ":" + DIR_NATIVE_LIB);
+            userArgs.add("-Djna.tmpdir=" + cache + "/jna");
+            userArgs.add("-Dorg.lwjgl.system.SharedLibraryExtractPath=" + lwjgl341NativesDir);
+            userArgs.add("-Dio.netty.native.workdir=" + cache + "/netty");
+        }
         activity.runOnUiThread(() -> Toast.makeText(activity, activity.getString(R.string.autoram_info_msg, AllSettings.getRamAllocation().getValue().getValue()), Toast.LENGTH_SHORT).show());
         String previousArg = null;
         for (String arg : userArgs) {
